@@ -4,6 +4,7 @@ from uuid import UUID
 
 from app.core.application.dto import RequestMeta
 from app.core.domain.units_of_work import InTransactionType
+from app.core.exceptions import UniqueConstraintException
 from app.collaboration.application.common.decorators import requires_permission
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.ports import AuditLogWriterPort
@@ -90,12 +91,15 @@ class GroupMemberApplicationService:
                 existing.activate(role, current_user.user_id)
                 member = await self.member_repo.update(existing)
             else:
-                member = await self.member_repo.create(GroupMember.create(
-                    group_id=group.id,
-                    user_id=data.user_id,
-                    role=role,
-                    created_by=current_user.user_id,
-                ))
+                try:
+                    member = await self.member_repo.create(GroupMember.create(
+                        group_id=group.id,
+                        user_id=data.user_id,
+                        role=role,
+                        created_by=current_user.user_id,
+                    ))
+                except UniqueConstraintException as exc:
+                    raise GroupMemberAlreadyExistsException('该用户已是组成员') from exc
             await self._audit(
                 group, member, 'add', f'添加组成员 {data.user_id}', current_user,
                 request_meta, detail={'role': role.value})

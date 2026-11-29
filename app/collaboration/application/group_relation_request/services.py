@@ -11,7 +11,7 @@ from typing import Any
 
 from app.core.application.dto import RequestMeta
 from app.core.domain.units_of_work import InTransactionType
-from app.collaboration.application.common.config import GroupRelationRequestConfig
+from app.core.exceptions import UniqueConstraintException
 from app.collaboration.application.common.decorators import requires_permission
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.ports import AuditLogWriterPort
@@ -34,7 +34,7 @@ from app.collaboration.application.group_relation_request.enums import (
     GroupRelationRequestViewEnum,
 )
 from app.collaboration.application.group_relation_request.exceptions import (
-    GroupRelationRequestAlreadyExistsException,
+    GroupRelationRequestInvalidatedException,
     GroupRelationRequestNotFoundException,
 )
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
@@ -65,7 +65,6 @@ class GroupRelationRequestApplicationService:
                  access: GroupAccessService,
                  group_refs: GroupRefService,
                  user_refs: UserRefService,
-                 config: GroupRelationRequestConfig,
                  audit_log_writer: AuditLogWriterPort) -> None:
         self.in_transaction = in_transaction
         self.request_repo = request_repo
@@ -73,7 +72,6 @@ class GroupRelationRequestApplicationService:
         self.access = access
         self.group_refs = group_refs
         self.user_refs = user_refs
-        self.config = config
         self.audit_log_writer = audit_log_writer
 
     # ---------------- 读 ----------------
@@ -86,10 +84,7 @@ class GroupRelationRequestApplicationService:
         group = await self.access.load(group_id)
         self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_VIEW,
                             current_user=current_user)
-        async with self.in_transaction():
-            requests = await self._load_involved(group.id)
-            for request in requests:
-                await self._expire_if_stale(request)
+        requests = await self._load_involved(group.id)
         selected = [request for request in requests
                     if self._matches_view(request, group.id, view)]
         selected.sort(key=lambda request: request.created_at, reverse=True)
@@ -103,10 +98,6 @@ class GroupRelationRequestApplicationService:
         self.access.require_any(
             scope, [request.source_group_id, request.target_group_id],
             GroupCapabilityEnum.GROUP_VIEW, current_user=current_user)
-        if request.is_stale(self.config.expire_after):
-            async with self.in_transaction():
-                request.expire()
-                await self.request_repo.update(request)
         return (await self._to_out_many([request]))[0]
 
     # ---------------- 发起侧 ----------------
@@ -125,10 +116,6 @@ class GroupRelationRequestApplicationService:
                                 GroupCapabilityEnum.GROUP_MANAGE_RELATIONS,
                                 current_user=current_user)
 
-            if await self.request_repo.get_active_by_pair(
-                    data.source_group_id, data.target_group_id) is not None:
-                raise GroupRelationRequestAlreadyExistsException(
-                    '该组对已有待处理的参与关系请求')
             if await self.relation_repo.get_by_source_and_target(
                     data.source_group_id, data.target_group_id) is not None:
                 raise GroupRelationAlreadyExistsException('参与关系已存在')
@@ -153,7 +140,6 @@ class GroupRelationRequestApplicationService:
                               ) -> GroupRelationRequestOut:
         async with self.in_transaction():
             request = await self._load(request_id)
-            await self._expire_if_stale(request)
             self._require_initiator(scope, request, current_user)
             request.change_material(
                 description=data.description,
@@ -173,7 +159,6 @@ class GroupRelationRequestApplicationService:
                        ) -> GroupRelationRequestOut:
         async with self.in_transaction():
             request = await self._load(request_id)
-            await self._expire_if_stale(request)
             self._require_initiator(scope, request, current_user)
             request.resubmit(current_user.user_id)
             await self.request_repo.update(request)
@@ -188,7 +173,6 @@ class GroupRelationRequestApplicationService:
                      request_meta: RequestMeta | None = None) -> GroupRelationRequestOut:
         async with self.in_transaction():
             request = await self._load(request_id)
-            await self._expire_if_stale(request)
             self._require_initiator(scope, request, current_user)
             request.cancel(current_user.user_id)
             await self.request_repo.update(request)
@@ -220,7 +204,6 @@ class GroupRelationRequestApplicationService:
                                  ) -> GroupRelationRequestOut:
         async with self.in_transaction():
             request = await self._load(request_id)
-            await self._expire_if_stale(request)
             self._require_approver(scope, request, current_user)
             request.return_for_changes(data.reason, current_user.user_id)
             await self.request_repo.update(request)
@@ -236,22 +219,45 @@ class GroupRelationRequestApplicationService:
                      current_user: CurrentUser, scope: GroupScope,
                      request_meta: RequestMeta | None = None
                      ) -> GroupRelationRequestOut:
-        async with self.in_transaction():
-            request = await self._load(request_id)
-            await self._expire_if_stale(request)
-            self._require_approver(scope, request, current_user)
+        invalidated = False
+        try:
+            async with self.in_transaction():
+                request = await self._load(request_id)
+                self._require_approver(scope, request, current_user)
 
-            granted_role = data.granted_role or request.proposed_role
-            request.accept(granted_role, current_user.user_id)
-            relation = await self._upsert_relation(request, granted_role,
-                                                   current_user.user_id)
-            await self.request_repo.update(request)
-            await self._audit(
-                request, 'accept', '通过组参与关系请求', current_user, request_meta,
-                detail={
-                    'granted_role': granted_role.value,
-                    'relation_id': str(relation.id.value),
-                })
+                existing = await self.relation_repo.get_by_source_and_target(
+                    request.source_group_id, request.target_group_id)
+                if existing is not None:
+                    # 关系已被其他请求 / 直接添加建立：本次审批失效，保留记录
+                    request.invalidate('参与关系已存在，本次审批失效', current_user.user_id)
+                    await self.request_repo.update(request)
+                    await self._audit(
+                        request, 'invalidate', '参与关系已存在，审批失效',
+                        current_user, request_meta,
+                        detail={'reason': request.invalid_reason})
+                    invalidated = True
+                else:
+                    granted_role = data.granted_role or request.proposed_role
+                    request.accept(granted_role, current_user.user_id)
+                    relation = await self._upsert_relation(
+                        request, granted_role, current_user.user_id)
+                    await self.request_repo.update(request)
+                    invalidated_ids = await self._invalidate_others(
+                        request, current_user, request_meta)
+                    await self._audit(
+                        request, 'accept', '通过组参与关系请求', current_user, request_meta,
+                        detail={
+                            'granted_role': granted_role.value,
+                            'relation_id': str(relation.id.value),
+                            'invalidated_request_ids': invalidated_ids,
+                        })
+        except UniqueConstraintException as exc:
+            # 并发：另一事务已建立关系；回滚后在新事务里把本次审批置为失效
+            await self._invalidate_on_conflict(request_id, current_user, request_meta)
+            raise GroupRelationRequestInvalidatedException(
+                '参与关系已存在，本次审批失效') from exc
+        if invalidated:
+            raise GroupRelationRequestInvalidatedException('参与关系已存在，本次审批失效')
         return (await self._to_out_many([request]))[0]
 
     @requires_permission('collaboration:group:read')
@@ -260,7 +266,6 @@ class GroupRelationRequestApplicationService:
                      request_meta: RequestMeta | None = None) -> GroupRelationRequestOut:
         async with self.in_transaction():
             request = await self._load(request_id)
-            await self._expire_if_stale(request)
             self._require_approver(scope, request, current_user)
             request.reject(current_user.user_id)
             await self.request_repo.update(request)
@@ -286,12 +291,39 @@ class GroupRelationRequestApplicationService:
         }
         return list(by_id.values())
 
-    async def _expire_if_stale(self, request: GroupRelationRequest) -> bool:
-        if not request.is_stale(self.config.expire_after):
-            return False
-        request.expire()
-        await self.request_repo.update(request)
-        return True
+    async def _invalidate_on_conflict(self, request_id: GroupRelationRequestId,
+                                      current_user: CurrentUser,
+                                      request_meta: RequestMeta | None) -> None:
+        """唯一冲突回滚后，在新事务里把当前审批置为失效。"""
+        async with self.in_transaction():
+            request = await self._load(request_id)
+            if not request.is_active:
+                return
+            request.invalidate('参与关系已存在，本次审批失效', current_user.user_id)
+            await self.request_repo.update(request)
+            await self._audit(
+                request, 'invalidate', '参与关系已存在，审批失效',
+                current_user, request_meta,
+                detail={'reason': request.invalid_reason})
+
+    async def _invalidate_others(self, accepted: GroupRelationRequest,
+                                 current_user: CurrentUser,
+                                 request_meta: RequestMeta | None) -> list[str]:
+        """同组对其他活跃请求：一个通过后全部失效。"""
+        others = await self.request_repo.get_by_pair(
+            accepted.source_group_id, accepted.target_group_id, active_only=True)
+        invalidated_ids: list[str] = []
+        for other in others:
+            if other.id == accepted.id:
+                continue
+            other.invalidate('参与关系已被其他审批通过', current_user.user_id)
+            await self.request_repo.update(other)
+            await self._audit(
+                other, 'invalidate', '参与关系请求因其他审批通过而失效',
+                current_user, request_meta,
+                detail={'reason': other.invalid_reason})
+            invalidated_ids.append(str(other.id.value))
+        return invalidated_ids
 
     @staticmethod
     def _sides_of(direction: GroupRelationRequestDirectionEnum,

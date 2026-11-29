@@ -54,6 +54,7 @@ class GroupRelationRequestOut(BaseModel):
     return_reason: str | None = None
     returned_at: datetime | None = None
     returned_by: UUID | None = None
+    invalid_reason: str | None = None
     resolved_at: datetime | None = None
     resolved_by: UUID | None = None
     requested_by: UUID
@@ -86,6 +87,7 @@ class GroupRelationRequestOut(BaseModel):
             return_reason=request.return_reason,
             returned_at=request.returned_at,
             returned_by=request.returned_by,
+            invalid_reason=request.invalid_reason,
             resolved_at=request.resolved_at,
             resolved_by=request.resolved_by,
             requested_by=request.created_by,

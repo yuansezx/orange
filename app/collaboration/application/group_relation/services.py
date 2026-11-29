@@ -7,6 +7,7 @@ from typing import Any
 
 from app.core.application.dto import RequestMeta
 from app.core.domain.units_of_work import InTransactionType
+from app.core.exceptions import UniqueConstraintException
 from app.collaboration.application.common.decorators import requires_permission
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.exceptions import (
@@ -93,12 +94,15 @@ class GroupRelationApplicationService:
                 existing.activate(data.role, current_user.user_id)
                 relation = await self.relation_repo.update(existing)
             else:
-                relation = await self.relation_repo.create(GroupRelation.create(
-                    source_group_id=source.id,
-                    target_group_id=target.id,
-                    role=data.role,
-                    created_by=current_user.user_id,
-                ))
+                try:
+                    relation = await self.relation_repo.create(GroupRelation.create(
+                        source_group_id=source.id,
+                        target_group_id=target.id,
+                        role=data.role,
+                        created_by=current_user.user_id,
+                    ))
+                except UniqueConstraintException as exc:
+                    raise GroupRelationAlreadyExistsException('参与关系已存在') from exc
             await self._audit(relation, 'add', '添加组参与关系', current_user,
                               request_meta)
         refs = await self.group_refs.build([relation.source_group_id,

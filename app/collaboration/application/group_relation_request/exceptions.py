@@ -7,7 +7,7 @@ class GroupRelationRequestNotFoundException(CollaborationBusinessBaseException):
     kind = ErrorKindEnum.NOT_FOUND
 
 
-class GroupRelationRequestAlreadyExistsException(CollaborationBusinessBaseException):
-    """同一 (source, target) 已有活跃请求。"""
-    code = 'COLLABORATION_GROUP_RELATION_REQUEST_EXISTS'
+class GroupRelationRequestInvalidatedException(CollaborationBusinessBaseException):
+    """关系已存在 / 同组对其他请求已通过，本次审批失效。"""
+    code = 'COLLABORATION_GROUP_RELATION_REQUEST_INVALIDATED'
     kind = ErrorKindEnum.CONFLICT

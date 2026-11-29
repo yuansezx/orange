@@ -16,11 +16,12 @@ class GroupRelationRequestStatusEnum(str, Enum):
     """请求生命周期状态。
 
     `pending` / `returned` 是**活跃**状态（未审批完成）；
-    `accepted` / `rejected` / `cancelled` / `expired` 是终态，不可再撤销或删除。
+    `accepted` / `rejected` / `cancelled` / `invalidated` 是终态。
+    同一组对允许多个活跃请求；一个通过后，其余活跃请求置为 `invalidated`。
     """
     PENDING = 'pending'
-    RETURNED = 'returned'    # 退回修改：非终态，等发起侧修改后重新提交
+    RETURNED = 'returned'      # 退回修改：非终态，等发起侧修改后重新提交
     ACCEPTED = 'accepted'
     REJECTED = 'rejected'
     CANCELLED = 'cancelled'
-    EXPIRED = 'expired'
+    INVALIDATED = 'invalidated'  # 同组对另一请求已通过 / 关系已存在，本次审批失效

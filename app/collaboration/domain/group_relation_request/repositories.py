@@ -11,15 +11,15 @@ from app.collaboration.domain.shared.value_objects import (
 class GroupRelationRequestRepository(BaseRepository[GroupRelationRequestId, GroupRelationRequest]):
     """参与关系请求仓储。
 
-    「活跃」= `pending` / `returned`；同一 `(source_group_id, target_group_id)`
-    同时只能有一条活跃请求——应用层校验 + DB 部分唯一索引兜底。
-    审批用条件更新（status=expected）防并发。
+    「活跃」= `pending` / `returned`；**同一组对允许多个活跃请求**。
+    一个请求通过后，应用层把同组对其他活跃请求置为 `invalidated`。
     """
 
     @abstractmethod
-    async def get_active_by_pair(self, source_group_id: GroupId,
-                                 target_group_id: GroupId) -> GroupRelationRequest | None:
-        """取该组对的活跃请求（pending / returned；并发去重用）。"""
+    async def get_by_pair(self, source_group_id: GroupId,
+                          target_group_id: GroupId, *,
+                          active_only: bool = False) -> list[GroupRelationRequest]:
+        """按有序组对取请求（审批通过后批量失效同组对其他活跃请求用）。"""
         ...
 
     @abstractmethod

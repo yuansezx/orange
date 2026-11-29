@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import UUID
 
 from pydantic import model_validator
@@ -31,17 +31,17 @@ class GroupRelationRequest(AuditableEntity[UUID]):
         pending ──accept──▶ accepted
            │ ├─reject────▶ rejected
            │ ├─cancel────▶ cancelled ──delete──▶ (软删)
-           │ ├─expire────▶ expired
+           │ ├─invalidate▶ invalidated
            │ └─return────▶ returned ──resubmit──▶ pending
 
     - `returned`（要求发起侧修改材料）是**非终态**，可改材料后重提；
-    - 审批**完成后不可撤销、不可删除**；要反悔的是它产生的 `group_relation` 边；
-    - 删除只用于清理已撤销（`cancelled`）的请求，终态请求保留为历史；
-    - 同一 `(source_group_id, target_group_id)` 只能有一条活跃请求（pending / returned）；
-    - 过期惰性判断，只作用于 `pending`；`returned` 等发起人处理，不自动过期。
+    - 同一组对允许**多个活跃请求**；一个通过后，其余活跃请求置为 `invalidated`；
+    - 已有参与关系时不能再发起请求；审批时若关系已存在，本次审批置为 `invalidated`；
+    - 审批完成后不可撤销、不可删除；要反悔的是它产生的 `group_relation` 边；
+    - 删除只用于清理已撤销（`cancelled`）的请求，终态请求保留为历史。
 
     `created_by` 即发起人（不再单独存 requested_by）；`returned_*` 记录最近一次退回，
-    `resolved_*` 记录终态决策。
+    `invalid_reason` 记录失效原因，`resolved_*` 记录终态决策。
     """
 
     id: GroupRelationRequestId
@@ -55,7 +55,9 @@ class GroupRelationRequest(AuditableEntity[UUID]):
     return_reason: str | None = None
     returned_at: datetime | None = None
     returned_by: UUID | None = None
-    # 终态决策（accepted / rejected / cancelled / expired）
+    # invalidated 的原因（如同组对另一请求已通过 / 关系已存在）
+    invalid_reason: str | None = None
+    # 终态决策（accepted / rejected / cancelled / invalidated）
     resolved_at: datetime | None = None
     resolved_by: UUID | None = None
 
@@ -97,16 +99,6 @@ class GroupRelationRequest(AuditableEntity[UUID]):
     @property
     def is_terminal(self) -> bool:
         return not self.is_active
-
-    def is_stale(self, ttl: timedelta, *, now: datetime | None = None) -> bool:
-        """pending 且距最近一次提交（创建 / 重提 / 修改）已超过 ttl。
-
-        `returned` 不自动过期（等发起侧处理）。
-        """
-        if not self.is_pending:
-            return False
-        since = self.updated_at or self.created_at
-        return (now or _now()) - since >= ttl
 
     def change_material(self, *, description: str | None,
                         proposed_role: GroupRelationRoleEnum,
@@ -152,13 +144,18 @@ class GroupRelationRequest(AuditableEntity[UUID]):
                             GroupRelationRequestStatusEnum.RETURNED)
         self._resolve(GroupRelationRequestStatusEnum.CANCELLED, operator_id)
 
-    def expire(self) -> None:
-        """惰性过期：只改状态，不写 resolved_by。"""
-        self._ensure_status(GroupRelationRequestStatusEnum.PENDING)
-        self._resolve(GroupRelationRequestStatusEnum.EXPIRED, None)
+    def invalidate(self, reason: str | None, operator_id: UUID | None) -> None:
+        """失效：同组对另一请求已通过 / 关系已存在，本次审批不再可用。"""
+        self._ensure_status(GroupRelationRequestStatusEnum.PENDING,
+                            GroupRelationRequestStatusEnum.RETURNED)
+        self.status = GroupRelationRequestStatusEnum.INVALIDATED
+        self.invalid_reason = reason
+        self.resolved_at = _now()
+        self.resolved_by = operator_id
+        self._stamp(operator_id)
 
     def delete(self, operator_id: UUID) -> None:
-        """软删：只允许清理已撤销的请求；终态请求（accepted/rejected/expired）保留历史。"""
+        """软删：只允许清理已撤销的请求；终态请求（accepted/rejected/invalidated）保留历史。"""
         self._ensure_status(GroupRelationRequestStatusEnum.CANCELLED)
         self.deleted_at = _now()
         self.deleted_by = operator_id
