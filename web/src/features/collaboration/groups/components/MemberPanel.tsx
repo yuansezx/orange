@@ -1,0 +1,195 @@
+import { useMemo, useState } from 'react'
+import {
+  App,
+  Button,
+  Empty,
+  Form,
+  List,
+  Modal,
+  Select,
+  Space,
+  Tag,
+  Typography,
+} from 'antd'
+
+import { usePermission } from '@features/auth'
+import { IconPlus, IconUserX, userChoiceLabel } from '@shared/ui'
+
+import * as api from '../api'
+import { GRANTABLE_ROLE_OPTIONS, GROUP_ROLE_COLOR, GROUP_ROLE_LABEL } from '../constants'
+import { useCollabMutation, useMembers } from '../hooks'
+import type { GrantableRole, Group, GroupMember } from '../types'
+import { UserPicker } from './UserPicker'
+
+interface Props {
+  group: Group
+}
+
+export function MemberPanel({ group }: Props) {
+  const { modal } = App.useApp()
+  const { me } = usePermission()
+  const isSuperAdmin = me?.user_type === 'super_admin'
+  const isOwner = group.my_role === 'owner' || isSuperAdmin
+  const canManage = isOwner || group.my_role === 'manager'
+
+  const { data, isLoading, error } = useMembers(group.id)
+  const members = data?.members ?? []
+  const owner = data?.owner ?? group.owner
+  const [addOpen, setAddOpen] = useState(false)
+
+  const changeRole = useCollabMutation(
+    ({ userId, role }: { userId: string; role: GrantableRole }) =>
+      api.changeMemberRole(group.id, userId, role),
+    { successMessage: '成员角色已更新' },
+  )
+  const remove = useCollabMutation(
+    (userId: string) => api.removeMember(group.id, userId),
+    { successMessage: '成员已移除' },
+  )
+
+  const confirmRemove = (member: GroupMember) => modal.confirm({
+    title: `移除成员「${memberLabel(member)}」？`,
+    content: '移除后成员行软删，重新添加会复活同一行。',
+    okButtonProps: { danger: true },
+    onOk: () => remove.mutateAsync(member.user_id),
+  })
+
+  if (error) {
+    return <Typography.Text type="danger">{error.message}</Typography.Text>
+  }
+
+  return (
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Space wrap>
+        <Tag color={GROUP_ROLE_COLOR.owner}>{GROUP_ROLE_LABEL.owner}</Tag>
+        <Typography.Text>
+          {owner.kind === 'group'
+            ? `组：${owner.name ?? owner.id}`
+            : owner.name ?? owner.id}
+        </Typography.Text>
+        {canManage && (
+          <Button size="small" icon={<IconPlus size={16} />}
+                  onClick={() => setAddOpen(true)}>
+            添加成员
+          </Button>
+        )}
+      </Space>
+
+      {members.length === 0 ? (
+        <Empty description="暂无直接成员" />
+      ) : (
+        <List
+          loading={isLoading}
+          dataSource={members}
+          renderItem={(member) => (
+            <List.Item
+              actions={[
+                isOwner ? (
+                  <Select
+                    key="role"
+                    size="small"
+                    value={member.role}
+                    options={GRANTABLE_ROLE_OPTIONS}
+                    style={{ width: 110 }}
+                    onChange={(role: GrantableRole) => changeRole.mutate({
+                      userId: member.user_id,
+                      role,
+                    })}
+                  />
+                ) : (
+                  <Tag key="role" color={GROUP_ROLE_COLOR[member.role]}>
+                    {GROUP_ROLE_LABEL[member.role]}
+                  </Tag>
+                ),
+                ...(canManage && (member.role === 'member' || isOwner) ? [
+                  <Button key="remove" size="small" danger type="text"
+                          icon={<IconUserX size={16} />}
+                          loading={remove.isPending && remove.variables === member.user_id}
+                          onClick={() => confirmRemove(member)}>
+                    移除
+                  </Button>,
+                ] : []),
+              ]}
+            >
+              <List.Item.Meta
+                title={memberLabel(member)}
+                description={(
+                  <Space size={6} wrap>
+                    <Tag color={GROUP_ROLE_COLOR[member.role]}>
+                      {GROUP_ROLE_LABEL[member.role]}
+                    </Tag>
+                    <Typography.Text type="secondary">
+                      {member.user?.username ?? '用户已删除'}
+                    </Typography.Text>
+                  </Space>
+                )}
+              />
+            </List.Item>
+          )}
+        />
+      )}
+
+      <AddMemberModal
+        group={group}
+        isOwner={isOwner}
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+      />
+    </Space>
+  )
+}
+
+function memberLabel(member: GroupMember): string {
+  return member.user
+    ? userChoiceLabel(member.user.username, member.user.nickname)
+    : member.user_id
+}
+
+function AddMemberModal({
+  group,
+  isOwner,
+  open,
+  onClose,
+}: {
+  group: Group
+  isOwner: boolean
+  open: boolean
+  onClose: () => void
+}) {
+  const [form] = Form.useForm<{ user_id: string; role: GrantableRole }>()
+  const add = useCollabMutation(
+    (values: { user_id: string; role: GrantableRole }) =>
+      api.addMember(group.id, values),
+    { successMessage: '成员已添加', onSuccess: onClose },
+  )
+  const roleOptions = useMemo(
+    () => isOwner ? GRANTABLE_ROLE_OPTIONS : [{ value: 'member' as const, label: 'Member' }],
+    [isOwner],
+  )
+
+  return (
+    <Modal
+      open={open}
+      title="添加成员"
+      okText="添加"
+      confirmLoading={add.isPending}
+      onOk={() => form.submit()}
+      onCancel={onClose}
+      destroyOnClose
+    >
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={{ role: 'member' }}
+        onFinish={(values) => add.mutate(values)}
+      >
+        <Form.Item name="user_id" label="用户" rules={[{ required: true, message: '请选择用户' }]}>
+          <UserPicker />
+        </Form.Item>
+        <Form.Item name="role" label="角色" rules={[{ required: true }]}>
+          <Select options={roleOptions} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  )
+}

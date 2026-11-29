@@ -4,6 +4,8 @@ export { UserAvatar } from './UserAvatar'
 export { DetailDrawer } from './DetailDrawer'
 export { userChoiceLabel, userRefLabel } from './userLabel'
 export {
+  IconArchive,
+  IconArrowRight,
   IconBox,
   IconBuildingPlus,
   IconCalendar,
