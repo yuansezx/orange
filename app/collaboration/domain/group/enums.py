@@ -16,6 +16,7 @@ class GroupCapabilityEnum(str, Enum):
     GROUP_UPDATE = 'group_update'                      # 修改组信息（manager+）
     GROUP_MANAGE_MEMBERS = 'group_manage_members'      # 添加 / 移除 member（manager+）
     GROUP_MANAGE_MANAGERS = 'group_manage_managers'    # 任命 / 撤销 / 移除 manager（owner）
+    GROUP_MANAGE_RELATIONS = 'group_manage_relations'  # 参与关系管理（manager+）
     GROUP_ARCHIVE = 'group_archive'                    # 归档（owner）
     GROUP_UNARCHIVE = 'group_unarchive'                # 取消归档（manager+）
     GROUP_DISSOLVE = 'group_dissolve'                  # 解散 = 软删（owner）

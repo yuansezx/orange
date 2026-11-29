@@ -19,11 +19,13 @@ class SearchGroup(BaseModel):
     """group 检索条件（分页列表用）。
 
     `deleted=True` = 只看回收站；缺省只看未删。`status` 只筛业务状态。
+    `group_ids=None` = 不限（管理侧）；`frozenset()` = 无结果（用户没有任何组）。
     """
     keyword: str | None = None                                # name / description 模糊
     status: GroupStatusEnum | None = None
     owner_kind: GroupOwnerKindEnum | None = None
     owner_id: UUID | None = None
+    group_ids: frozenset[GroupId] | None = None                # 可见范围（用户侧）
     deleted: bool = False
     sort_by: GroupSortFieldEnum = GroupSortFieldEnum.CREATED_AT
     order: SortOrderEnum = SortOrderEnum.DESC

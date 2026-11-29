@@ -1,0 +1,200 @@
+"""组成员用例：列表 / 添加 / 改角色 / 移除 / 退出。"""
+from typing import Any
+from uuid import UUID
+
+from app.core.application.dto import RequestMeta
+from app.core.domain.units_of_work import InTransactionType
+from app.collaboration.application.common.decorators import requires_permission
+from app.collaboration.application.common.dto import CurrentUser
+from app.collaboration.application.common.ports import AuditLogWriterPort
+from app.collaboration.application.common.services import (
+    GroupAccessService,
+    GroupOwnerRefService,
+    UserRefService,
+)
+from app.collaboration.application.group.exceptions import GroupOwnerMustTransferException
+from app.collaboration.application.group_member.dto import (
+    AddGroupMemberIn,
+    ChangeGroupMemberRoleIn,
+    GroupMemberListOut,
+    GroupMemberOut,
+)
+from app.collaboration.application.group_member.exceptions import (
+    GroupMemberAlreadyExistsException,
+    GroupMemberIsOwnerException,
+    GroupMemberNotFoundException,
+)
+from app.collaboration.domain.group.entities import Group
+from app.collaboration.domain.group.enums import GroupCapabilityEnum
+from app.collaboration.domain.group_member.entities import GroupMember
+from app.collaboration.domain.group_member.repositories import GroupMemberRepository
+from app.collaboration.domain.shared.enums import GroupRoleEnum
+from app.collaboration.domain.shared.value_objects import GroupId, GroupScope
+
+
+class GroupMemberApplicationService:
+    """组成员管理。添加 / 移除 member 是 manager+，任免 manager 是 owner。"""
+
+    def __init__(self, *, in_transaction: InTransactionType,
+                 member_repo: GroupMemberRepository,
+                 access: GroupAccessService,
+                 owner_refs: GroupOwnerRefService,
+                 user_refs: UserRefService,
+                 audit_log_writer: AuditLogWriterPort) -> None:
+        self.in_transaction = in_transaction
+        self.member_repo = member_repo
+        self.access = access
+        self.owner_refs = owner_refs
+        self.user_refs = user_refs
+        self.audit_log_writer = audit_log_writer
+
+    @requires_permission('collaboration:group:read')
+    async def get_members(self, group_id: GroupId, current_user: CurrentUser,
+                          scope: GroupScope) -> GroupMemberListOut:
+        group = await self.access.load(group_id)
+        self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_VIEW,
+                            current_user=current_user)
+        members = await self.member_repo.get_by_group_id(group.id)
+        users = await self.user_refs.build(member.user_id for member in members)
+        return GroupMemberListOut(
+            group_id=group.id,
+            owner=await self.owner_refs.build(group),
+            members=[
+                GroupMemberOut.from_domain(member, user=users.get(member.user_id))
+                for member in members
+            ],
+        )
+
+    @requires_permission('collaboration:group:read')
+    async def add_member(self, group_id: GroupId, data: AddGroupMemberIn,
+                         current_user: CurrentUser, scope: GroupScope,
+                         request_meta: RequestMeta | None = None) -> GroupMemberOut:
+        role = data.role.as_group_role()
+        async with self.in_transaction():
+            group = await self.access.load(group_id)
+            self.access.require(
+                scope, group.id,
+                GroupCapabilityEnum.GROUP_MANAGE_MANAGERS
+                if role is GroupRoleEnum.MANAGER
+                else GroupCapabilityEnum.GROUP_MANAGE_MEMBERS,
+                current_user=current_user,
+            )
+            if group.is_owned_by_user(data.user_id):
+                raise GroupMemberIsOwnerException('owner 已隐式在组内，不能重复添加为成员')
+
+            existing = await self.member_repo.get_by_group_and_user(
+                group.id, data.user_id, include_deleted=True)
+            if existing is not None and not existing.is_deleted:
+                raise GroupMemberAlreadyExistsException('该用户已是组成员')
+            if existing is not None:
+                existing.activate(role, current_user.user_id)
+                member = await self.member_repo.update(existing)
+            else:
+                member = await self.member_repo.create(GroupMember.create(
+                    group_id=group.id,
+                    user_id=data.user_id,
+                    role=role,
+                    created_by=current_user.user_id,
+                ))
+            await self._audit(
+                group, member, 'add', f'添加组成员 {data.user_id}', current_user,
+                request_meta, detail={'role': role.value})
+        users = await self.user_refs.build([member.user_id])
+        return GroupMemberOut.from_domain(member, user=users.get(member.user_id))
+
+    @requires_permission('collaboration:group:read')
+    async def change_member_role(self, group_id: GroupId,
+                                 data: ChangeGroupMemberRoleIn,
+                                 current_user: CurrentUser, scope: GroupScope,
+                                 request_meta: RequestMeta | None = None) -> GroupMemberOut:
+        role = data.role.as_group_role()
+        async with self.in_transaction():
+            group = await self.access.load(group_id)
+            if group.is_owned_by_user(data.user_id):
+                raise GroupMemberIsOwnerException('owner 的角色不能通过成员变更修改')
+            member = await self.member_repo.get_by_group_and_user(group.id, data.user_id)
+            if member is None:
+                raise GroupMemberNotFoundException('成员不存在')
+
+            if member.role is role:
+                self.access.require(scope, group.id,
+                                    GroupCapabilityEnum.GROUP_MANAGE_MEMBERS,
+                                    current_user=current_user)
+            else:
+                # manager 的任命 / 撤销都是 owner 权限
+                self.access.require(scope, group.id,
+                                    GroupCapabilityEnum.GROUP_MANAGE_MANAGERS,
+                                    current_user=current_user)
+                before = member.role
+                member.change_role(role, current_user.user_id)
+                await self.member_repo.update(member)
+                await self._audit(
+                    group, member, 'change_role', f'调整组成员角色 {data.user_id}',
+                    current_user, request_meta,
+                    detail={'before': before.value, 'after': role.value})
+        users = await self.user_refs.build([member.user_id])
+        return GroupMemberOut.from_domain(member, user=users.get(member.user_id))
+
+    @requires_permission('collaboration:group:read')
+    async def remove_member(self, group_id: GroupId, user_id: UUID,
+                            current_user: CurrentUser, scope: GroupScope,
+                            request_meta: RequestMeta | None = None) -> None:
+        async with self.in_transaction():
+            group = await self.access.load(group_id)
+            if group.is_owned_by_user(user_id):
+                raise GroupMemberIsOwnerException('owner 不能被移除，请先转让 owner')
+            member = await self.member_repo.get_by_group_and_user(group.id, user_id)
+            if member is None:
+                raise GroupMemberNotFoundException('成员不存在')
+            self.access.require(
+                scope, group.id,
+                GroupCapabilityEnum.GROUP_MANAGE_MANAGERS
+                if member.role is GroupRoleEnum.MANAGER
+                else GroupCapabilityEnum.GROUP_MANAGE_MEMBERS,
+                current_user=current_user,
+            )
+            before = member.role
+            member.delete(current_user.user_id)
+            await self.member_repo.update(member)
+            await self._audit(
+                group, member, 'remove', f'移除组成员 {user_id}', current_user,
+                request_meta, detail={'role': before.value})
+
+    @requires_permission('collaboration:group:read')
+    async def leave_group(self, group_id: GroupId, current_user: CurrentUser,
+                          scope: GroupScope,
+                          request_meta: RequestMeta | None = None) -> None:
+        async with self.in_transaction():
+            group = await self.access.load(group_id)
+            if group.is_owned_by_user(current_user.user_id):
+                raise GroupOwnerMustTransferException('owner 需先转让才能退出组')
+            member = await self.member_repo.get_by_group_and_user(
+                group.id, current_user.user_id)
+            if member is None:
+                raise GroupMemberNotFoundException('你不在该组中')
+            self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_LEAVE,
+                                current_user=current_user)
+            before = member.role
+            member.delete(current_user.user_id)
+            await self.member_repo.update(member)
+            await self._audit(
+                group, member, 'leave', f'退出协作组 {group.name}', current_user,
+                request_meta, detail={'role': before.value})
+
+    async def _audit(self, group: Group, member: GroupMember, action: str, summary: str,
+                     current_user: CurrentUser, request_meta: RequestMeta | None,
+                     detail: dict[str, Any] | None = None) -> None:
+        await self.audit_log_writer.write(
+            resource='group_member',
+            action=action,
+            summary=summary,
+            current_user=current_user,
+            request_meta=request_meta,
+            target_type='group_member',
+            target_id=str(member.id.value),
+            detail={
+                'group_id': str(group.id.value),
+                'user_id': str(member.user_id),
+                **(detail or {}),
+            },
+        )
