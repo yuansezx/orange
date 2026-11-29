@@ -29,6 +29,12 @@ class GroupRelationRepository(BaseRepository[GroupRelationId, GroupRelation]):
         ...
 
     @abstractmethod
+    async def get_by_targets(self, target_group_ids: list[GroupId], *,
+                             include_deleted: bool = False) -> list[GroupRelation]:
+        """批量取多组入边（participants 反向闭包用）。"""
+        ...
+
+    @abstractmethod
     async def get_by_sources(self, source_group_ids: list[GroupId], *,
                              include_deleted: bool = False) -> list[GroupRelation]:
         """批量取多组出边（一跳派生 / participants 闭包用）。"""

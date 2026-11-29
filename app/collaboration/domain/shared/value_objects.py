@@ -28,7 +28,7 @@ class GroupScope(BaseModel):
     由 `GroupScopeResolver.resolve_scope` 按直接成员 / owner 映射 / 参与关系一跳合成，
     **不做快照缓存**（成员与关系变动需尽快生效）。
 
-    - `direct_group_ids`：用户是直接成员的组；
+    - `direct_group_ids`：用户具有**直接角色**的组（直接成员行，或该组的 user owner）；
     - `roles`：有效角色（直接 + owner 映射 + 参与关系，一跳）；
     - `participant_group_ids`：用户属于其 participants 多层读闭包的组（只读）。
     """

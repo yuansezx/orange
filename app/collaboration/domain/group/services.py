@@ -144,7 +144,8 @@ class GroupScopeResolver:
                 min(relation.role, 在 S 的直接角色),
         )
 
-    注意：owner 映射与参与关系都只认**直接成员行**，不叠加其他派生来源。
+    注意：owner 映射与参与关系都只认**直接角色**——直接成员行，或该组的 user owner
+    （owner 视为组内最高角色）；owner 是 group 时只取该 group 的直接成员，不再向上追溯。
     """
 
     def __init__(self, group_repo: GroupRepository,
@@ -160,25 +161,20 @@ class GroupScopeResolver:
         if group is None:
             return None
 
-        candidates: list[GroupRoleEnum] = []
-        direct = await self.member_repo.get_by_group_and_user(group_id, user_id)
-        if direct is not None:
-            candidates.append(direct.role)
+        candidates: list[GroupRoleEnum | None] = [await self._direct_role(user_id, group)]
 
-        if group.is_owned_by_user(user_id):
-            candidates.append(GroupRoleEnum.OWNER)
-        elif group.owner_group_id is not None:
-            owner_member = await self.member_repo.get_by_group_and_user(
-                group.owner_group_id, user_id)
-            if owner_member is not None:
-                # min(OWNER, 在 owner 组的直接角色) = 在 owner 组的直接角色
-                candidates.append(owner_member.role)
+        # G.owner 是 group S：S 的直接角色（含 S 的 user owner）按 min(OWNER, ...) 映射
+        if group.owner_group_id is not None:
+            owner_group = await self.group_repo.get(group.owner_group_id)
+            if owner_group is not None:
+                candidates.append(await self._direct_role(user_id, owner_group))
 
         for relation in await self.relation_repo.get_by_target(group_id):
-            source_member = await self.member_repo.get_by_group_and_user(
-                relation.source_group_id, user_id)
-            derived = derive_relation_role(
-                relation.role, source_member.role if source_member else None)
+            source_group = await self.group_repo.get(relation.source_group_id)
+            if source_group is None:
+                continue
+            source_role = await self._direct_role(user_id, source_group)
+            derived = derive_relation_role(relation.role, source_role)
             if derived is not None:
                 candidates.append(derived)
 
@@ -188,20 +184,20 @@ class GroupScopeResolver:
         """解析请求级 `GroupScope`（直接 / 派生组、有效角色、participants 可达组）。"""
         direct_rows = await self.member_repo.get_by_user_id(user_id)
         direct_roles = {row.group_id: row.role for row in direct_rows}
-        roles: dict[GroupId, GroupRoleEnum] = dict(direct_roles)
 
-        # 用户本人是 owner 的组
+        # 用户 owner 的组：owner 是组内最高角色，也算直接角色（不写成员行）
         for group in await self.group_repo.get_owned_by_user(user_id):
-            roles[group.id] = max_role(roles.get(group.id), GroupRoleEnum.OWNER)
+            direct_roles[group.id] = GroupRoleEnum.OWNER
 
+        roles: dict[GroupId, GroupRoleEnum] = dict(direct_roles)
         if direct_roles:
-            # 我一跳参与的组所 owner 的组：角色 = 我在 owner 组的直接角色
+            # 我有直接角色的组所 owner 的组：角色 = 我在 owner 组的直接角色
             for group in await self.group_repo.get_owned_by_groups(list(direct_roles)):
                 owner_role = direct_roles.get(GroupId(group.owner_id))
                 if owner_role is not None:
                     roles[group.id] = max_role(roles.get(group.id), owner_role)
 
-            # 从我的直接组出发的参与关系（一跳）
+            # 从我有直接角色的组出发的参与关系（一跳）
             for relation in await self.relation_repo.get_by_sources(list(direct_roles)):
                 derived = derive_relation_role(
                     relation.role, direct_roles.get(relation.source_group_id))
@@ -220,11 +216,29 @@ class GroupScopeResolver:
     async def resolve_participants(self, group_id: GroupId) -> set[UUID]:
         """`participants(G)`：G 的直接成员 + 所有经 S→…→G 可达的 S 的成员（只读闭包）。
 
-        只统计直接成员行；owner 若不是成员行，不进参与者集合（治理读另行覆盖）。
+        成员 = 直接成员行 + 该组的 user owner（owner 视为组内成员）；owner 是 group 时
+        只取该 group 的直接成员，不再向上追溯。
         """
         source_ids = await self._reverse_reachable_group_ids({group_id})
         members = await self.member_repo.get_by_group_ids(list(source_ids))
-        return {member.user_id for member in members}
+        user_ids = {member.user_id for member in members}
+        groups = await self.group_repo.get_by_ids(list(source_ids))
+        user_ids |= {
+            group.owner_id for group in groups
+            if group.owner_kind is GroupOwnerKindEnum.USER
+        }
+        return user_ids
+
+    async def _direct_role(self, user_id: UUID, group: Group) -> GroupRoleEnum | None:
+        """用户在组内的直接角色：成员行角色，或该组的 user owner（OWNER）。
+
+        不追溯 owner group 的成员——那是 owner 映射派生，不是直接成员（一跳）。
+        """
+        member = await self.member_repo.get_by_group_and_user(group.id, user_id)
+        return max_role(
+            member.role if member is not None else None,
+            GroupRoleEnum.OWNER if group.is_owned_by_user(user_id) else None,
+        )
 
     async def _reachable_group_ids(self, start: set[GroupId]) -> set[GroupId]:
         """沿参与关系 source → target 做正向可达闭包（viewer 的 participants 组集合）。"""
@@ -242,7 +256,7 @@ class GroupScopeResolver:
         visited = set(start)
         frontier = set(start)
         while frontier:
-            relations = await self.relation_repo.get_by_target(list(frontier))
+            relations = await self.relation_repo.get_by_targets(list(frontier))
             next_ids = {relation.source_group_id for relation in relations} - visited
             visited |= next_ids
             frontier = next_ids
