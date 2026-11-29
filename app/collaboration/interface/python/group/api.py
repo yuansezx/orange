@@ -1,0 +1,63 @@
+"""组公开 Python API。"""
+from uuid import UUID
+
+from app.collaboration.domain.shared.value_objects import GroupId
+from app.collaboration.interface.dependences import (
+    get_group_repo,
+    get_group_scope_resolver,
+)
+from app.collaboration.interface.python.group.schemas import (
+    GroupRefResp,
+    GroupRoleItemResp,
+    GroupRoleResp,
+    GroupScopeResp,
+)
+
+
+async def get_group_refs(group_ids: list[UUID]) -> list[GroupRefResp]:
+    """批量组引用（含已删组，按 id 去重由调用方自行处理）。"""
+    if not group_ids:
+        return []
+    groups = await get_group_repo().get_by_ids(
+        [GroupId(group_id) for group_id in group_ids], include_deleted=True)
+    return [
+        GroupRefResp(
+            id=group.id.value,
+            name=group.name,
+            status=group.status,
+            deleted=group.is_deleted,
+        )
+        for group in groups
+    ]
+
+
+async def get_group_scope(user_id: UUID) -> GroupScopeResp:
+    """解析用户直接 / 派生 / 治理组、participants 可达组与有效角色。"""
+    scope = await get_group_scope_resolver().resolve_scope(user_id)
+    return GroupScopeResp(
+        user_id=user_id,
+        direct_group_ids=frozenset(group_id.value for group_id in scope.direct_group_ids),
+        effective_group_ids=frozenset(
+            group_id.value for group_id in scope.effective_group_ids),
+        governance_group_ids=frozenset(
+            group_id.value for group_id in scope.governance_group_ids),
+        participant_group_ids=frozenset(
+            group_id.value for group_id in scope.participant_group_ids),
+        roles=[
+            GroupRoleItemResp(group_id=group_id.value, role=role)
+            for group_id, role in scope.roles.items()
+        ],
+    )
+
+
+async def get_participants(group_id: UUID) -> list[UUID]:
+    """某组的 participants 多层读闭包（用户 id）。"""
+    return sorted(await get_group_scope_resolver().resolve_participants(
+        GroupId(group_id)))
+
+
+async def get_group_role(user_id: UUID, group_id: UUID) -> GroupRoleResp:
+    """单组有效角色；不存在 / 无角色 → None。"""
+    role = await get_group_scope_resolver().resolve_role(
+        user_id, GroupId(group_id))
+    return GroupRoleResp(group_id=group_id, role=role)

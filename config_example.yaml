@@ -32,6 +32,7 @@ core:
   modules:
     - iam
     - monitor
+    - collaboration
   # 持久化（数据库）配置
   persistence:
     # 全局 ORM 框架（模型注册表/迁移/事务只有一份，一个进程只能有一个 ORM）

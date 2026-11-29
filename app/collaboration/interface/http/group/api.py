@@ -1,0 +1,133 @@
+"""协作组路由。"""
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, status
+
+from app.core.application.dto import RequestMeta
+from app.core.interface.http.dependencies import get_request_meta
+from app.core.utils.schemas import PageResult
+from app.collaboration.application.common.dto import CurrentUser
+from app.collaboration.application.group.dto import TransferGroupOwnerIn, UpdateGroupIn
+from app.collaboration.application.group.services import GroupApplicationService
+from app.collaboration.domain.shared.value_objects import GroupId, GroupScope
+from app.collaboration.interface.dependences import get_group_app_service
+from app.collaboration.interface.http.dependencies import get_current_user, get_group_scope
+from app.collaboration.interface.http.group.schemas import (
+    CreateGroupReq,
+    GetGroupsReq,
+    GroupResp,
+    TransferGroupOwnerReq,
+    UpdateGroupReq,
+)
+
+group_router = APIRouter(prefix='/groups', tags=['协作组'])
+
+
+@group_router.post('', response_model=GroupResp,
+                   status_code=status.HTTP_201_CREATED, summary='创建协作组')
+async def create_group(
+    body: CreateGroupReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    app_service: GroupApplicationService = Depends(get_group_app_service),
+) -> GroupResp:
+    data = await app_service.create_group(body, current_user, request_meta)
+    return GroupResp(**data.model_dump())
+
+
+@group_router.get('', response_model=PageResult[GroupResp], summary='我可见的协作组')
+async def list_groups(
+    filters: Annotated[GetGroupsReq, Query()],
+    current_user: CurrentUser = Depends(get_current_user),
+    scope: GroupScope = Depends(get_group_scope),
+    app_service: GroupApplicationService = Depends(get_group_app_service),
+) -> PageResult[GroupResp]:
+    page = await app_service.get_groups(filters, current_user, scope)
+    return PageResult[GroupResp](
+        page=page.page,
+        page_size=page.page_size,
+        total=page.total,
+        data=[GroupResp(**item.model_dump()) for item in (page.data or [])],
+    )
+
+
+@group_router.get('/{group_id}', response_model=GroupResp, summary='协作组详情')
+async def get_group(
+    group_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    scope: GroupScope = Depends(get_group_scope),
+    app_service: GroupApplicationService = Depends(get_group_app_service),
+) -> GroupResp:
+    data = await app_service.get_group(GroupId(group_id), current_user, scope)
+    return GroupResp(**data.model_dump())
+
+
+@group_router.put('/{group_id}', response_model=GroupResp, summary='更新协作组')
+async def update_group(
+    group_id: UUID,
+    body: UpdateGroupReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    scope: GroupScope = Depends(get_group_scope),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    app_service: GroupApplicationService = Depends(get_group_app_service),
+) -> GroupResp:
+    data = UpdateGroupIn(id=GroupId(group_id), **body.model_dump(exclude_unset=True))
+    updated = await app_service.update_group(data, current_user, scope, request_meta)
+    return GroupResp(**updated.model_dump())
+
+
+@group_router.post('/{group_id}/archive', response_model=GroupResp, summary='归档协作组')
+async def archive_group(
+    group_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    scope: GroupScope = Depends(get_group_scope),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    app_service: GroupApplicationService = Depends(get_group_app_service),
+) -> GroupResp:
+    data = await app_service.archive_group(
+        GroupId(group_id), current_user, scope, request_meta)
+    return GroupResp(**data.model_dump())
+
+
+@group_router.post('/{group_id}/unarchive', response_model=GroupResp,
+                   summary='取消归档协作组')
+async def unarchive_group(
+    group_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    scope: GroupScope = Depends(get_group_scope),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    app_service: GroupApplicationService = Depends(get_group_app_service),
+) -> GroupResp:
+    data = await app_service.unarchive_group(
+        GroupId(group_id), current_user, scope, request_meta)
+    return GroupResp(**data.model_dump())
+
+
+@group_router.post('/{group_id}/transfer-owner', response_model=GroupResp,
+                   summary='转让协作组 owner')
+async def transfer_group_owner(
+    group_id: UUID,
+    body: TransferGroupOwnerReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    scope: GroupScope = Depends(get_group_scope),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    app_service: GroupApplicationService = Depends(get_group_app_service),
+) -> GroupResp:
+    data = TransferGroupOwnerIn(group_id=GroupId(group_id), **body.model_dump())
+    updated = await app_service.transfer_group_owner(
+        data, current_user, scope, request_meta)
+    return GroupResp(**updated.model_dump())
+
+
+@group_router.delete('/{group_id}', status_code=status.HTTP_204_NO_CONTENT,
+                     summary='解散协作组（软删）')
+async def dissolve_group(
+    group_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    scope: GroupScope = Depends(get_group_scope),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    app_service: GroupApplicationService = Depends(get_group_app_service),
+) -> None:
+    await app_service.dissolve_group(
+        GroupId(group_id), current_user, scope, request_meta)
