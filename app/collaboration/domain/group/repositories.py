@@ -1,0 +1,57 @@
+from abc import abstractmethod
+from uuid import UUID
+
+from pydantic import BaseModel
+
+from app.core.domain.repositories import BaseRepository
+from app.core.utils.schemas import PageResult
+from app.collaboration.domain.group.entities import Group
+from app.collaboration.domain.group.enums import GroupSortFieldEnum
+from app.collaboration.domain.shared.enums import (
+    GroupOwnerKindEnum,
+    GroupStatusEnum,
+    SortOrderEnum,
+)
+from app.collaboration.domain.shared.value_objects import GroupId
+
+
+class SearchGroup(BaseModel):
+    """group 检索条件（分页列表用）。
+
+    `deleted=True` = 只看回收站；缺省只看未删。`status` 只筛业务状态。
+    """
+    keyword: str | None = None                                # name / description 模糊
+    status: GroupStatusEnum | None = None
+    owner_kind: GroupOwnerKindEnum | None = None
+    owner_id: UUID | None = None
+    deleted: bool = False
+    sort_by: GroupSortFieldEnum = GroupSortFieldEnum.CREATED_AT
+    order: SortOrderEnum = SortOrderEnum.DESC
+
+
+class GroupRepository(BaseRepository[GroupId, Group]):
+    """group 聚合仓储。
+
+    成员、参与关系是独立聚合，不在此仓储内装配。
+    """
+
+    @abstractmethod
+    async def get_by_ids(self, group_ids: list[GroupId], *,
+                         include_deleted: bool = False) -> list[Group]: ...
+
+    @abstractmethod
+    async def search(self, search_by: SearchGroup, page_size: int, page: int) -> PageResult[Group]:
+        """分页检索（管理 / 发现列表共用）。"""
+        ...
+
+    @abstractmethod
+    async def get_owned_by_user(self, user_id: UUID, *,
+                                include_deleted: bool = False) -> list[Group]:
+        """owner 是该用户的组（owner 映射一跳用）。"""
+        ...
+
+    @abstractmethod
+    async def get_owned_by_groups(self, group_ids: list[GroupId], *,
+                                  include_deleted: bool = False) -> list[Group]:
+        """owner 是这些 group 的组（owner 映射一跳 + 解散前检查用）。"""
+        ...

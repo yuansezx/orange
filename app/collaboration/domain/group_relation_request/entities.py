@@ -1,0 +1,181 @@
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from pydantic import model_validator
+
+from app.core.domain.entities import AuditableEntity
+from app.collaboration.domain.group_relation_request.enums import (
+    GroupRelationRequestDirectionEnum,
+    GroupRelationRequestStatusEnum,
+)
+from app.collaboration.domain.group_relation_request.exceptions import (
+    InvalidGroupRelationRequestException,
+    InvalidGroupRelationRequestStateException,
+)
+from app.collaboration.domain.shared.enums import GroupRelationRoleEnum
+from app.collaboration.domain.shared.value_objects import (
+    GroupId,
+    GroupRelationRequestId,
+)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+class GroupRelationRequest(AuditableEntity[UUID]):
+    """参与关系请求（邀请 / 申请）。
+
+    没有多级审批，一步决策；生命周期：
+
+        pending ──accept──▶ accepted
+           │ ├─reject────▶ rejected
+           │ ├─cancel────▶ cancelled ──delete──▶ (软删)
+           │ ├─expire────▶ expired
+           │ └─return────▶ returned ──resubmit──▶ pending
+
+    - `returned`（要求发起侧修改材料）是**非终态**，可改材料后重提；
+    - 审批**完成后不可撤销、不可删除**；要反悔的是它产生的 `group_relation` 边；
+    - 删除只用于清理已撤销（`cancelled`）的请求，终态请求保留为历史；
+    - 同一 `(source_group_id, target_group_id)` 只能有一条活跃请求（pending / returned）；
+    - 过期惰性判断，只作用于 `pending`；`returned` 等发起人处理，不自动过期。
+
+    `created_by` 即发起人（不再单独存 requested_by）；`returned_*` 记录最近一次退回，
+    `resolved_*` 记录终态决策。
+    """
+
+    id: GroupRelationRequestId
+    source_group_id: GroupId
+    target_group_id: GroupId
+    direction: GroupRelationRequestDirectionEnum
+    proposed_role: GroupRelationRoleEnum
+    description: str | None = None
+    status: GroupRelationRequestStatusEnum = GroupRelationRequestStatusEnum.PENDING
+    # 最近一次退回修改（非终态）；重提后保留作为「上次退回」展示，不参与状态判断
+    return_reason: str | None = None
+    returned_at: datetime | None = None
+    returned_by: UUID | None = None
+    # 终态决策（accepted / rejected / cancelled / expired）
+    resolved_at: datetime | None = None
+    resolved_by: UUID | None = None
+
+    @model_validator(mode='after')
+    def _check_not_self(self):
+        if self.source_group_id == self.target_group_id:
+            raise InvalidGroupRelationRequestException('请求的 source 与 target 不能相同')
+        return self
+
+    @classmethod
+    def create(cls, *, source_group_id: GroupId, target_group_id: GroupId,
+               direction: GroupRelationRequestDirectionEnum,
+               proposed_role: GroupRelationRoleEnum, created_by: UUID,
+               description: str | None = None) -> 'GroupRelationRequest':
+        return cls(
+            id=GroupRelationRequestId.new(),
+            source_group_id=source_group_id,
+            target_group_id=target_group_id,
+            direction=direction,
+            proposed_role=proposed_role,
+            description=description,
+            status=GroupRelationRequestStatusEnum.PENDING,
+            created_by=created_by,
+            created_at=_now(),
+        )
+
+    @property
+    def is_pending(self) -> bool:
+        return self.status is GroupRelationRequestStatusEnum.PENDING
+
+    @property
+    def is_active(self) -> bool:
+        """未审批完成（pending / returned）——同一组对只能有一条。"""
+        return self.status in (
+            GroupRelationRequestStatusEnum.PENDING,
+            GroupRelationRequestStatusEnum.RETURNED,
+        )
+
+    @property
+    def is_terminal(self) -> bool:
+        return not self.is_active
+
+    def is_stale(self, ttl: timedelta, *, now: datetime | None = None) -> bool:
+        """pending 且距最近一次提交（创建 / 重提 / 修改）已超过 ttl。
+
+        `returned` 不自动过期（等发起侧处理）。
+        """
+        if not self.is_pending:
+            return False
+        since = self.updated_at or self.created_at
+        return (now or _now()) - since >= ttl
+
+    def change_material(self, *, description: str | None,
+                        proposed_role: GroupRelationRoleEnum,
+                        operator_id: UUID) -> None:
+        """发起侧修改材料（说明 / 申请角色）；pending / returned 可改。"""
+        self._ensure_status(GroupRelationRequestStatusEnum.PENDING,
+                            GroupRelationRequestStatusEnum.RETURNED)
+        self.description = description
+        self.proposed_role = proposed_role
+        self._stamp(operator_id)
+
+    def return_for_changes(self, reason: str, operator_id: UUID) -> None:
+        """审批侧退回修改：非终态，等发起侧修改后 `resubmit` 回到 pending。"""
+        self._ensure_status(GroupRelationRequestStatusEnum.PENDING)
+        reason = reason.strip()
+        if not reason:
+            raise InvalidGroupRelationRequestException('退回修改必须填写原因')
+        self.status = GroupRelationRequestStatusEnum.RETURNED
+        self.return_reason = reason
+        self.returned_at = _now()
+        self.returned_by = operator_id
+        self._stamp(operator_id)
+
+    def resubmit(self, operator_id: UUID) -> None:
+        """退回后重新提交：回到 pending，等待审批侧再次处理；计时从本次提交重新开始。"""
+        self._ensure_status(GroupRelationRequestStatusEnum.RETURNED)
+        self.status = GroupRelationRequestStatusEnum.PENDING
+        self._stamp(operator_id)
+
+    def accept(self, granted_role: GroupRelationRoleEnum, operator_id: UUID) -> None:
+        """通过：`granted_role` 是审批侧最终确定的授予角色（可不同于 proposed）。"""
+        self._ensure_status(GroupRelationRequestStatusEnum.PENDING)
+        self.proposed_role = granted_role
+        self._resolve(GroupRelationRequestStatusEnum.ACCEPTED, operator_id)
+
+    def reject(self, operator_id: UUID) -> None:
+        self._ensure_status(GroupRelationRequestStatusEnum.PENDING)
+        self._resolve(GroupRelationRequestStatusEnum.REJECTED, operator_id)
+
+    def cancel(self, operator_id: UUID) -> None:
+        """发起侧撤回：审批完成前（pending / returned）可撤销。"""
+        self._ensure_status(GroupRelationRequestStatusEnum.PENDING,
+                            GroupRelationRequestStatusEnum.RETURNED)
+        self._resolve(GroupRelationRequestStatusEnum.CANCELLED, operator_id)
+
+    def expire(self) -> None:
+        """惰性过期：只改状态，不写 resolved_by。"""
+        self._ensure_status(GroupRelationRequestStatusEnum.PENDING)
+        self._resolve(GroupRelationRequestStatusEnum.EXPIRED, None)
+
+    def delete(self, operator_id: UUID) -> None:
+        """软删：只允许清理已撤销的请求；终态请求（accepted/rejected/expired）保留历史。"""
+        self._ensure_status(GroupRelationRequestStatusEnum.CANCELLED)
+        self.deleted_at = _now()
+        self.deleted_by = operator_id
+        self._stamp(operator_id)
+
+    def _ensure_status(self, *allowed: GroupRelationRequestStatusEnum) -> None:
+        if self.status not in allowed:
+            raise InvalidGroupRelationRequestStateException(
+                f'当前状态 {self.status.value} 不允许该操作')
+
+    def _resolve(self, status: GroupRelationRequestStatusEnum,
+                 operator_id: UUID | None) -> None:
+        self.status = status
+        self.resolved_at = _now()
+        self.resolved_by = operator_id
+        self._stamp(operator_id)
+
+    def _stamp(self, operator_id: UUID | None) -> None:
+        self.updated_by = operator_id
+        self.updated_at = _now()
