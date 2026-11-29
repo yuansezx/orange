@@ -1,5 +1,6 @@
 # 全局配置,包括数据库配置,jwt配置
 # import secrets
+import socket
 import tomllib
 from pathlib import Path
 
@@ -46,28 +47,30 @@ class AppBaseSettings(BaseSettings):
 class PersistenceConfig(BaseModel):
     """持久化配置（core 段内的嵌套 schema）。
 
-    backend：选择 ORM 后端（对应 persistence/{backend}/{backend}_backend.py）；
+    orm：**全局** ORM 框架（对应 persistence/{orm}/{orm}_backend.py）。模型注册表、
+         迁移账本、事务上下文都是一份，一个进程只能有一个 ORM——故为全局项，不随连接变；
     auto_migrate：启动时是否自动执行迁移；关闭则跳过，改为手动触发（migrate.py）；
     use_tz / timezone：tortoise 时区配置；
-    options：连接映射 {连接名: {dialect, credentials}}。每个连接**自带引擎** dialect
-             （对应 persistence/{backend}/{dialect}/），故不同连接可用不同引擎。
+    connections：命名连接映射 {连接名: {backend, credentials}}。每个连接**自带引擎**
+                 backend（对应 persistence/{orm}/{backend}/），故不同连接可用不同引擎。
     """
-    backend: str
+    orm: str
     auto_migrate: bool = True
     use_tz: bool = True
     timezone: str = 'Asia/Shanghai'
-    options: dict = {}
+    connections: dict = {}
 
 
 class CacheConfig(BaseModel):
     """缓存配置（core 段内的嵌套 schema）。
 
-    backend：选择缓存后端（对应 cache/{backend}/{backend}_backend.py）；
-    options：后端专属配置，core 原样透传、不解释（如 redis 的 host/port/password/db）。
+    connections：**命名连接映射** {连接名: {backend, ...}}。每个连接自带 backend
+                 （对应 cache/{backend}/{backend}_backend.py），参数原样透传给该实现；
+                 可选 provider 供业务侧选 adapter（缺省等于 backend）。
+    core 启动时按 backend 分组、每组一次性初始化并持有各连接的 client。
     未配置则 core 不启动缓存。
     """
-    backend: str = 'redis'
-    options: dict = {}
+    connections: dict = {}
 
 
 class EventsConfig(BaseModel):
@@ -87,13 +90,43 @@ class EventsConfig(BaseModel):
 class ObjectStorageConfig(BaseModel):
     """对象存储配置（core 段内的嵌套 schema）。
 
-    backend：选择客户端后端（对应 object_storage/{backend}/{backend}_backend.py）；
-    options：**命名连接映射** {连接名: {provider, endpoint_url, access_key, ...}}，
-             core 原样透传、不解释；provider 供业务侧选择具体 adapter。
+    connections：**命名连接映射** {连接名: {backend, provider, endpoint_url, ...}}。
+                 每个连接自带 backend（对应 object_storage/{backend}/{backend}_backend.py），
+                 参数原样透传；provider 供业务侧选择具体 adapter（缺省等于 backend）。
+    core 启动时按 backend 分组、每组一次性初始化并持有各连接的 client。
     未配置则 core 不启动对象存储。
     """
-    backend: str = 's3'
-    options: dict = {}
+    connections: dict = {}
+
+
+class LogArchiveConfig(BaseModel):
+    """日志冷归档配置（core 段内的嵌套 schema）。
+
+    enabled：是否启用；未配置 `core.logs.archive` 或 enabled=false 则不启动归档任务。
+    backend：目的地实现。当前只实现 object_storage；未知/未实现的 backend 启动即失败。
+    connection：对象存储连接名（引用 core.object_storage.connections）；桶名由代码拥有。
+    interval_seconds / cold_after_seconds：轮询间隔与冷文件冷却阈值（秒）。
+    """
+    enabled: bool = False
+    backend: str = 'object_storage'
+    interval_seconds: float = 60.0
+    cold_after_seconds: int = 30
+    connection: str = 'default'
+
+
+class LogsConfig(BaseModel):
+    """日志配置（core 段内的嵌套 schema）。
+
+    dir：日志目录。
+    instance：实例标识，进归档 key；缺省取 hostname。
+    rotation / retention：loguru 轮转与保留（大小/时间）。
+    archive：冷日志归档；可选。
+    """
+    dir: Path = Path('./logs')
+    instance: str = Field(default_factory=socket.gethostname)
+    rotation: str = '20 MB'
+    retention: str = '7 days'
+    archive: LogArchiveConfig | None = None
 
 
 class CoreSettings(AppBaseSettings):
@@ -128,8 +161,10 @@ class CoreSettings(AppBaseSettings):
     # # 是否需要初始化数据库
     # need_init_db: bool = True
     #
-    # log文件位置
-    logs_dir: Path = Path('./logs')
+    # 日志目录 / 轮转保留 / 冷归档（可选）
+    logs: LogsConfig = Field(default_factory=LogsConfig)
+    # aerich 迁移脚本目录（容器里指向数据卷，如 /orange/data/migrations）
+    migrations_dir: Path = Path('./migrations')
 
     # 启用的业务模块（core 按约定汇总各模块的模型/路由等装配）
     modules: list[str] = []
