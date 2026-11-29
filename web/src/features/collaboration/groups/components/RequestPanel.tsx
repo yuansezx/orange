@@ -26,20 +26,18 @@ import {
   GROUP_ROLE_COLOR,
   GROUP_ROLE_LABEL,
   REQUEST_DIRECTION_LABEL,
-  REQUEST_DIRECTION_OPTIONS,
   REQUEST_STATUS_COLOR,
   REQUEST_STATUS_LABEL,
   REQUEST_VIEW_LABEL,
 } from '../constants'
 import { useCollabMutation, useRequests } from '../hooks'
 import type {
-  CreateRequestBody,
   GrantableRole,
   Group,
   GroupRelationRequest,
   RequestView,
 } from '../types'
-import { GroupSelect } from './GroupSelect'
+import { ApplyToJoinModal, InviteToJoinModal } from './JoinRequestModals'
 
 interface Props {
   group: Group
@@ -61,7 +59,8 @@ export function RequestPanel({ group, groups }: Props) {
     || group.my_role === 'manager'
 
   const [view, setView] = useState<RequestView>('inbox')
-  const [createOpen, setCreateOpen] = useState(false)
+  const [applyOpen, setApplyOpen] = useState(false)
+  const [inviteOpen, setInviteOpen] = useState(false)
   const [action, setAction] = useState<ActionState>(null)
   const { data = [], isLoading, error } = useRequests(group.id, view)
 
@@ -98,7 +97,7 @@ export function RequestPanel({ group, groups }: Props) {
 
   const confirmDelete = (request: GroupRelationRequest) => modal.confirm({
     title: '删除该已撤销请求？',
-    content: '软删后该请求从列表移除。',
+    content: '删除后该请求从列表移除。',
     okButtonProps: { danger: true },
     onOk: () => remove.mutateAsync(request.id),
   })
@@ -116,14 +115,20 @@ export function RequestPanel({ group, groups }: Props) {
         />
         {canManage && (
           <Button size="small" icon={<IconPlus size={16} />}
-                  onClick={() => setCreateOpen(true)}>
-            发起请求
+                  onClick={() => setApplyOpen(true)}>
+            申请加入其他组
+          </Button>
+        )}
+        {canManage && (
+          <Button size="small" icon={<IconPlus size={16} />}
+                  onClick={() => setInviteOpen(true)}>
+            邀请其他组加入
           </Button>
         )}
       </Space>
 
       <Typography.Text type="secondary">
-        同组对允许多个活跃请求；一个通过后，其余自动失效。成员不参与发起 / 审批。
+        同一个组可以有多个待处理请求；其中一个通过后，其余会自动失效。
       </Typography.Text>
 
       {error ? (
@@ -149,7 +154,7 @@ export function RequestPanel({ group, groups }: Props) {
                     <IconArrowRight size={14} />
                     <span>{request.target?.name ?? request.target_group_id}</span>
                     <Tag color={GROUP_ROLE_COLOR[request.proposed_role]}>
-                      拟授 {GROUP_ROLE_LABEL[request.proposed_role]}
+                      拟授予 {GROUP_ROLE_LABEL[request.proposed_role]}
                     </Tag>
                   </Space>
                 )}
@@ -183,11 +188,18 @@ export function RequestPanel({ group, groups }: Props) {
         />
       )}
 
-      <CreateRequestModal
+      <ApplyToJoinModal
         group={group}
         groups={groups}
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        open={applyOpen}
+        onClose={() => setApplyOpen(false)}
+        onCreated={() => setView('outbox')}
+      />
+      <InviteToJoinModal
+        group={group}
+        groups={groups}
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
         onCreated={() => setView('outbox')}
       />
 
@@ -215,7 +227,7 @@ export function RequestPanel({ group, groups }: Props) {
       actions.push(
         <Button key="return" size="small"
                 onClick={() => setAction({ type: 'return', request })}>
-          退回
+          退回修改
         </Button>,
         <Button key="accept" size="small" type="primary"
                 onClick={() => setAction({ type: 'accept', request })}>
@@ -262,82 +274,6 @@ export function RequestPanel({ group, groups }: Props) {
 
     return actions
   }
-}
-
-function CreateRequestModal({
-  group,
-  groups,
-  open,
-  onClose,
-  onCreated,
-}: {
-  group: Group
-  groups: Group[]
-  open: boolean
-  onClose: () => void
-  onCreated: () => void
-}) {
-  const { message } = App.useApp()
-  const [form] = Form.useForm<CreateRequestBody>()
-  const create = useCollabMutation(api.createRequest, {
-    successMessage: '参与请求已发起',
-    onSuccess: () => {
-      onClose()
-      onCreated()
-    },
-  })
-
-  useEffect(() => {
-    if (open) {
-      const target = groups.find((item) => item.id !== group.id)
-      form.setFieldsValue({
-        source_group_id: group.id,
-        target_group_id: target?.id,
-        direction: 'apply',
-        proposed_role: 'member',
-      })
-    }
-  }, [form, group.id, groups, open])
-
-  return (
-    <Modal
-      open={open}
-      title="发起参与请求"
-      okText="发起"
-      confirmLoading={create.isPending}
-      onOk={() => form.submit()}
-      onCancel={onClose}
-      destroyOnClose
-    >
-      <Form
-        form={form}
-        layout="vertical"
-        onFinish={(values) => {
-          if (values.source_group_id === values.target_group_id) {
-            message.warning('source 与 target 不能相同')
-            return
-          }
-          create.mutate(values)
-        }}
-      >
-        <Form.Item name="source_group_id" label="source 组" rules={[{ required: true }]}>
-          <GroupSelect groups={groups} />
-        </Form.Item>
-        <Form.Item name="target_group_id" label="target 组" rules={[{ required: true }]}>
-          <GroupSelect groups={groups} />
-        </Form.Item>
-        <Form.Item name="direction" label="方向" rules={[{ required: true }]}>
-          <Select options={REQUEST_DIRECTION_OPTIONS} />
-        </Form.Item>
-        <Form.Item name="proposed_role" label="拟授角色" rules={[{ required: true }]}>
-          <Select options={GRANTABLE_ROLE_OPTIONS} />
-        </Form.Item>
-        <Form.Item name="description" label="说明">
-          <Input.TextArea rows={3} maxLength={500} showCount />
-        </Form.Item>
-      </Form>
-    </Modal>
-  )
 }
 
 function ReturnModal({
@@ -414,7 +350,7 @@ function AcceptModal({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="通过后会在同一事务内写入参与关系；同组对其他活跃请求将自动失效。"
+        message="通过后会自动建立参与关系；同一组的其他待处理请求将自动失效。"
       />
       <Form
         form={form}
@@ -446,7 +382,7 @@ function MaterialModal({
       description: string | null
       role: GrantableRole
     }) => api.changeRequestMaterial(id, { description, proposed_role: role }),
-    { successMessage: '材料已更新', onSuccess: onClose },
+    { successMessage: '申请说明已更新', onSuccess: onClose },
   )
 
   useEffect(() => {
@@ -461,7 +397,7 @@ function MaterialModal({
   return (
     <Modal
       open={request !== null}
-      title="修改请求材料"
+      title="修改申请说明"
       okText="保存"
       confirmLoading={submit.isPending}
       onOk={() => form.submit()}
@@ -477,7 +413,7 @@ function MaterialModal({
           role: values.proposed_role,
         })}
       >
-        <Form.Item name="proposed_role" label="拟授角色" rules={[{ required: true }]}>
+        <Form.Item name="proposed_role" label="希望的角色" rules={[{ required: true }]}>
           <Select options={GRANTABLE_ROLE_OPTIONS} />
         </Form.Item>
         <Form.Item name="description" label="说明">

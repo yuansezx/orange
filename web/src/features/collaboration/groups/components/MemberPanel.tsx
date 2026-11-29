@@ -49,7 +49,7 @@ export function MemberPanel({ group }: Props) {
 
   const confirmRemove = (member: GroupMember) => modal.confirm({
     title: `移除成员「${memberLabel(member)}」？`,
-    content: '移除后成员行软删，重新添加会复活同一行。',
+    content: '移除后可以重新添加该成员。',
     okButtonProps: { danger: true },
     onOk: () => remove.mutateAsync(member.user_id),
   })
@@ -76,7 +76,7 @@ export function MemberPanel({ group }: Props) {
       </Space>
 
       {members.length === 0 ? (
-        <Empty description="暂无直接成员" />
+        <Empty description="暂无成员" />
       ) : (
         <List
           loading={isLoading}
@@ -163,7 +163,7 @@ function AddMemberModal({
     { successMessage: '成员已添加', onSuccess: onClose },
   )
   const roleOptions = useMemo(
-    () => isOwner ? GRANTABLE_ROLE_OPTIONS : [{ value: 'member' as const, label: 'Member' }],
+    () => isOwner ? GRANTABLE_ROLE_OPTIONS : [{ value: 'member' as const, label: '成员' }],
     [isOwner],
   )
 

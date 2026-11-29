@@ -13,6 +13,7 @@ import {
   Space,
   Tag,
   Tabs,
+  Typography,
 } from 'antd'
 
 import { usePermission } from '@features/auth'
@@ -67,7 +68,7 @@ export function GroupDetailPanel({ group, groups, tab, onTabChange, onDissolved 
 
   const confirmArchive = () => modal.confirm({
     title: `归档协作组「${group.name}」？`,
-    content: '归档后组内内容冻结：不能新建 / 修改 / 执行 / 软删恢复资源，但成员、关系与组信息仍可管理。',
+    content: '归档后组内内容会冻结：不能新建、修改或删除内容，但成员、关系和组信息仍可管理。',
     onOk: () => archive.mutateAsync(),
   })
 
@@ -177,12 +178,17 @@ function GroupOverview({ group }: { group: Group }) {
       items={[
         { key: 'name', label: '组名', children: group.name },
         {
+          key: 'id',
+          label: '组 ID',
+          children: <Typography.Text copyable>{group.id}</Typography.Text>,
+        },
+        {
           key: 'owner',
-          label: 'Owner',
+          label: '所有者',
           children: (
             <Space size={6}>
               <Tag color={group.owner.kind === 'group' ? 'purple' : 'blue'}>
-                {group.owner.kind === 'group' ? 'Group' : 'User'}
+                {group.owner.kind === 'group' ? '协作组' : '用户'}
               </Tag>
               {owner}
             </Space>
@@ -296,7 +302,7 @@ function TransferOwnerButton({
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button size="small" onClick={() => setOpen(true)}>转让 Owner</Button>
+      <Button size="small" onClick={() => setOpen(true)}>转让所有者</Button>
       <TransferOwnerModal
         group={group}
         groups={groups}
@@ -325,7 +331,7 @@ function TransferOwnerModal({
   const kind = Form.useWatch('owner_kind', form)
   const transfer = useCollabMutation(
     (values: TransferOwnerBody) => api.transferOwner(group.id, values),
-    { successMessage: 'Owner 已转让', onSuccess: onClose },
+    { successMessage: '所有者已转让', onSuccess: onClose },
   )
 
   useEffect(() => {
@@ -342,7 +348,7 @@ function TransferOwnerModal({
   return (
     <Modal
       open={open}
-      title="转让 Owner"
+      title="转让所有者"
       okText="转让"
       confirmLoading={transfer.isPending}
       onOk={() => form.submit()}
@@ -353,7 +359,7 @@ function TransferOwnerModal({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="转让给用户时，目标必须是该组的直接成员；转让给组时，owner 图不能成环。"
+        message="转让给用户时，目标必须是组内成员；不能转让给当前组自己或形成循环归属。"
       />
       <Form
         form={form}
@@ -363,7 +369,7 @@ function TransferOwnerModal({
         }}
         onFinish={(values) => transfer.mutate(values)}
       >
-        <Form.Item name="owner_kind" label="新 Owner 类型" rules={[{ required: true }]}>
+        <Form.Item name="owner_kind" label="新所有者类型" rules={[{ required: true }]}>
           <Select options={[
             { value: 'user', label: '用户' },
             { value: 'group', label: '协作组' },
@@ -374,7 +380,7 @@ function TransferOwnerModal({
           {kind === 'group'
             ? <GroupSelect groups={groups} excludeId={group.id} />
             : <Select options={memberOptions} showSearch optionFilterProp="label"
-                      placeholder="选择直接成员" />}
+                      placeholder="选择组内成员" />}
         </Form.Item>
       </Form>
     </Modal>
@@ -441,7 +447,7 @@ function DissolveModal({
         type="error"
         showIcon
         style={{ marginBottom: 12 }}
-        message="解散 = 软删协作组，并级联软删成员、参与关系与活跃请求；该操作有摩擦确认。"
+        message="解散后协作组及其成员、参与关系和待处理请求都会移除；请输入组名确认。"
       />
       <Form form={form} layout="vertical">
         <Form.Item name="name" label={`输入组名「${group.name}」确认`}

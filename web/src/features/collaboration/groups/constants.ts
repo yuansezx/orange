@@ -9,9 +9,9 @@ import type {
 } from './types'
 
 export const GROUP_ROLE_LABEL: Record<GroupRole, string> = {
-  owner: 'Owner',
-  manager: 'Manager',
-  member: 'Member',
+  owner: '所有者',
+  manager: '管理员',
+  member: '成员',
 }
 
 export const GROUP_ROLE_COLOR: Record<GroupRole, string> = {
@@ -60,16 +60,11 @@ export const REQUEST_VIEW_LABEL: Record<RequestView, string> = {
 }
 
 export const RELATION_SIDE_LABEL: Record<RelationSide, string> = {
-  outgoing: '本组参与',
-  incoming: '参与本组',
+  outgoing: '本组加入的组',
+  incoming: '加入本组的组',
 }
 
 export const GRANTABLE_ROLE_OPTIONS: { value: GrantableRole; label: string }[] = [
-  { value: 'manager', label: 'Manager' },
-  { value: 'member', label: 'Member' },
-]
-
-export const REQUEST_DIRECTION_OPTIONS: { value: RequestDirection; label: string }[] = [
-  { value: 'invite', label: '邀请（target 邀请 source）' },
-  { value: 'apply', label: '申请（source 申请加入 target）' },
+  { value: 'manager', label: '管理员' },
+  { value: 'member', label: '成员' },
 ]

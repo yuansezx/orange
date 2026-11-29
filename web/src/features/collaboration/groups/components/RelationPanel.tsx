@@ -4,9 +4,7 @@ import {
   App,
   Button,
   Empty,
-  Form,
   List,
-  Modal,
   Segmented,
   Select,
   Space,
@@ -26,7 +24,7 @@ import {
 } from '../constants'
 import { useCollabMutation, useRelations } from '../hooks'
 import type { GrantableRole, Group, GroupRelation, RelationSide } from '../types'
-import { GroupSelect } from './GroupSelect'
+import { ApplyToJoinModal, InviteToJoinModal } from './JoinRequestModals'
 
 interface Props {
   group: Group
@@ -42,7 +40,8 @@ export function RelationPanel({ group, groups }: Props) {
     || group.my_role === 'manager'
 
   const [side, setSide] = useState<RelationSide>('outgoing')
-  const [addOpen, setAddOpen] = useState(false)
+  const [applyOpen, setApplyOpen] = useState(false)
+  const [inviteOpen, setInviteOpen] = useState(false)
   const { data = [], isLoading, error } = useRelations(group.id, side)
 
   const changeRole = useCollabMutation(
@@ -60,7 +59,7 @@ export function RelationPanel({ group, groups }: Props) {
   )
 
   const confirmRemove = (relation: GroupRelation) => modal.confirm({
-    title: '移除参与关系？',
+    title: '移除这条参与关系？',
     content: `${relation.source?.name ?? relation.source_group_id} → ${relation.target?.name ?? relation.target_group_id}`,
     okButtonProps: { danger: true },
     onOk: () => remove.mutateAsync({
@@ -82,20 +81,26 @@ export function RelationPanel({ group, groups }: Props) {
         />
         {canManage && side === 'outgoing' && (
           <Button size="small" icon={<IconPlus size={16} />}
-                  onClick={() => setAddOpen(true)}>
-            添加参与关系
+                  onClick={() => setApplyOpen(true)}>
+            申请加入其他组
+          </Button>
+        )}
+        {canManage && side === 'incoming' && (
+          <Button size="small" icon={<IconPlus size={16} />}
+                  onClick={() => setInviteOpen(true)}>
+            邀请其他组加入
           </Button>
         )}
       </Space>
 
       <Typography.Text type="secondary">
-        直接添加 / 改角色需要同时具备两侧管理权限；移除可由任一侧管理发起。
+        申请加入 / 邀请加入后，需要对方组管理员审批；调整已建立关系的角色需要双方管理员都有权限；移除关系可由任一方管理员操作。
       </Typography.Text>
 
       {error ? (
         <Alert type="error" showIcon message={error.message} />
       ) : data.length === 0 ? (
-        <Empty description={side === 'outgoing' ? '本组还没有参与其他组' : '还没有组参与本组'} />
+        <Empty description={side === 'outgoing' ? '本组还没有加入其他组' : '还没有组加入本组'} />
       ) : (
         <List
           loading={isLoading}
@@ -142,7 +147,7 @@ export function RelationPanel({ group, groups }: Props) {
                   </Space>
                 )}
                 description={side === 'outgoing'
-                  ? '本组成员按该角色在目标组生效'
+                  ? '本组成员按该角色在加入的组生效'
                   : '来源组成员按该角色在本组生效'}
               />
             </List.Item>
@@ -150,63 +155,18 @@ export function RelationPanel({ group, groups }: Props) {
         />
       )}
 
-      <AddRelationModal
+      <ApplyToJoinModal
         group={group}
         groups={groups}
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
+        open={applyOpen}
+        onClose={() => setApplyOpen(false)}
+      />
+      <InviteToJoinModal
+        group={group}
+        groups={groups}
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
       />
     </Space>
-  )
-}
-
-function AddRelationModal({
-  group,
-  groups,
-  open,
-  onClose,
-}: {
-  group: Group
-  groups: Group[]
-  open: boolean
-  onClose: () => void
-}) {
-  const [form] = Form.useForm<{ target_group_id: string; role: GrantableRole }>()
-  const add = useCollabMutation(
-    (values: { target_group_id: string; role: GrantableRole }) =>
-      api.addRelation(group.id, values),
-    { successMessage: '参与关系已添加', onSuccess: onClose },
-  )
-
-  return (
-    <Modal
-      open={open}
-      title="添加参与关系"
-      okText="添加"
-      confirmLoading={add.isPending}
-      onOk={() => form.submit()}
-      onCancel={onClose}
-      destroyOnClose
-    >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 12 }}
-        message="source 的成员会按 min(关系角色, 在 source 的直接角色) 在 target 生效；不传递。"
-      />
-      <Form
-        form={form}
-        layout="vertical"
-        initialValues={{ role: 'member' }}
-        onFinish={(values) => add.mutate(values)}
-      >
-        <Form.Item name="target_group_id" label="目标组" rules={[{ required: true }]}>
-          <GroupSelect groups={groups} excludeId={group.id} />
-        </Form.Item>
-        <Form.Item name="role" label="角色" rules={[{ required: true }]}>
-          <Select options={GRANTABLE_ROLE_OPTIONS} />
-        </Form.Item>
-      </Form>
-    </Modal>
   )
 }

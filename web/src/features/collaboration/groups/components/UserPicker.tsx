@@ -51,7 +51,7 @@ export function UserPicker({
         </Space.Compact>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {isError
-            ? '当前账号无 iam 用户目录权限，暂用手填用户 ID。'
+            ? '当前账号没有用户目录权限，暂用手填用户 ID。'
             : '目标不在列表中时可手填用户 ID。'}
         </Typography.Text>
       </div>

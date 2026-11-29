@@ -118,7 +118,7 @@ export function GroupListPanel({
                       </Tag>
                     )}
                     <Typography.Text type="secondary">
-                      Owner：{group.owner.name ?? group.owner.id}
+                      所有者：{group.owner.name ?? group.owner.id}
                     </Typography.Text>
                   </Space>
                 )}
