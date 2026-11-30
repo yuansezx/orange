@@ -7,9 +7,11 @@ from app.collaboration.interface.http.group_relation.api import group_relation_r
 from app.collaboration.interface.http.group_relation_request.api import (
     group_relation_request_router,
 )
+from app.collaboration.interface.http.group_resource.api import group_resource_router
 
 router = APIRouter()
 router.include_router(group_router)
 router.include_router(group_member_router)
 router.include_router(group_relation_router)
 router.include_router(group_relation_request_router)
+router.include_router(group_resource_router)

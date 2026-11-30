@@ -1,0 +1,24 @@
+"""组资源索引公开 Python API 的契约 schema（跨模块只传裸 UUID / 字符串）。"""
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel
+
+
+class UpsertGroupResourceReq(BaseModel):
+    """资源创建 / 改名 / 转移后同步索引；按 `(module_code, resource_type, resource_id)` 幂等。"""
+    group_id: UUID
+    module_code: str
+    resource_type: str
+    resource_id: UUID
+    name: str
+    created_by: UUID
+    resource_created_at: datetime
+
+
+class RemoveGroupResourceReq(BaseModel):
+    """资源软删后同步索引；幂等。"""
+    module_code: str
+    resource_type: str
+    resource_id: UUID
+    operator_id: UUID | None = None

@@ -1,0 +1,63 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from app.collaboration.application.common.dto import UserRefOut
+from app.collaboration.domain.group_resource.entities import GroupResource
+from app.collaboration.domain.shared.value_objects import GroupId, GroupResourceId
+
+
+class UpsertGroupResourceIn(BaseModel):
+    """模块写入 / 同步一条资源引用（跨模块调用，`created_by` 为资源创建人裸 UUID）。"""
+    group_id: GroupId
+    module_code: str
+    resource_type: str
+    resource_id: UUID
+    name: str
+    created_by: UUID
+    resource_created_at: datetime
+
+
+class RemoveGroupResourceIn(BaseModel):
+    """模块软删资源后同步索引；幂等。"""
+    module_code: str
+    resource_type: str
+    resource_id: UUID
+    operator_id: UUID | None = None
+
+
+class GetGroupResourcesIn(BaseModel):
+    module_code: str | None = None
+    keyword: str | None = None
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=20, ge=1, le=100)
+
+
+class GroupResourceOut(BaseModel):
+    id: GroupResourceId
+    group_id: GroupId
+    module_code: str
+    resource_type: str
+    resource_id: UUID
+    name: str
+    creator: UserRefOut | None = None
+    resource_created_at: datetime
+    created_at: datetime
+    updated_at: datetime | None = None
+
+    @classmethod
+    def from_domain(cls, resource: GroupResource, *,
+                    creator: UserRefOut | None = None) -> 'GroupResourceOut':
+        return cls(
+            id=resource.id,
+            group_id=resource.group_id,
+            module_code=resource.module_code,
+            resource_type=resource.resource_type,
+            resource_id=resource.resource_id,
+            name=resource.name,
+            creator=creator,
+            resource_created_at=resource.resource_created_at,
+            created_at=resource.created_at,
+            updated_at=resource.updated_at,
+        )

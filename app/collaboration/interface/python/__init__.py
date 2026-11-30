@@ -13,14 +13,24 @@ from app.collaboration.interface.python.group import (
     get_group_scope,
     get_participants,
 )
+from app.collaboration.interface.python.group_resource import (
+    RemoveGroupResourceReq,
+    UpsertGroupResourceReq,
+    remove_group_resource,
+    upsert_group_resource,
+)
 
 __all__ = [
     'GroupRefResp',
     'GroupRoleItemResp',
     'GroupRoleResp',
     'GroupScopeResp',
+    'RemoveGroupResourceReq',
+    'UpsertGroupResourceReq',
     'get_group_refs',
     'get_group_role',
     'get_group_scope',
     'get_participants',
+    'remove_group_resource',
+    'upsert_group_resource',
 ]

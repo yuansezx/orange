@@ -22,6 +22,10 @@ class GroupRelationRequestId(BaseEntityId):
     pass
 
 
+class GroupResourceId(BaseEntityId):
+    pass
+
+
 class GroupScope(BaseModel):
     """用户在 collaboration 授权模型中的**组范围**（请求级解析结果）。
 

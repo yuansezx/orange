@@ -26,6 +26,9 @@ from app.collaboration.application.group_relation.services import (
 from app.collaboration.application.group_relation_request.services import (
     GroupRelationRequestApplicationService,
 )
+from app.collaboration.application.group_resource.services import (
+    GroupResourceApplicationService,
+)
 from app.collaboration.domain.group.repositories import GroupRepository
 from app.collaboration.domain.group.services import (
     GroupOwnershipService,
@@ -35,6 +38,9 @@ from app.collaboration.domain.group_member.repositories import GroupMemberReposi
 from app.collaboration.domain.group_relation.repositories import GroupRelationRepository
 from app.collaboration.domain.group_relation_request.repositories import (
     GroupRelationRequestRepository,
+)
+from app.collaboration.domain.group_resource.repositories import (
+    GroupResourceRepository,
 )
 
 _repos = persistence.module_infra('collaboration', 'repositories')
@@ -58,6 +64,10 @@ def get_group_relation_repo() -> GroupRelationRepository:
 
 def get_group_relation_request_repo() -> GroupRelationRequestRepository:
     return _repos.GroupRelationRequestRepositoryTortoiseImpl()
+
+
+def get_group_resource_repo() -> GroupResourceRepository:
+    return _repos.GroupResourceRepositoryTortoiseImpl()
 
 
 def get_authentication() -> AuthenticationPort:
@@ -156,4 +166,12 @@ def get_group_relation_request_app_service() -> GroupRelationRequestApplicationS
         group_refs=get_group_refs(),
         user_refs=get_user_refs(),
         audit_log_writer=get_audit_log_writer(),
+    )
+
+
+def get_group_resource_app_service() -> GroupResourceApplicationService:
+    return GroupResourceApplicationService(
+        resource_repo=get_group_resource_repo(),
+        access=get_group_access_service(),
+        user_refs=get_user_refs(),
     )

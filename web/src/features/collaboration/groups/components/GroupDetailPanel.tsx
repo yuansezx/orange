@@ -38,6 +38,7 @@ import { GroupSelect } from './GroupSelect'
 import { MemberPanel } from './MemberPanel'
 import { RelationPanel } from './RelationPanel'
 import { RequestPanel } from './RequestPanel'
+import { ResourcePanel } from './ResourcePanel'
 
 interface Props {
   group: Group
@@ -146,6 +147,11 @@ export function GroupDetailPanel({ group, groups, tab, onTabChange, onDissolved 
             label: '概览',
             children: <GroupOverview group={group} />,
           },
+          ...(canManage ? [{
+            key: 'resources',
+            label: '资源',
+            children: <ResourcePanel group={group} />,
+          }] : []),
           {
             key: 'members',
             label: '成员',

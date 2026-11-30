@@ -102,6 +102,26 @@ export interface GroupRelationRequest {
   deleted_at: string | null
 }
 
+export interface GroupResource {
+  id: string
+  group_id: string
+  module_code: string
+  resource_type: string
+  resource_id: string
+  name: string
+  creator: UserRef | null
+  resource_created_at: string
+  created_at: string
+  updated_at: string | null
+}
+
+export interface GetGroupResourcesQuery {
+  module_code?: string
+  keyword?: string
+  page?: number
+  page_size?: number
+}
+
 export interface GetGroupsQuery {
   page?: number
   page_size?: number

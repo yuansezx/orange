@@ -7,10 +7,12 @@ from .group import GroupModel
 from .group_member import GroupMemberModel
 from .group_relation import GroupRelationModel
 from .group_relation_request import GroupRelationRequestModel
+from .group_resource import GroupResourceModel
 
 __all__ = [
     'GroupMemberModel',
     'GroupModel',
     'GroupRelationModel',
     'GroupRelationRequestModel',
+    'GroupResourceModel',
 ]
