@@ -87,6 +87,8 @@ export interface GroupRelationRequest {
   proposed_role: GrantableRole
   description: string | null
   status: RequestStatus
+  /** 发起者同时具备两侧 authority，发起即通过（区别于人工审批）。 */
+  auto_approved: boolean
   return_reason: string | null
   returned_at: string | null
   returned_by: string | null

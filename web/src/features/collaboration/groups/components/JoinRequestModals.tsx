@@ -24,8 +24,12 @@ export function ApplyToJoinModal({ group, groups, open, onClose, onCreated }: Pr
     description?: string
   }>()
   const create = useCollabMutation(api.createRequest, {
-    successMessage: '已发起申请，等待对方审批',
-    onSuccess: () => {
+    onSuccess: (data) => {
+      message.success(
+        data.status === 'accepted'
+          ? '已自动通过，参与关系已建立'
+          : '已发起申请，等待对方审批',
+      )
       onClose()
       onCreated?.()
     },
@@ -49,7 +53,7 @@ export function ApplyToJoinModal({ group, groups, open, onClose, onCreated }: Pr
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message={`以「${group.name}」的身份申请加入另一个组；对方组的管理员同意后才会建立关系。`}
+        message={`以「${group.name}」的身份申请加入另一个组；对方组的管理员同意后才会建立关系。若你同时具备对方组的管理权限，将自动通过。`}
       />
       <Form
         form={form}
@@ -100,8 +104,12 @@ export function InviteToJoinModal({ group, groups, open, onClose, onCreated }: P
     description?: string
   }>()
   const create = useCollabMutation(api.createRequest, {
-    successMessage: '已发出邀请，等待对方审批',
-    onSuccess: () => {
+    onSuccess: (data) => {
+      message.success(
+        data.status === 'accepted'
+          ? '对方组已自动接受，参与关系已建立'
+          : '已发出邀请，等待对方审批',
+      )
       onClose()
       onCreated?.()
     },
@@ -125,7 +133,7 @@ export function InviteToJoinModal({ group, groups, open, onClose, onCreated }: P
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message={`邀请另一个组加入「${group.name}」；对方组的管理员同意后才会建立关系。`}
+        message={`邀请另一个组加入「${group.name}」；对方组的管理员同意后才会建立关系。若你同时具备对方组的管理权限，将自动通过。`}
       />
       <Form
         form={form}

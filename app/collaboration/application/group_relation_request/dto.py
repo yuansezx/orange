@@ -51,6 +51,7 @@ class GroupRelationRequestOut(BaseModel):
     proposed_role: GroupRelationRoleEnum
     description: str | None = None
     status: GroupRelationRequestStatusEnum
+    auto_approved: bool = False
     return_reason: str | None = None
     returned_at: datetime | None = None
     returned_by: UUID | None = None
@@ -84,6 +85,7 @@ class GroupRelationRequestOut(BaseModel):
             proposed_role=request.proposed_role,
             description=request.description,
             status=request.status,
+            auto_approved=request.auto_approved,
             return_reason=request.return_reason,
             returned_at=request.returned_at,
             returned_by=request.returned_by,

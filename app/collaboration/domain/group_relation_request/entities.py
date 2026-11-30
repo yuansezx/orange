@@ -51,6 +51,8 @@ class GroupRelationRequest(AuditableEntity[UUID]):
     proposed_role: GroupRelationRoleEnum
     description: str | None = None
     status: GroupRelationRequestStatusEnum = GroupRelationRequestStatusEnum.PENDING
+    # 发起者同时具备审批侧 authority 时发起即通过；与人工审批区分
+    auto_approved: bool = False
     # 最近一次退回修改（非终态）；重提后保留作为「上次退回」展示，不参与状态判断
     return_reason: str | None = None
     returned_at: datetime | None = None
@@ -132,6 +134,15 @@ class GroupRelationRequest(AuditableEntity[UUID]):
         """通过：`granted_role` 是审批侧最终确定的授予角色（可不同于 proposed）。"""
         self._ensure_status(GroupRelationRequestStatusEnum.PENDING)
         self.proposed_role = granted_role
+        self._resolve(GroupRelationRequestStatusEnum.ACCEPTED, operator_id)
+
+    def auto_accept(self, operator_id: UUID) -> None:
+        """发起即通过：发起者同时具备审批侧 authority，保留请求记录。
+
+        `resolved_by` 记发起人；`auto_approved` 标记区别于人工审批。
+        """
+        self._ensure_status(GroupRelationRequestStatusEnum.PENDING)
+        self.auto_approved = True
         self._resolve(GroupRelationRequestStatusEnum.ACCEPTED, operator_id)
 
     def reject(self, operator_id: UUID) -> None:

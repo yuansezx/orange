@@ -23,6 +23,7 @@ class GroupRelationRequestModel(AuditableModel):
     proposed_role = fields.CharEnumField(GroupRelationRoleEnum, max_length=32)
     description = fields.TextField(null=True)
     status = fields.CharEnumField(GroupRelationRequestStatusEnum, max_length=16)
+    auto_approved = fields.BooleanField(default=False)
 
     return_reason = fields.TextField(null=True)
     returned_at = fields.DatetimeField(null=True)

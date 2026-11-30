@@ -107,29 +107,39 @@ class GroupRelationRequestApplicationService:
                              current_user: CurrentUser, scope: GroupScope,
                              request_meta: RequestMeta | None = None
                              ) -> GroupRelationRequestOut:
-        initiator_id, _ = self._sides_of(
+        initiator_id, approver_id = self._sides_of(
             data.direction, data.source_group_id, data.target_group_id)
-        async with self.in_transaction():
-            await self.access.load(data.source_group_id)
-            await self.access.load(data.target_group_id)
-            self.access.require(scope, initiator_id,
-                                GroupCapabilityEnum.GROUP_MANAGE_RELATIONS,
-                                current_user=current_user)
+        try:
+            async with self.in_transaction():
+                await self.access.load(data.source_group_id)
+                await self.access.load(data.target_group_id)
+                self.access.require(scope, initiator_id,
+                                    GroupCapabilityEnum.GROUP_MANAGE_RELATIONS,
+                                    current_user=current_user)
 
-            if await self.relation_repo.get_by_source_and_target(
-                    data.source_group_id, data.target_group_id) is not None:
-                raise GroupRelationAlreadyExistsException('参与关系已存在')
+                if await self.relation_repo.get_by_source_and_target(
+                        data.source_group_id, data.target_group_id) is not None:
+                    raise GroupRelationAlreadyExistsException('参与关系已存在')
 
-            request = await self.request_repo.create(GroupRelationRequest.create(
-                source_group_id=data.source_group_id,
-                target_group_id=data.target_group_id,
-                direction=data.direction,
-                proposed_role=data.proposed_role,
-                description=data.description,
-                created_by=current_user.user_id,
-            ))
-            await self._audit(
-                request, 'create', '发起组参与关系请求', current_user, request_meta)
+                request = await self.request_repo.create(GroupRelationRequest.create(
+                    source_group_id=data.source_group_id,
+                    target_group_id=data.target_group_id,
+                    direction=data.direction,
+                    proposed_role=data.proposed_role,
+                    description=data.description,
+                    created_by=current_user.user_id,
+                ))
+                await self._audit(
+                    request, 'create', '发起组参与关系请求', current_user, request_meta)
+
+                # 发起者同时具备审批侧 authority：发起即通过，保留请求记录
+                if self.access.can(scope, approver_id,
+                                   GroupCapabilityEnum.GROUP_MANAGE_RELATIONS,
+                                   current_user=current_user):
+                    await self._auto_accept(request, current_user, request_meta)
+        except UniqueConstraintException as exc:
+            # 并发：关系在本次事务期间被建立（唯一约束兜底）
+            raise GroupRelationAlreadyExistsException('参与关系已存在') from exc
         return (await self._to_out_many([request]))[0]
 
     @requires_permission('collaboration:group:read')
@@ -370,6 +380,26 @@ class GroupRelationRequestApplicationService:
         self.access.require(scope, approver,
                             GroupCapabilityEnum.GROUP_MANAGE_RELATIONS,
                             current_user=current_user)
+
+    async def _auto_accept(self, request: GroupRelationRequest,
+                           current_user: CurrentUser,
+                           request_meta: RequestMeta | None) -> None:
+        """发起者同时具备两侧 authority：发起即通过并保留请求记录。"""
+        request.auto_accept(current_user.user_id)
+        relation = await self._upsert_relation(
+            request, request.proposed_role, current_user.user_id)
+        await self.request_repo.update(request)
+        invalidated_ids = await self._invalidate_others(
+            request, current_user, request_meta)
+        await self._audit(
+            request, 'accept', '发起并自动通过组参与关系请求',
+            current_user, request_meta,
+            detail={
+                'auto_approved': True,
+                'granted_role': request.proposed_role.value,
+                'relation_id': str(relation.id.value),
+                'invalidated_request_ids': invalidated_ids,
+            })
 
     async def _upsert_relation(self, request: GroupRelationRequest,
                                granted_role: GroupRelationRoleEnum,

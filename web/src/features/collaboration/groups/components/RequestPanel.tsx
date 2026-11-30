@@ -150,6 +150,7 @@ export function RequestPanel({ group, groups }: Props) {
                     <Tag color={REQUEST_STATUS_COLOR[request.status]}>
                       {REQUEST_STATUS_LABEL[request.status]}
                     </Tag>
+                    {request.auto_approved && <Tag>自动通过</Tag>}
                     <span>{request.source?.name ?? request.source_group_id}</span>
                     <IconArrowRight size={14} />
                     <span>{request.target?.name ?? request.target_group_id}</span>
