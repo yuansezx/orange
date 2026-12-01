@@ -2,6 +2,7 @@ import type {
   GrantableRole,
   GroupRole,
   GroupStatus,
+  MemberRole,
   RelationSide,
   RequestDirection,
   RequestStatus,
@@ -12,12 +13,14 @@ export const GROUP_ROLE_LABEL: Record<GroupRole, string> = {
   owner: '所有者',
   manager: '管理员',
   member: '成员',
+  guest: '访客',
 }
 
 export const GROUP_ROLE_COLOR: Record<GroupRole, string> = {
   owner: 'gold',
   manager: 'blue',
   member: 'default',
+  guest: 'default',
 }
 
 export const GROUP_STATUS_LABEL: Record<GroupStatus, string> = {
@@ -67,4 +70,11 @@ export const RELATION_SIDE_LABEL: Record<RelationSide, string> = {
 export const GRANTABLE_ROLE_OPTIONS: { value: GrantableRole; label: string }[] = [
   { value: 'manager', label: '管理员' },
   { value: 'member', label: '成员' },
+]
+
+/** 直接成员角色（含只读访客）；参与关系仍用上面的 GRANTABLE_ROLE_OPTIONS。 */
+export const MEMBER_ROLE_OPTIONS: { value: MemberRole; label: string }[] = [
+  { value: 'manager', label: '管理员' },
+  { value: 'member', label: '成员' },
+  { value: 'guest', label: '访客' },
 ]

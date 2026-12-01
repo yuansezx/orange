@@ -17,7 +17,7 @@ class GroupMember(AuditableEntity[UUID]):
     """group 的直接成员。
 
     `(group_id, user_id)` 唯一；移除 = 软删，重新添加时**复活同一行**（不新插）。
-    直接成员角色只能是 manager / member——owner 由 `Group.owner_*` 单独表达。
+    直接成员角色只能是 manager / member / guest（只读访客）——owner 由 `Group.owner_*` 单独表达。
     """
 
     id: GroupMemberId

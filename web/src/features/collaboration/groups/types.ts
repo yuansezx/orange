@@ -1,9 +1,11 @@
 /** 协作组相关类型（对齐 /api/collaboration 的 OpenAPI 契约）。 */
 
 export type GroupOwnerKind = 'user' | 'group'
-export type GroupRole = 'owner' | 'manager' | 'member'
-/** 成员 / 参与关系可授予的角色（owner 只能由 Group.owner 表达）。 */
+export type GroupRole = 'owner' | 'manager' | 'member' | 'guest'
+/** 参与关系可授予的角色（owner 只能由 Group.owner 表达；guest 不通过关系授予）。 */
 export type GrantableRole = 'manager' | 'member'
+/** 直接成员可授予的角色（guest = 只读访客）。 */
+export type MemberRole = 'manager' | 'member' | 'guest'
 export type GroupStatus = 'active' | 'archived'
 export type GroupSortField = 'name' | 'created_at' | 'updated_at'
 export type SortOrder = 'asc' | 'desc'
@@ -52,7 +54,7 @@ export interface GroupMember {
   id: string
   group_id: string
   user_id: string
-  role: GrantableRole
+  role: MemberRole
   user: UserRef | null
   created_at: string
   updated_at: string | null
@@ -148,7 +150,7 @@ export interface TransferOwnerBody {
 
 export interface AddMemberBody {
   user_id: string
-  role: GrantableRole
+  role: MemberRole
 }
 
 export interface AddRelationBody {

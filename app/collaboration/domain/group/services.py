@@ -31,7 +31,8 @@ from app.collaboration.domain.shared.value_objects import GroupId, GroupScope
 class GroupPermissionService:
     """group 角色矩阵：`role × capability → bool`。
 
-    设计口径（2026-11-28 确认）：
+    设计口径（2026-11-28 确认；guest 2026-12-01）：
+    - guest：只看组、退出（只读访客，不建资源、不共享、不改）；
     - member：看组、建 / 管自己的资源、复制、退出；
     - manager：+ 改组信息、增删 member、取消归档、管他人资源、共享、转移发起 / 审批；
     - owner：+ 任命 / 撤销 manager、归档、解散、转让 owner。
@@ -39,6 +40,10 @@ class GroupPermissionService:
     """
 
     _CAPABILITIES: dict[GroupRoleEnum, frozenset[GroupCapabilityEnum]] = {
+        GroupRoleEnum.GUEST: frozenset({
+            GroupCapabilityEnum.GROUP_VIEW,
+            GroupCapabilityEnum.GROUP_LEAVE,
+        }),
         GroupRoleEnum.MEMBER: frozenset({
             GroupCapabilityEnum.GROUP_VIEW,
             GroupCapabilityEnum.GROUP_LEAVE,
@@ -292,6 +297,9 @@ class GroupOwnershipService:
             member = await self.member_repo.get_by_group_and_user(group.id, owner_id)
             if member is None:
                 raise GroupOwnerTargetNotMemberException('转让 owner 的目标用户必须是该组直接成员')
+            if member.role is GroupRoleEnum.GUEST:
+                raise GroupOwnerTargetNotMemberException(
+                    '转让 owner 的目标用户必须是 member 及以上')
             return
         await self._ensure_no_owner_cycle(group.id, GroupId(owner_id))
 

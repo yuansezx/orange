@@ -120,15 +120,17 @@ class GroupMemberApplicationService:
             if member is None:
                 raise GroupMemberNotFoundException('成员不存在')
 
-            if member.role is role:
-                self.access.require(scope, group.id,
-                                    GroupCapabilityEnum.GROUP_MANAGE_MEMBERS,
-                                    current_user=current_user)
-            else:
-                # manager 的任命 / 撤销都是 owner 权限
-                self.access.require(scope, group.id,
-                                    GroupCapabilityEnum.GROUP_MANAGE_MANAGERS,
-                                    current_user=current_user)
+            # 涉及 manager 的任免是 owner 权限；member ↔ guest 只需 manager+
+            involves_manager = (role is GroupRoleEnum.MANAGER
+                                or member.role is GroupRoleEnum.MANAGER)
+            self.access.require(
+                scope, group.id,
+                GroupCapabilityEnum.GROUP_MANAGE_MANAGERS
+                if involves_manager
+                else GroupCapabilityEnum.GROUP_MANAGE_MEMBERS,
+                current_user=current_user,
+            )
+            if member.role is not role:
                 before = member.role
                 member.change_role(role, current_user.user_id)
                 await self.member_repo.update(member)

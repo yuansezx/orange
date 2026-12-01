@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from app.collaboration.application.common.dto import GroupOwnerOut, UserRefOut
 from app.collaboration.domain.group_member.entities import GroupMember
 from app.collaboration.domain.shared.enums import (
-    GroupRelationRoleEnum,
+    GroupMemberRoleEnum,
     GroupRoleEnum,
 )
 from app.collaboration.domain.shared.value_objects import GroupId, GroupMemberId
@@ -14,12 +14,12 @@ from app.collaboration.domain.shared.value_objects import GroupId, GroupMemberId
 
 class AddGroupMemberIn(BaseModel):
     user_id: UUID
-    role: GroupRelationRoleEnum = GroupRelationRoleEnum.MEMBER
+    role: GroupMemberRoleEnum = GroupMemberRoleEnum.MEMBER
 
 
 class ChangeGroupMemberRoleIn(BaseModel):
     user_id: UUID
-    role: GroupRelationRoleEnum
+    role: GroupMemberRoleEnum
 
 
 class GroupMemberOut(BaseModel):

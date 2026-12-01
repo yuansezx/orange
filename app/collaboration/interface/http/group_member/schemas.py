@@ -6,7 +6,7 @@ from app.collaboration.application.group_member.dto import (
     GroupMemberListOut,
     GroupMemberOut,
 )
-from app.collaboration.domain.shared.enums import GroupRelationRoleEnum
+from app.collaboration.domain.shared.enums import GroupMemberRoleEnum
 
 
 class AddGroupMemberReq(AddGroupMemberIn):
@@ -14,7 +14,7 @@ class AddGroupMemberReq(AddGroupMemberIn):
 
 
 class ChangeGroupMemberRoleReq(BaseModel):
-    role: GroupRelationRoleEnum
+    role: GroupMemberRoleEnum
 
 
 class GroupMemberResp(GroupMemberOut):
