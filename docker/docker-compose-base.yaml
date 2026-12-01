@@ -58,6 +58,66 @@ services:
       retries: 5
       start_period: 120s
 
+  # ---- SpiceDB（ReBAC 授权引擎）----
+  # 独立 Postgres 库；也可改为复用上面的 postgres（另建 spicedb 库/用户）。
+  # 迁移与 serve 分开：migrate 一次性跑完，serve 等它成功后再启动。
+  spicedb-db:
+    image: postgres:17.10
+    restart: unless-stopped
+    environment:
+      # 超管口令：仅容器初始化使用
+      POSTGRES_PASSWORD: ${SPICEDB_POSTGRES_PASSWORD:-orange-spicedb-postgres}
+      # SpiceDB 连库账号：首次初始化（空数据目录）时由 spicedb/init.sh 创建
+      SPICEDB_DB_USER: ${SPICEDB_DB_USER:-spicedb}
+      SPICEDB_DB_PASSWORD: ${SPICEDB_DB_PASSWORD:-orange-spicedb}
+      SPICEDB_DB_NAME: ${SPICEDB_DB_NAME:-spicedb}
+    volumes:
+      - spicedb_pgdata:/var/lib/postgresql/data
+      - ./spicedb/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${SPICEDB_DB_USER} -d $${SPICEDB_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  spicedb-migrate:
+    image: authzed/spicedb:v1.57.1
+    restart: "no"
+    command: ["migrate", "head"]
+    environment:
+      SPICEDB_DATASTORE_ENGINE: postgres
+      SPICEDB_DATASTORE_CONN_URI: postgres://${SPICEDB_DB_USER:-spicedb}:${SPICEDB_DB_PASSWORD:-orange-spicedb}@spicedb-db:5432/${SPICEDB_DB_NAME:-spicedb}?sslmode=disable
+    depends_on:
+      spicedb-db:
+        condition: service_healthy
+
+  spicedb:
+    image: authzed/spicedb:v1.57.1
+    restart: unless-stopped
+    command: ["serve"]
+    environment:
+      SPICEDB_GRPC_PRESHARED_KEY: ${SPICEDB_PRESHARED_KEY:-orange-spicedb-key}
+      # 容器内网明文即可（base 不发布端口，仅容器网络可达）；跨信任边界/对外暴露时再上 TLS
+      SPICEDB_GRPC_NO_TLS: ${SPICEDB_GRPC_NO_TLS:-true}
+      SPICEDB_DATASTORE_ENGINE: postgres
+      SPICEDB_DATASTORE_CONN_URI: postgres://${SPICEDB_DB_USER:-spicedb}:${SPICEDB_DB_PASSWORD:-orange-spicedb}@spicedb-db:5432/${SPICEDB_DB_NAME:-spicedb}?sslmode=disable
+      SPICEDB_HTTP_ENABLED: "true"
+      SPICEDB_HTTP_ADDR: ":8443"
+      SPICEDB_LOG_LEVEL: info
+    depends_on:
+      spicedb-db:
+        condition: service_healthy
+      spicedb-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # SpiceDB 镜像自带 grpc_health_probe
+      test: ["CMD", "grpc_health_probe", "-addr=localhost:50051"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
 networks:
   default:
     driver: bridge
@@ -66,3 +126,4 @@ volumes:
   pgdata:
   redis_data:
   rustfs_data:
+  spicedb_pgdata:
