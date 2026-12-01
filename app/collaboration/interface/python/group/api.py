@@ -1,6 +1,11 @@
 """组公开 Python API。"""
+from typing import Awaitable, Callable, cast
 from uuid import UUID
 
+from app.core import get_event_bus
+from app.core.domain.event_bus import EventHandler
+from app.core.domain.events import BaseEvent
+from app.collaboration.domain.group.events import GroupDissolved
 from app.collaboration.domain.shared.value_objects import GroupId
 from app.collaboration.interface.dependences import (
     get_group_repo,
@@ -61,3 +66,29 @@ async def get_group_role(user_id: UUID, group_id: UUID) -> GroupRoleResp:
     role = await get_group_scope_resolver().resolve_role(
         user_id, GroupId(group_id))
     return GroupRoleResp(group_id=group_id, role=role)
+
+
+# ---------------- 生命周期事件订阅（组解散） ----------------
+
+GroupDissolvedCallback = Callable[[UUID, UUID], Awaitable[None]]
+
+
+class _GroupDissolvedCallbackHandler(EventHandler):
+    """把事件适配成 `(group_id, operator_id)` 裸 UUID 回调。"""
+
+    def __init__(self, callback: GroupDissolvedCallback) -> None:
+        self._callback = callback
+
+    async def handle(self, event: BaseEvent) -> None:
+        # 总线按事件类型订阅，这里只会收到 GroupDissolved
+        dissolved = cast(GroupDissolved, event)
+        await self._callback(dissolved.group_id, dissolved.operator_id)
+
+
+def register_group_dissolved_listener(callback: GroupDissolvedCallback) -> None:
+    """订阅「组被解散」事实，供模块级联软删本组资源。
+
+    投递为 at-least-once（relay），回调须幂等；参数为裸 UUID，事件类型不跨模块。
+    回调是系统维护路径，**不检查操作人的模块功能权限**；授权在解散命令处已校验。
+    """
+    get_event_bus().subscribe(GroupDissolved, _GroupDissolvedCallbackHandler(callback))

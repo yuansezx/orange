@@ -3,6 +3,7 @@
 方言实现经 `persistence.module_infra(模块, 子模块)` 取；adapter 延迟导入，
 避免 iam / monitor 公开 API 与模块组合根形成模块级循环。
 """
+from app.core import get_event_bus
 from app.core.domain.units_of_work import InTransactionType
 from app.core.infrastructure import persistence
 from app.collaboration.application.common.ports import (
@@ -133,6 +134,7 @@ def get_group_app_service() -> GroupApplicationService:
         access=get_group_access_service(),
         owner_refs=get_group_owner_refs(),
         audit_log_writer=get_audit_log_writer(),
+        event_bus=get_event_bus(),
     )
 
 

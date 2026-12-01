@@ -2,6 +2,7 @@
 from typing import Any
 
 from app.core.application.dto import RequestMeta
+from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
 from app.core.utils.schemas import PageResult
 from app.collaboration.application.common.decorators import requires_permission
@@ -20,6 +21,7 @@ from app.collaboration.application.group.dto import (
 )
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
+from app.collaboration.domain.group.events import GroupDissolved
 from app.collaboration.domain.group.exceptions import InvalidGroupNameException
 from app.collaboration.domain.group.repositories import GroupRepository, SearchGroup
 from app.collaboration.domain.group.services import GroupOwnershipService
@@ -43,7 +45,8 @@ class GroupApplicationService:
                  ownership_service: GroupOwnershipService,
                  access: GroupAccessService,
                  owner_refs: GroupOwnerRefService,
-                 audit_log_writer: AuditLogWriterPort) -> None:
+                 audit_log_writer: AuditLogWriterPort,
+                 event_bus: EventBus) -> None:
         self.in_transaction = in_transaction
         self.group_repo = group_repo
         self.member_repo = member_repo
@@ -53,6 +56,7 @@ class GroupApplicationService:
         self.access = access
         self.owner_refs = owner_refs
         self.audit_log_writer = audit_log_writer
+        self.event_bus = event_bus
 
     # ---------------- 读 ----------------
 
@@ -255,6 +259,10 @@ class GroupApplicationService:
                     'relations': len(relations),
                     'requests': len(requests),
                 })
+
+            # 跨模块资源由模块订阅该事件清理；与解散同事务写入 outbox（at-least-once）
+            await self.event_bus.publish(GroupDissolved(
+                group_id=group.id.value, operator_id=operator))
 
     # ---------------- 内部 ----------------
 

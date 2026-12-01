@@ -1,0 +1,19 @@
+from typing import ClassVar
+from uuid import UUID
+
+from pydantic import Field
+
+from app.core.domain.events import BaseEvent, EventDeliveryEnum
+from app.core.domain.value_objects import EventId
+
+
+class GroupDissolved(BaseEvent):
+    """组被解散（软删）的事实。
+
+    at-least-once：模块需要级联软删属于该组的资源，不能丢。
+    跨模块只传裸 UUID（group_id / operator_id），事件类型与值对象不跨模块。
+    """
+    delivery: ClassVar[EventDeliveryEnum] = EventDeliveryEnum.AT_LEAST_ONCE
+    id: EventId = Field(default_factory=EventId.new)
+    group_id: UUID
+    operator_id: UUID

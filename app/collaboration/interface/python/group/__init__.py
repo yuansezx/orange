@@ -1,8 +1,10 @@
 from app.collaboration.interface.python.group.api import (
+    GroupDissolvedCallback,
     get_group_refs,
     get_group_role,
     get_group_scope,
     get_participants,
+    register_group_dissolved_listener,
 )
 from app.collaboration.interface.python.group.schemas import (
     GroupRefResp,
@@ -12,6 +14,7 @@ from app.collaboration.interface.python.group.schemas import (
 )
 
 __all__ = [
+    'GroupDissolvedCallback',
     'GroupRefResp',
     'GroupRoleItemResp',
     'GroupRoleResp',
@@ -20,4 +23,5 @@ __all__ = [
     'get_group_role',
     'get_group_scope',
     'get_participants',
+    'register_group_dissolved_listener',
 ]

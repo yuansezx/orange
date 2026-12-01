@@ -4,6 +4,7 @@
 跨模块 ID 一律传裸 UUID；枚举值按字符串稳定契约。
 """
 from app.collaboration.interface.python.group import (
+    GroupDissolvedCallback,
     GroupRefResp,
     GroupRoleItemResp,
     GroupRoleResp,
@@ -12,6 +13,7 @@ from app.collaboration.interface.python.group import (
     get_group_role,
     get_group_scope,
     get_participants,
+    register_group_dissolved_listener,
 )
 from app.collaboration.interface.python.group_resource import (
     RemoveGroupResourceReq,
@@ -21,6 +23,7 @@ from app.collaboration.interface.python.group_resource import (
 )
 
 __all__ = [
+    'GroupDissolvedCallback',
     'GroupRefResp',
     'GroupRoleItemResp',
     'GroupRoleResp',
@@ -31,6 +34,7 @@ __all__ = [
     'get_group_role',
     'get_group_scope',
     'get_participants',
+    'register_group_dissolved_listener',
     'remove_group_resource',
     'upsert_group_resource',
 ]

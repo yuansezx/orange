@@ -32,7 +32,7 @@ import {
   GROUP_STATUS_COLOR,
   GROUP_STATUS_LABEL,
 } from '../constants'
-import { useCollabMutation, useMembers } from '../hooks'
+import { useCollabMutation, useGroupResources, useMembers } from '../hooks'
 import type { Group, GroupMember, TransferOwnerBody } from '../types'
 import { GroupSelect } from './GroupSelect'
 import { MemberPanel } from './MemberPanel'
@@ -426,6 +426,17 @@ function DissolveModal({
 }) {
   const [form] = Form.useForm<{ name: string }>()
   const value = Form.useWatch('name', form)
+  // 有存活资源时用「输入组名」摩擦；无资源一次确认即可。未知（加载中）按有资源处理。
+  const { data: resourcePage } = useGroupResources(group.id, { page: 1, page_size: 1 })
+  const resourceTotal = resourcePage?.total
+  const hasResources = (resourceTotal ?? 0) > 0
+  const needsTyping = resourceTotal === undefined || hasResources
+  const alertMessage = resourceTotal === undefined
+    ? '解散后协作组及其成员、参与关系和待处理请求都会移除；请输入组名确认。'
+    : hasResources
+      ? `该组还有 ${resourceTotal} 个资源，解散后将一并软删；请输入组名确认。`
+      : '解散后协作组及其成员、参与关系和待处理请求都会移除。'
+
   const dissolve = useCollabMutation(() => api.dissolveGroup(group.id), {
     successMessage: '协作组已解散',
     onSuccess: () => {
@@ -443,23 +454,20 @@ function DissolveModal({
       open={open}
       title={`解散协作组「${group.name}」`}
       okText="解散"
-      okButtonProps={{ danger: true, disabled: value !== group.name }}
+      okButtonProps={{ danger: true, disabled: needsTyping && value !== group.name }}
       confirmLoading={dissolve.isPending}
       onOk={() => dissolve.mutate()}
       onCancel={onClose}
       destroyOnClose
     >
-      <Alert
-        type="error"
-        showIcon
-        style={{ marginBottom: 12 }}
-        message="解散后协作组及其成员、参与关系和待处理请求都会移除；请输入组名确认。"
-      />
+      <Alert type="error" showIcon style={{ marginBottom: 12 }} message={alertMessage} />
       <Form form={form} layout="vertical">
-        <Form.Item name="name" label={`输入组名「${group.name}」确认`}
-                   rules={[{ required: true }]}>
-          <Input />
-        </Form.Item>
+        {needsTyping && (
+          <Form.Item name="name" label={`输入组名「${group.name}」确认`}
+                     rules={[{ required: true }]}>
+            <Input />
+          </Form.Item>
+        )}
       </Form>
     </Modal>
   )
