@@ -21,6 +21,7 @@ from app.collaboration.domain.group_resource.events import (
 from app.collaboration.domain.group_resource.repositories import (
     GroupResourceRepository,
 )
+from app.collaboration.domain.shared.value_objects import GroupId
 
 GROUP_AUTHZ_EVENTS: tuple[type[BaseEvent], ...] = (
     GroupOwnerChanged,
@@ -63,7 +64,8 @@ class GroupAuthzProjectionHandler(EventHandler):
                 f'未知的 collaboration 授权事件：{type(event).__qualname__}')
 
     async def _project_owner(self, event: GroupOwnerChanged) -> None:
-        group = await self._group_repo.get(event.group_id, include_deleted=True)
+        group = await self._group_repo.get(
+            GroupId(event.group_id), include_deleted=True)
         if group is None or group.is_deleted:
             await self._authz.delete_group(event.group_id)
             return
@@ -72,13 +74,14 @@ class GroupAuthzProjectionHandler(EventHandler):
 
     async def _project_member(self, event: GroupMemberChanged) -> None:
         member = await self._member_repo.get_by_group_and_user(
-            event.group_id, event.user_id, include_deleted=True)
+            GroupId(event.group_id), event.user_id, include_deleted=True)
         role = None if member is None or member.is_deleted else member.role
         await self._authz.set_group_member(event.group_id, event.user_id, role)
 
     async def _project_relation(self, event: GroupRelationChanged) -> None:
         relation = await self._relation_repo.get_by_source_and_target(
-            event.source_group_id, event.target_group_id, include_deleted=True)
+            GroupId(event.source_group_id), GroupId(event.target_group_id),
+            include_deleted=True)
         role = None if relation is None or relation.is_deleted else relation.role
         await self._authz.set_group_relation(
             event.source_group_id, event.target_group_id, role)
@@ -116,7 +119,8 @@ class GroupAuthzProjectionHandler(EventHandler):
         await self._remove_resource(event)
 
     async def _project_group_dissolved(self, event: GroupDissolved) -> None:
-        group = await self._group_repo.get(event.group_id, include_deleted=True)
+        group = await self._group_repo.get(
+            GroupId(event.group_id), include_deleted=True)
         if group is not None and not group.is_deleted:
             return
         await self._authz.delete_group(event.group_id)
