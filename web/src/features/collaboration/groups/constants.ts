@@ -70,9 +70,10 @@ export const RELATION_SIDE_LABEL: Record<RelationSide, string> = {
 export const GRANTABLE_ROLE_OPTIONS: { value: GrantableRole; label: string }[] = [
   { value: 'manager', label: '管理员' },
   { value: 'member', label: '成员' },
+  { value: 'guest', label: '只读访客' },
 ]
 
-/** 直接成员角色（含只读访客）；参与关系仍用上面的 GRANTABLE_ROLE_OPTIONS。 */
+/** 直接成员角色（含只读访客）；参与关系用上面的 GRANTABLE_ROLE_OPTIONS。 */
 export const MEMBER_ROLE_OPTIONS: { value: MemberRole; label: string }[] = [
   { value: 'manager', label: '管理员' },
   { value: 'member', label: '成员' },

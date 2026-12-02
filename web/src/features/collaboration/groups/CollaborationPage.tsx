@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Card, Col, Empty, Row } from 'antd'
 
 import { usePermission } from '@features/auth'
@@ -17,6 +18,7 @@ export default function CollaborationPage() {
   const [page, setPage] = useState(1)
   const [keyword, setKeyword] = useState('')
   const { can } = usePermission()
+  const queryClient = useQueryClient()
 
   const selectedId = params.get('group') ?? undefined
   const tab = params.get('tab') ?? 'overview'
@@ -70,6 +72,8 @@ export default function CollaborationPage() {
           onPageChange={setPage}
           onSelect={selectGroup}
           onCreated={(created) => {
+            // 建组响应已带 owner/my_role；先塞缓存，投影完成前不闪 403
+            queryClient.setQueryData(['collab', 'group', created.id], created)
             setKeyword('')
             setPage(1)
             selectGroup(created.id)
@@ -86,11 +90,6 @@ export default function CollaborationPage() {
           <Card>
             <Empty description="选择或创建一个协作组" />
           </Card>
-        ) : groupLoading ? (
-          <Card loading />
-        ) : groupError ? (
-          <Alert type="error" showIcon message="协作组加载失败"
-                 description={groupError.message} />
         ) : group ? (
           <GroupDetailPanel
             group={group}
@@ -99,6 +98,11 @@ export default function CollaborationPage() {
             onTabChange={(nextTab) => replaceParam('tab', nextTab)}
             onDissolved={clearSelection}
           />
+        ) : groupLoading ? (
+          <Card loading />
+        ) : groupError ? (
+          <Alert type="error" showIcon message="协作组加载失败"
+                 description={groupError.message} />
         ) : (
           <Card>
             <Empty description="协作组不存在或已解散" />

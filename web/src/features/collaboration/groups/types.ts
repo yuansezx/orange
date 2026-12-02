@@ -2,8 +2,8 @@
 
 export type GroupOwnerKind = 'user' | 'group'
 export type GroupRole = 'owner' | 'manager' | 'member' | 'guest'
-/** 参与关系可授予的角色（owner 只能由 Group.owner 表达；guest 不通过关系授予）。 */
-export type GrantableRole = 'manager' | 'member'
+/** 参与关系可授予的角色上限（owner 只能由 Group.owner 表达；guest 只读）。 */
+export type GrantableRole = 'manager' | 'member' | 'guest'
 /** 直接成员可授予的角色（guest = 只读访客）。 */
 export type MemberRole = 'manager' | 'member' | 'guest'
 export type GroupStatus = 'active' | 'archived'
