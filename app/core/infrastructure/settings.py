@@ -87,6 +87,18 @@ class EventsConfig(BaseModel):
     relay_retry_max_seconds: float = 300.0
 
 
+class AuthzConfig(BaseModel):
+    """授权引擎配置（core 段内的嵌套 schema）。
+
+    connections：**命名连接映射** {连接名: {backend, ...}}。每个连接自带 backend
+                 （对应 authz/{backend}/{backend}_backend.py），参数原样透传；
+                 可选 provider 供业务侧选择 adapter（缺省等于 backend）。
+    core 启动时按 backend 分组、每组一次性初始化并持有各连接的 client。
+    未配置则 core 不启动授权引擎。
+    """
+    connections: dict = {}
+
+
 class ObjectStorageConfig(BaseModel):
     """对象存储配置（core 段内的嵌套 schema）。
 
@@ -177,6 +189,9 @@ class CoreSettings(AppBaseSettings):
 
     # 对象存储配置（可选；未配置则 core 不启动对象存储，用到时才报错）
     object_storage: ObjectStorageConfig | None = None
+
+    # 授权引擎配置（可选；未配置则 core 不启动引擎，用到时才报错）
+    authz: AuthzConfig | None = None
 
     # 事件 relay 配置（可选；缺省用 EventsConfig 的默认值）
     events: EventsConfig = Field(default_factory=EventsConfig)

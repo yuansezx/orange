@@ -41,7 +41,7 @@ app/                               # 后端（本文件详述）；仓库根另�
 │   ├── application/               #   core 的应用层数据
 │   │   └── dto.py                 #     RequestMeta（请求级技术元数据：request_id / ip / user_agent）
 │   ├── infrastructure/
-│   │   ├── settings.py            #     AppBaseSettings / CoreSettings / CORE_SETTINGS（含 persistence / cache / events / logs 段）
+│   │   ├── settings.py            #     AppBaseSettings / CoreSettings / CORE_SETTINGS（含 persistence / cache / object_storage / authz / events / logs 段）
 │   │   ├── event_bus_impl.py      #     EventBusImpl（best-effort 派发 + outbox 路由）
 │   │   ├── event_relay.py         #     EventRelay / LocalEventTransport（outbox → transport）
 │   │   ├── background.py          #     进程内后台任务门面（register / start_all / stop_all）
@@ -52,9 +52,12 @@ app/                               # 后端（本文件详述）；仓库根另�
 │   │   │       ├── tortoise_backend.py  # init / close / run_migrations + TortoiseTransactionContext
 │   │   │       ├── models.py            # AuditableModel（ORM 审计基类，abstract）
 │   │   │       └── postgres/postgres_backend.py  # DB 方言层（{backend}/）：build_connection 补 engine
-│   │   └── cache/                 #     缓存（与 persistence 同构的门面：cache/{backend}/{backend}_backend）
-│   │       ├── __init__.py        #       start_cache / stop_cache / get_cache / get_cache_provider
-│   │       └── redis/redis_backend.py
+│   │   ├── cache/                 #     缓存（与 persistence 同构的门面：cache/{backend}/{backend}_backend）
+│   │   │   ├── __init__.py        #       start_cache / stop_cache / get_cache / get_cache_provider
+│   │   │   └── redis/redis_backend.py
+│   │   └── authz/                 #     授权引擎门面（命名连接 + 生命周期；spicedb 后端，只提供客户端）
+│   │       ├── __init__.py        #       start_authz / stop_authz / get_authz_client / get_authz_provider
+│   │       └── spicedb/spicedb_backend.py
 │   ├── exceptions.py              #     异常两根 + ErrorKindEnum（纯定义，不依赖 fastapi）
 │   ├── utils/                     #     schemas(PageResult) / validators / type_utils / jwt_util / password_hash
 │   └── interface/                 #     接口层（core 自己的 HTTP 边界）——与业务模块的 {模块}/interface/ 同构
@@ -120,9 +123,10 @@ app/                               # 后端（本文件详述）；仓库根另�
 - **配置分层**：配置在边缘加载、值流入内层；**`domain` / `application` 不 import settings**，组合根（`interface/dependences.py`）是唯一读取配置单例并完成装配的地方。落点：基础设施配置（连接串 / 密钥 / 桶名）留 infrastructure；应用策略（TTL / 上传上限 / 分页上限）由组合根注入标量，或放 `application/common/config.py` 的 frozen 配置模型；领域可配置规则（如密码长度）在 domain 定义 frozen 策略 / 值对象，由组合根映射后注入。真正的领域不变式仍硬编码在实体，不把配置当万能开关。
 - **配置**：分节 YAML（`core` / `iam`）+ `.env`；优先级 **`init > env > dotenv > yaml > secret`**（env 高于文件，容器里可用环境变量覆盖）。
   - `core` 段：`app_name`、`debug`、`host`/`port`、`logs`（目录 / 轮转 / 保留 / 冷归档）、**`modules`**（启用模块清单）、`persistence` / `cache` / `object_storage`
-  - **连接配置（平台规约）**：三种基础设施统一为 `connections: {连接名: {backend, ...}}`——连接名是 dev 与 ops 的契约（**名字跨环境不变，backend 与凭据/参数随环境变**）。
+  - **连接配置（平台规约）**：基础设施统一为 `connections: {连接名: {backend, ...}}`——连接名是 dev 与 ops 的契约（**名字跨环境不变，backend 与凭据/参数随环境变**）。
     - `persistence` 另有一个**全局** `orm`（ORM 框架）：模型注册表 / aerich 迁移账本 / 事务上下文都只有一份，**一个进程只能有一个 ORM**；连接只声明各自的引擎 `backend`（原 `dialect`）。
-    - `cache` / `object_storage` 没有全局 backend——**每个连接自带 backend**，同一部署内不同连接可用不同实现（前提是消费模块为该 backend 提供了 adapter；provider 缺省等于 backend）。
+    - `cache` / `object_storage` / `authz` 没有全局 backend——**每个连接自带 backend**，同一部署内不同连接可用不同实现（前提是消费模块为该 backend 提供了 adapter；provider 缺省等于 backend）。
+    - `authz` 当前只有 `spicedb`（gRPC，v1.57.1）；core 只做连接/客户端/生命周期与启动探活（`ReadSchema`，空 schema 的 `NOT_FOUND` 视为正常），**不含授权语义**——group 的 schema / 关系 / `can` / `list_allowed` 归 collaboration，模块经 collaboration 公开 API 使用，不直连引擎。
     - **模块只选择连接名，不自带连接定义与凭据**：DB 用模块 `__init__.py` 的 `DB_CONNECTION`，缓存/对象存储用模块配置里的 `connection:`。core 未提供的 kind（向量库、消息队列等）才允许模块在自己的 settings 里自带连接配置。
     - **模块侧 adapter 装配（标准范式）**：组合根按连接的 `provider`（同 backend 内的厂商差异）→ 专用 adapter、`backend` → 通用兜底，**都未命中即启动装配期 fail-fast**；client 由 core 注入，桶名 / key 布局 / 错误码映射等业务语义归模块 adapter。
     - **模块 adapter 先单文件收口**（如 `avatar_storage_adapter.py`、`artifact_storage_adapter.py`），实现或厂商变多、文件拥挤时再按 backend 拆目录；不要为「可能的第二种实现」预建层级。

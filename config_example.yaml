@@ -76,6 +76,17 @@ core:
         secret_key: orange-rustfs
         region: us-east-1
         path_style: true
+  # 授权引擎配置（可选；不配则 core 不启动引擎，用到时才报错）
+  authz:
+    # 命名连接：{连接名: {backend, ...}}；参数原样透传给该 backend
+    # 当前只有 spicedb（gRPC）；token 需与容器 SPICEDB_GRPC_PRESHARED_KEY 一致
+    connections:
+      default:
+        backend: spicedb
+        endpoint: 127.0.0.1:42004
+        token: orange-spicedb-key
+        # 内网明文即可；跨越信任边界/对外暴露时再上 TLS（客户端暂只实现明文）
+        insecure: true
   # 事件 relay（可选；缺省用代码默认值）
   events:
     relay_poll_interval_seconds: 0.5
