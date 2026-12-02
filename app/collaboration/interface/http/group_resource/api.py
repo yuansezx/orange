@@ -10,9 +10,9 @@ from app.collaboration.application.group_resource.dto import GetGroupResourcesIn
 from app.collaboration.application.group_resource.services import (
     GroupResourceApplicationService,
 )
-from app.collaboration.domain.shared.value_objects import GroupId, GroupScope
+from app.collaboration.domain.shared.value_objects import GroupId
 from app.collaboration.interface.dependences import get_group_resource_app_service
-from app.collaboration.interface.http.dependencies import get_current_user, get_group_scope
+from app.collaboration.interface.http.dependencies import get_current_user
 from app.collaboration.interface.http.group_resource.schemas import (
     GetGroupResourcesReq,
     GroupResourceResp,
@@ -29,13 +29,11 @@ async def list_group_resources(
     group_id: UUID,
     filters: Annotated[GetGroupResourcesReq, Query()],
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     app_service: GroupResourceApplicationService = Depends(
         get_group_resource_app_service),
 ) -> PageResult[GroupResourceResp]:
     data = await app_service.get_group_resources(
-        GroupId(group_id), GetGroupResourcesIn(**filters.model_dump()),
-        current_user, scope)
+        GroupId(group_id), GetGroupResourcesIn(**filters.model_dump()), current_user)
     return PageResult[GroupResourceResp](
         page=data.page,
         page_size=data.page_size,

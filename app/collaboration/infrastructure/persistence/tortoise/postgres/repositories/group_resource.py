@@ -91,13 +91,6 @@ class GroupResourceRepositoryTortoiseImpl(GroupResourceRepository):
         model = await qs.first()
         return to_domain(model) if model else None
 
-    async def get_by_group(self, group_id: GroupId, *,
-                           include_deleted: bool = False) -> list[GroupResource]:
-        qs = GroupResourceModel.filter(group_id=group_id.value)
-        if not include_deleted:
-            qs = qs.filter(deleted_at__isnull=True)
-        return [to_domain(m) for m in await qs]
-
     async def search_by_group(self, group_id: GroupId, *, page: int, page_size: int,
                               module_code: str | None = None,
                               keyword: str | None = None) -> PageResult[GroupResource]:
@@ -117,6 +110,3 @@ class GroupResourceRepositoryTortoiseImpl(GroupResourceRepository):
             total=total,
             data=[to_domain(m) for m in models],
         )
-
-    async def hard_delete_by_group(self, group_id: GroupId) -> int:
-        return await GroupResourceModel.filter(group_id=group_id.value).delete()

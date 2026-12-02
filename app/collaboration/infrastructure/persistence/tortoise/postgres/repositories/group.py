@@ -120,13 +120,6 @@ class GroupRepositoryTortoiseImpl(GroupRepository):
             data=[to_domain(m) for m in models],
         )
 
-    async def get_owned_by_user(self, user_id, *,
-                                include_deleted: bool = False) -> list[Group]:
-        qs = GroupModel.filter(owner_kind=GroupOwnerKindEnum.USER, owner_id=user_id)
-        if not include_deleted:
-            qs = qs.filter(deleted_at__isnull=True)
-        return [to_domain(m) for m in await qs]
-
     async def get_owned_by_groups(self, group_ids: list[GroupId], *,
                                   include_deleted: bool = False) -> list[Group]:
         if not group_ids:

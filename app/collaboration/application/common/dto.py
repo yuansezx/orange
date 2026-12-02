@@ -20,8 +20,8 @@ class AuthContext(BaseModel):
 class CurrentUser(BaseModel):
     """认证后的当前用户（由 iam 的 token → 用户能力映射而来）。
 
-    权限判断在本地完成（分布式模型：iam 只发身份与权限快照）。
-    collaboration 的组角色不在此对象里——组范围由 `GroupScope` 按请求解析。
+    功能权限判断在本地完成（分布式模型：iam 只发身份与权限快照）。
+    collaboration 的组内能力不在此对象里——由 ReBAC 引擎按「用户 × 组」判定。
     """
     user_id: UUID
     username: str

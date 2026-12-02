@@ -25,6 +25,7 @@ async def upsert_group_resource(req: UpsertGroupResourceReq) -> None:
         name=req.name,
         created_by=req.created_by,
         resource_created_at=req.resource_created_at,
+        visibility=req.visibility,
     ))
 
 

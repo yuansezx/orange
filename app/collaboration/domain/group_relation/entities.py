@@ -16,8 +16,8 @@ def _now() -> datetime:
 class GroupRelation(AuditableEntity[UUID]):
     """参与关系边 `source → target`。
 
-    source 的**直接成员**在 target 获得 `role`；有效角色按
-    `min(relation.role, 用户在 source 的直接角色)` 一跳派生，不传递。
+    source 的成员在 target 获得 `role` 作为**角色上限**；有效角色由 ReBAC 引擎
+    沿 owner 组 / 参与关系链全图推导（多跳、可传递）。DB 只存这条直接事实：
     任意 group 对任意 group，N:M；`(source_group_id, target_group_id)` 唯一。
     移除 = 软删，重新添加时复活同一行。
     """

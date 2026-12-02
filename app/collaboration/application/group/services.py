@@ -21,7 +21,7 @@ from app.collaboration.application.group.dto import (
 )
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
-from app.collaboration.domain.group.events import GroupDissolved
+from app.collaboration.domain.group.events import GroupDissolved, GroupOwnerChanged
 from app.collaboration.domain.group.exceptions import InvalidGroupNameException
 from app.collaboration.domain.group.repositories import GroupRepository, SearchGroup
 from app.collaboration.domain.group.services import GroupOwnershipService
@@ -31,11 +31,11 @@ from app.collaboration.domain.group_relation_request.repositories import (
     GroupRelationRequestRepository,
 )
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
-from app.collaboration.domain.shared.value_objects import GroupId, GroupScope
+from app.collaboration.domain.shared.value_objects import GroupId
 
 
 class GroupApplicationService:
-    """组用例。组内 capability 由 `GroupAccessService` 判定，超管旁路。"""
+    """组用例。组内 capability 由引擎判定（`GroupAccessService`），超管旁路。"""
 
     def __init__(self, *, in_transaction: InTransactionType,
                  group_repo: GroupRepository,
@@ -61,40 +61,44 @@ class GroupApplicationService:
     # ---------------- 读 ----------------
 
     @requires_permission('collaboration:group:read')
-    async def get_groups(self, data: GetGroupsIn, current_user: CurrentUser,
-                         scope: GroupScope) -> PageResult[GroupOut]:
-        """我可见的组（有效角色所在组，含归档、不含已解散）。"""
+    async def get_groups(self, data: GetGroupsIn,
+                         current_user: CurrentUser) -> PageResult[GroupOut]:
+        """我可见的组（引擎 `group_view`，含归档、不含已解散）。"""
+        visible_ids = await self.access.list_group_ids(
+            current_user.user_id, GroupCapabilityEnum.GROUP_VIEW)
         search = SearchGroup(
             keyword=data.keyword,
             status=data.status,
-            group_ids=scope.effective_group_ids,
+            group_ids=frozenset(GroupId(group_id) for group_id in visible_ids),
             sort_by=data.sort_by,
             order=data.order,
         )
         result = await self.group_repo.search(search, data.page_size, data.page)
         groups = result.data or []
         owners = await self.owner_refs.build_many(groups)
+        roles = await self.access.resolve_roles_for_groups(
+            current_user.user_id, [group.id for group in groups])
         return PageResult(
             page=result.page,
             page_size=result.page_size,
             total=result.total,
             data=[
                 GroupOut.from_domain(
-                    group, owner=owners[group.id], my_role=scope.get_role(group.id))
+                    group, owner=owners[group.id], my_role=roles.get(group.id))
                 for group in groups
             ],
         )
 
     @requires_permission('collaboration:group:read')
-    async def get_group(self, group_id: GroupId, current_user: CurrentUser,
-                        scope: GroupScope) -> GroupOut:
+    async def get_group(self, group_id: GroupId,
+                        current_user: CurrentUser) -> GroupOut:
         group = await self.access.load(group_id)
-        self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_VIEW,
-                            current_user=current_user)
+        await self.access.require(
+            current_user, group.id, GroupCapabilityEnum.GROUP_VIEW)
         return GroupOut.from_domain(
             group,
             owner=await self.owner_refs.build(group),
-            my_role=scope.get_role(group.id),
+            my_role=await self.access.resolve_role(current_user, group.id),
         )
 
     # ---------------- 写 ----------------
@@ -102,7 +106,7 @@ class GroupApplicationService:
     @requires_permission('collaboration:group:create')
     async def create_group(self, data: CreateGroupIn, current_user: CurrentUser,
                            request_meta: RequestMeta | None = None) -> GroupOut:
-        """建组：创建者即 user owner；不写成员行，owner 隐式是组内最高角色。"""
+        """建组：创建者即 user owner；引擎写 owner 关系，不写成员行。"""
         async with self.in_transaction():
             group = await self.group_repo.create(Group.create(
                 name=data.name,
@@ -111,6 +115,7 @@ class GroupApplicationService:
                 owner_id=current_user.user_id,
                 created_by=current_user.user_id,
             ))
+            await self.event_bus.publish(GroupOwnerChanged(group_id=group.id.value))
             await self._audit(
                 group, 'create', f'创建协作组 {group.name}', current_user, request_meta,
                 detail={'description': group.description})
@@ -123,12 +128,11 @@ class GroupApplicationService:
 
     @requires_permission('collaboration:group:read')
     async def update_group(self, data: UpdateGroupIn, current_user: CurrentUser,
-                           scope: GroupScope,
                            request_meta: RequestMeta | None = None) -> GroupOut:
         async with self.in_transaction():
             group = await self.access.load(data.id)
-            self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_UPDATE,
-                                current_user=current_user)
+            await self.access.require(
+                current_user, group.id, GroupCapabilityEnum.GROUP_UPDATE)
             provided = data.model_fields_set
             new_name = data.name if 'name' in provided else group.name
             if new_name is None:
@@ -148,53 +152,55 @@ class GroupApplicationService:
                 })
         return GroupOut.from_domain(
             group, owner=await self.owner_refs.build(group),
-            my_role=scope.get_role(group.id))
+            my_role=await self.access.resolve_role(current_user, group.id))
 
     @requires_permission('collaboration:group:read')
     async def archive_group(self, group_id: GroupId, current_user: CurrentUser,
-                            scope: GroupScope,
                             request_meta: RequestMeta | None = None) -> GroupOut:
         async with self.in_transaction():
             group = await self.access.load(group_id)
-            self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_ARCHIVE,
-                                current_user=current_user)
+            await self.access.require(
+                current_user, group.id, GroupCapabilityEnum.GROUP_ARCHIVE)
             group.archive(current_user.user_id)
             await self.group_repo.update(group)
             await self._audit(
                 group, 'archive', f'归档协作组 {group.name}', current_user, request_meta)
         return GroupOut.from_domain(
             group, owner=await self.owner_refs.build(group),
-            my_role=scope.get_role(group.id))
+            my_role=await self.access.resolve_role(current_user, group.id))
 
     @requires_permission('collaboration:group:read')
     async def unarchive_group(self, group_id: GroupId, current_user: CurrentUser,
-                              scope: GroupScope,
                               request_meta: RequestMeta | None = None) -> GroupOut:
         async with self.in_transaction():
             group = await self.access.load(group_id)
-            self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_UNARCHIVE,
-                                current_user=current_user)
+            await self.access.require(
+                current_user, group.id, GroupCapabilityEnum.GROUP_UNARCHIVE)
             group.unarchive(current_user.user_id)
             await self.group_repo.update(group)
             await self._audit(
-                group, 'unarchive', f'取消归档协作组 {group.name}', current_user, request_meta)
+                group, 'unarchive', f'取消归档协作组 {group.name}',
+                current_user, request_meta)
         return GroupOut.from_domain(
             group, owner=await self.owner_refs.build(group),
-            my_role=scope.get_role(group.id))
+            my_role=await self.access.resolve_role(current_user, group.id))
 
     @requires_permission('collaboration:group:read')
     async def transfer_group_owner(self, data: TransferGroupOwnerIn,
-                                   current_user: CurrentUser, scope: GroupScope,
+                                   current_user: CurrentUser,
                                    request_meta: RequestMeta | None = None) -> GroupOut:
         async with self.in_transaction():
             group = await self.access.load(data.group_id)
-            self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_TRANSFER_OWNER,
-                                current_user=current_user)
+            await self.access.require(
+                current_user, group.id, GroupCapabilityEnum.GROUP_TRANSFER_OWNER)
             await self.ownership_service.ensure_can_transfer_owner(
                 group, data.owner_kind, data.owner_id)
-            before = {'kind': group.owner_kind.value, 'id': str(group.owner_id)}
+            previous_kind = group.owner_kind
+            previous_id = group.owner_id
+            before = {'kind': previous_kind.value, 'id': str(previous_id)}
             group.transfer_owner(data.owner_kind, data.owner_id, current_user.user_id)
             await self.group_repo.update(group)
+            await self.event_bus.publish(GroupOwnerChanged(group_id=group.id.value))
             await self._audit(
                 group, 'transfer_owner', f'转让协作组 {group.name} 的 owner',
                 current_user, request_meta,
@@ -205,21 +211,20 @@ class GroupApplicationService:
                 })
         return GroupOut.from_domain(
             group, owner=await self.owner_refs.build(group),
-            my_role=scope.get_role(group.id))
+            my_role=await self.access.resolve_role(current_user, group.id))
 
     @requires_permission('collaboration:group:read')
     async def dissolve_group(self, group_id: GroupId, current_user: CurrentUser,
-                             scope: GroupScope,
                              request_meta: RequestMeta | None = None) -> None:
-        """解散 = 组软删 + 组内成员 / 参与关系 / 活跃请求级联软删。
+        """解散 = 组软删 + 成员 / 参与关系 / 活跃请求级联软删 + 引擎关系清理。
 
         跨模块资源（工具产物等）的级联留给资源模块通过事件接入，不在此硬编码。
         """
         operator = current_user.user_id
         async with self.in_transaction():
             group = await self.access.load(group_id)
-            self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_DISSOLVE,
-                                current_user=current_user)
+            await self.access.require(
+                current_user, group.id, GroupCapabilityEnum.GROUP_DISSOLVE)
             await self.ownership_service.ensure_dissolvable(group)
 
             group.dissolve(operator)
@@ -260,7 +265,7 @@ class GroupApplicationService:
                     'requests': len(requests),
                 })
 
-            # 跨模块资源由模块订阅该事件清理；与解散同事务写入 outbox（at-least-once）
+            # 模块级联清理 + 引擎投影都订阅该事件；与解散同事务写入 outbox（at-least-once）
             await self.event_bus.publish(GroupDissolved(
                 group_id=group.id.value, operator_id=operator))
 

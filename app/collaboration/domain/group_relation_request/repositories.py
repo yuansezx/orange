@@ -33,8 +33,3 @@ class GroupRelationRequestRepository(BaseRepository[GroupRelationRequestId, Grou
                             active_only: bool = False) -> list[GroupRelationRequest]:
         """target 侧的请求列表（`active_only` = pending / returned，供待办查询）。"""
         ...
-
-    @abstractmethod
-    async def hard_delete_by_group(self, group_id: GroupId) -> int:
-        """物理清理从属行（source 或 target 为该组；彻底删除组时用）。"""
-        ...

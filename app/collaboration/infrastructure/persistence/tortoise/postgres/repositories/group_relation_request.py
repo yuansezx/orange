@@ -2,8 +2,6 @@
 
 同一组对允许多个活跃请求；无活跃唯一约束。
 """
-from tortoise.expressions import Q
-
 from app.collaboration.domain.group_relation_request.entities import GroupRelationRequest
 from app.collaboration.domain.group_relation_request.enums import (
     GroupRelationRequestStatusEnum,
@@ -139,8 +137,3 @@ class GroupRelationRequestRepositoryTortoiseImpl(GroupRelationRequestRepository)
             qs = qs.filter(status__in=_ACTIVE_STATUSES)
         models = await qs.order_by('-created_at')
         return [to_domain(m) for m in models]
-
-    async def hard_delete_by_group(self, group_id: GroupId) -> int:
-        return await GroupRelationRequestModel.filter(
-            Q(source_group_id=group_id.value) | Q(target_group_id=group_id.value)
-        ).delete()

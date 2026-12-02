@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.collaboration.application.common.dto import UserRefOut
 from app.collaboration.domain.group_resource.entities import GroupResource
+from app.collaboration.domain.shared.enums import GroupVisibilityEnum
 from app.collaboration.domain.shared.value_objects import GroupId, GroupResourceId
 
 
@@ -17,6 +18,8 @@ class UpsertGroupResourceIn(BaseModel):
     name: str
     created_by: UUID
     resource_created_at: datetime
+    # 用户侧可见性只进引擎；薄索引不存
+    visibility: GroupVisibilityEnum = GroupVisibilityEnum.SELF
 
 
 class RemoveGroupResourceIn(BaseModel):

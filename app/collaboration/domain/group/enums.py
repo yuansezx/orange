@@ -12,7 +12,7 @@ class GroupCapabilityEnum(str, Enum):
     """group 角色矩阵中的 capability（角色只给能力，不带 data_scope）。"""
 
     # ---- 组本身 ----
-    GROUP_VIEW = 'group_view'                          # 查看组信息 / 成员（member+）
+    GROUP_VIEW = 'group_view'                          # 查看组信息 / 成员（guest+）
     GROUP_UPDATE = 'group_update'                      # 修改组信息（manager+）
     GROUP_MANAGE_MEMBERS = 'group_manage_members'      # 添加 / 移除 member（manager+）
     GROUP_MANAGE_MANAGERS = 'group_manage_managers'    # 任命 / 撤销 / 移除 manager（owner）
@@ -21,7 +21,7 @@ class GroupCapabilityEnum(str, Enum):
     GROUP_UNARCHIVE = 'group_unarchive'                # 取消归档（manager+）
     GROUP_DISSOLVE = 'group_dissolve'                  # 解散 = 软删（owner）
     GROUP_TRANSFER_OWNER = 'group_transfer_owner'      # 转让 owner（owner）
-    GROUP_LEAVE = 'group_leave'                        # 退出（member+；owner 需先转让）
+    GROUP_LEAVE = 'group_leave'                        # 退出（guest+；仅直接成员行可退出；owner 需先转让）
 
     # ---- 组内资源 ----
     RESOURCE_CREATE = 'resource_create'                # 创建（member+）

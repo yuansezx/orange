@@ -7,6 +7,16 @@ from app.core.domain.events import BaseEvent, EventDeliveryEnum
 from app.core.domain.value_objects import EventId
 
 
+class GroupOwnerChanged(BaseEvent):
+    """组的 owner principal 已变更（建组 / 转让）。
+
+    at-least-once：引擎投影必须收敛到当前 owner，不能丢。
+    """
+    delivery: ClassVar[EventDeliveryEnum] = EventDeliveryEnum.AT_LEAST_ONCE
+    id: EventId = Field(default_factory=EventId.new)
+    group_id: UUID
+
+
 class GroupDissolved(BaseEvent):
     """组被解散（软删）的事实。
 

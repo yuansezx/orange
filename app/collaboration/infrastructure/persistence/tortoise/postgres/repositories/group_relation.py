@@ -1,6 +1,5 @@
 """GroupRelation 仓储的 tortoise 实现。"""
 from tortoise.exceptions import IntegrityError
-from tortoise.expressions import Q
 
 from app.core.exceptions import UniqueConstraintException
 from app.collaboration.domain.group_relation.entities import GroupRelation
@@ -101,28 +100,3 @@ class GroupRelationRepositoryTortoiseImpl(GroupRelationRepository):
         if not include_deleted:
             qs = qs.filter(deleted_at__isnull=True)
         return [to_domain(m) for m in await qs]
-
-    async def get_by_targets(self, target_group_ids: list[GroupId], *,
-                             include_deleted: bool = False) -> list[GroupRelation]:
-        if not target_group_ids:
-            return []
-        qs = GroupRelationModel.filter(
-            target_group_id__in=[g.value for g in target_group_ids])
-        if not include_deleted:
-            qs = qs.filter(deleted_at__isnull=True)
-        return [to_domain(m) for m in await qs]
-
-    async def get_by_sources(self, source_group_ids: list[GroupId], *,
-                             include_deleted: bool = False) -> list[GroupRelation]:
-        if not source_group_ids:
-            return []
-        qs = GroupRelationModel.filter(
-            source_group_id__in=[g.value for g in source_group_ids])
-        if not include_deleted:
-            qs = qs.filter(deleted_at__isnull=True)
-        return [to_domain(m) for m in await qs]
-
-    async def hard_delete_by_group(self, group_id: GroupId) -> int:
-        return await GroupRelationModel.filter(
-            Q(source_group_id=group_id.value) | Q(target_group_id=group_id.value)
-        ).delete()

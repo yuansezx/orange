@@ -1,7 +1,7 @@
-"""应用层共用服务：用户 / 组引用装配、组内 capability 判定。
+"""应用层共用服务：用户 / 组引用装配、组内能力判定。
 
 - `UserRefService` / `GroupRefService` / `GroupOwnerRefService`：批量解析展示引用，避免 N+1；
-- `GroupAccessService`：加载组 + 组内 capability 判定（超管旁路）；功能权限仍由装饰器负责。
+- `GroupAccessService`：加载组 + 经 ReBAC 引擎判定组内能力（超管旁路）。
 """
 from collections.abc import Iterable, Sequence
 from uuid import UUID
@@ -18,14 +18,13 @@ from app.collaboration.application.common.enums import UserTypeEnum
 from app.collaboration.application.common.exceptions import (
     CollaborationPermissionDeniedException,
 )
-from app.collaboration.application.common.ports import UserDirectoryPort
+from app.collaboration.application.common.ports import GroupAuthzPort, UserDirectoryPort
 from app.collaboration.application.group.exceptions import GroupNotFoundException
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
 from app.collaboration.domain.group.repositories import GroupRepository
-from app.collaboration.domain.group.services import GroupPermissionService
-from app.collaboration.domain.shared.enums import GroupOwnerKindEnum
-from app.collaboration.domain.shared.value_objects import GroupId, GroupScope
+from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
+from app.collaboration.domain.shared.value_objects import GroupId
 
 
 class UserRefService:
@@ -105,10 +104,15 @@ class GroupOwnerRefService:
 
 
 class GroupAccessService:
-    """组加载 + 组内 capability 判定（超管完全豁免）。"""
+    """组加载 + 组内能力判定。
 
-    def __init__(self, group_repo: GroupRepository):
+    判定全部交给 `GroupAuthzPort`（引擎）；超管在应用层旁路，不改写引擎关系。
+    `my_role` 只是展示值，不影响判定。
+    """
+
+    def __init__(self, group_repo: GroupRepository, authz: GroupAuthzPort):
         self.group_repo = group_repo
+        self.authz = authz
 
     async def load(self, group_id: GroupId) -> Group:
         group = await self.group_repo.get(group_id)
@@ -116,24 +120,54 @@ class GroupAccessService:
             raise GroupNotFoundException('组不存在或已解散')
         return group
 
-    @staticmethod
-    def can(scope: GroupScope, group_id: GroupId, capability: GroupCapabilityEnum,
-            *, current_user: CurrentUser | None = None) -> bool:
-        if current_user is not None and current_user.user_type is UserTypeEnum.SUPER_ADMIN:
+    async def list_group_ids(self, user_id: UUID,
+                             capability: GroupCapabilityEnum) -> set[UUID]:
+        """用户具备某能力的组（列表可见范围）。"""
+        return await self.authz.list_group_ids(user_id, capability)
+
+    async def resolve_role(self, current_user: CurrentUser,
+                           group_id: GroupId) -> GroupRoleEnum | None:
+        if self._is_super_admin(current_user):
+            # 超管具备全部能力；展示上按 owner 呈现，便于前端显示管理入口
+            return GroupRoleEnum.OWNER
+        return await self.authz.resolve_role(current_user.user_id, group_id.value)
+
+    async def resolve_roles(self, user_id: UUID) -> dict[GroupId, GroupRoleEnum]:
+        """用户的全部有效角色（4 次 LookupResources；最强角色优先）。"""
+        roles: dict[GroupId, GroupRoleEnum] = {}
+        for role in (GroupRoleEnum.OWNER, GroupRoleEnum.MANAGER,
+                     GroupRoleEnum.MEMBER, GroupRoleEnum.GUEST):
+            for group_id in await self.authz.list_group_ids_by_role(user_id, role):
+                roles.setdefault(GroupId(group_id), role)
+        return roles
+
+    async def resolve_roles_for_groups(
+            self, user_id: UUID,
+            group_ids: Sequence[GroupId]) -> dict[GroupId, GroupRoleEnum]:
+        roles = await self.resolve_roles(user_id)
+        return {group_id: roles[group_id] for group_id in group_ids
+                if group_id in roles}
+
+    async def can(self, current_user: CurrentUser, group_id: GroupId,
+                  capability: GroupCapabilityEnum) -> bool:
+        if self._is_super_admin(current_user):
             return True
-        return GroupPermissionService.can(scope.get_role(group_id), capability)
+        return await self.authz.can(
+            current_user.user_id, group_id.value, capability)
 
-    @classmethod
-    def require(cls, scope: GroupScope, group_id: GroupId,
-                capability: GroupCapabilityEnum,
-                *, current_user: CurrentUser | None = None) -> None:
-        if not cls.can(scope, group_id, capability, current_user=current_user):
+    async def require(self, current_user: CurrentUser, group_id: GroupId,
+                      capability: GroupCapabilityEnum) -> None:
+        if not await self.can(current_user, group_id, capability):
             raise CollaborationPermissionDeniedException('组内权限不足')
 
-    @classmethod
-    def require_any(cls, scope: GroupScope, group_ids: Sequence[GroupId],
-                    capability: GroupCapabilityEnum,
-                    *, current_user: CurrentUser | None = None) -> None:
-        if not any(cls.can(scope, group_id, capability, current_user=current_user)
-                   for group_id in group_ids):
-            raise CollaborationPermissionDeniedException('组内权限不足')
+    async def require_any(self, current_user: CurrentUser,
+                          group_ids: Sequence[GroupId],
+                          capability: GroupCapabilityEnum) -> None:
+        for group_id in group_ids:
+            if await self.can(current_user, group_id, capability):
+                return
+        raise CollaborationPermissionDeniedException('组内权限不足')
+
+    @staticmethod
+    def _is_super_admin(current_user: CurrentUser) -> bool:
+        return current_user.user_type is UserTypeEnum.SUPER_ADMIN

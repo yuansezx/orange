@@ -5,11 +5,12 @@
 - 审批侧（INVITE=source / APPLY=target）：退回修改、通过、拒绝；
 - 查看：任一侧成员（GROUP_VIEW）。
 
-通过时在同一事务内写 / 复活 `group_relation`；pending 过期是惰性判断。
+通过时在同一事务内写 / 复活 `group_relation` 与引擎关系；pending 过期是惰性判断。
 """
 from typing import Any
 
 from app.core.application.dto import RequestMeta
+from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
 from app.core.exceptions import UniqueConstraintException
 from app.collaboration.application.common.decorators import requires_permission
@@ -39,6 +40,7 @@ from app.collaboration.application.group_relation_request.exceptions import (
 )
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
 from app.collaboration.domain.group_relation.entities import GroupRelation
+from app.collaboration.domain.group_relation.events import GroupRelationChanged
 from app.collaboration.domain.group_relation.repositories import GroupRelationRepository
 from app.collaboration.domain.group_relation_request.entities import GroupRelationRequest
 from app.collaboration.domain.group_relation_request.enums import (
@@ -52,7 +54,6 @@ from app.collaboration.domain.shared.enums import GroupRelationRoleEnum
 from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupRelationRequestId,
-    GroupScope,
 )
 
 
@@ -63,6 +64,7 @@ class GroupRelationRequestApplicationService:
                  request_repo: GroupRelationRequestRepository,
                  relation_repo: GroupRelationRepository,
                  access: GroupAccessService,
+                 event_bus: EventBus,
                  group_refs: GroupRefService,
                  user_refs: UserRefService,
                  audit_log_writer: AuditLogWriterPort) -> None:
@@ -70,6 +72,7 @@ class GroupRelationRequestApplicationService:
         self.request_repo = request_repo
         self.relation_repo = relation_repo
         self.access = access
+        self.event_bus = event_bus
         self.group_refs = group_refs
         self.user_refs = user_refs
         self.audit_log_writer = audit_log_writer
@@ -79,11 +82,11 @@ class GroupRelationRequestApplicationService:
     @requires_permission('collaboration:group:read')
     async def get_requests(self, group_id: GroupId,
                            view: GroupRelationRequestViewEnum,
-                           current_user: CurrentUser,
-                           scope: GroupScope) -> list[GroupRelationRequestOut]:
+                           current_user: CurrentUser
+                           ) -> list[GroupRelationRequestOut]:
         group = await self.access.load(group_id)
-        self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_VIEW,
-                            current_user=current_user)
+        await self.access.require(
+            current_user, group.id, GroupCapabilityEnum.GROUP_VIEW)
         requests = await self._load_involved(group.id)
         selected = [request for request in requests
                     if self._matches_view(request, group.id, view)]
@@ -92,19 +95,18 @@ class GroupRelationRequestApplicationService:
 
     @requires_permission('collaboration:group:read')
     async def get_request(self, request_id: GroupRelationRequestId,
-                          current_user: CurrentUser,
-                          scope: GroupScope) -> GroupRelationRequestOut:
+                          current_user: CurrentUser) -> GroupRelationRequestOut:
         request = await self._load(request_id)
-        self.access.require_any(
-            scope, [request.source_group_id, request.target_group_id],
-            GroupCapabilityEnum.GROUP_VIEW, current_user=current_user)
+        await self.access.require_any(
+            current_user, [request.source_group_id, request.target_group_id],
+            GroupCapabilityEnum.GROUP_VIEW)
         return (await self._to_out_many([request]))[0]
 
     # ---------------- 发起侧 ----------------
 
     @requires_permission('collaboration:group:read')
     async def create_request(self, data: CreateGroupRelationRequestIn,
-                             current_user: CurrentUser, scope: GroupScope,
+                             current_user: CurrentUser,
                              request_meta: RequestMeta | None = None
                              ) -> GroupRelationRequestOut:
         initiator_id, approver_id = self._sides_of(
@@ -113,9 +115,9 @@ class GroupRelationRequestApplicationService:
             async with self.in_transaction():
                 await self.access.load(data.source_group_id)
                 await self.access.load(data.target_group_id)
-                self.access.require(scope, initiator_id,
-                                    GroupCapabilityEnum.GROUP_MANAGE_RELATIONS,
-                                    current_user=current_user)
+                await self.access.require(
+                    current_user, initiator_id,
+                    GroupCapabilityEnum.GROUP_MANAGE_RELATIONS)
 
                 if await self.relation_repo.get_by_source_and_target(
                         data.source_group_id, data.target_group_id) is not None:
@@ -133,9 +135,9 @@ class GroupRelationRequestApplicationService:
                     request, 'create', '发起组参与关系请求', current_user, request_meta)
 
                 # 发起者同时具备审批侧 authority：发起即通过，保留请求记录
-                if self.access.can(scope, approver_id,
-                                   GroupCapabilityEnum.GROUP_MANAGE_RELATIONS,
-                                   current_user=current_user):
+                if await self.access.can(
+                        current_user, approver_id,
+                        GroupCapabilityEnum.GROUP_MANAGE_RELATIONS):
                     await self._auto_accept(request, current_user, request_meta)
         except UniqueConstraintException as exc:
             # 并发：关系在本次事务期间被建立（唯一约束兜底）
@@ -145,12 +147,12 @@ class GroupRelationRequestApplicationService:
     @requires_permission('collaboration:group:read')
     async def change_material(self, request_id: GroupRelationRequestId,
                               data: ChangeGroupRelationRequestIn,
-                              current_user: CurrentUser, scope: GroupScope,
+                              current_user: CurrentUser,
                               request_meta: RequestMeta | None = None
                               ) -> GroupRelationRequestOut:
         async with self.in_transaction():
             request = await self._load(request_id)
-            self._require_initiator(scope, request, current_user)
+            await self._require_initiator(current_user, request)
             request.change_material(
                 description=data.description,
                 proposed_role=data.proposed_role,
@@ -164,12 +166,12 @@ class GroupRelationRequestApplicationService:
 
     @requires_permission('collaboration:group:read')
     async def resubmit(self, request_id: GroupRelationRequestId,
-                       current_user: CurrentUser, scope: GroupScope,
+                       current_user: CurrentUser,
                        request_meta: RequestMeta | None = None
                        ) -> GroupRelationRequestOut:
         async with self.in_transaction():
             request = await self._load(request_id)
-            self._require_initiator(scope, request, current_user)
+            await self._require_initiator(current_user, request)
             request.resubmit(current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
@@ -179,11 +181,11 @@ class GroupRelationRequestApplicationService:
 
     @requires_permission('collaboration:group:read')
     async def cancel(self, request_id: GroupRelationRequestId,
-                     current_user: CurrentUser, scope: GroupScope,
+                     current_user: CurrentUser,
                      request_meta: RequestMeta | None = None) -> GroupRelationRequestOut:
         async with self.in_transaction():
             request = await self._load(request_id)
-            self._require_initiator(scope, request, current_user)
+            await self._require_initiator(current_user, request)
             request.cancel(current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
@@ -192,12 +194,12 @@ class GroupRelationRequestApplicationService:
 
     @requires_permission('collaboration:group:read')
     async def delete(self, request_id: GroupRelationRequestId,
-                     current_user: CurrentUser, scope: GroupScope,
+                     current_user: CurrentUser,
                      request_meta: RequestMeta | None = None) -> None:
         """软删已撤销的请求（清理）；终态请求保留历史。"""
         async with self.in_transaction():
             request = await self._load(request_id)
-            self._require_initiator(scope, request, current_user)
+            await self._require_initiator(current_user, request)
             request.delete(current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
@@ -209,12 +211,12 @@ class GroupRelationRequestApplicationService:
     @requires_permission('collaboration:group:read')
     async def return_for_changes(self, request_id: GroupRelationRequestId,
                                  data: ReturnGroupRelationRequestIn,
-                                 current_user: CurrentUser, scope: GroupScope,
+                                 current_user: CurrentUser,
                                  request_meta: RequestMeta | None = None
                                  ) -> GroupRelationRequestOut:
         async with self.in_transaction():
             request = await self._load(request_id)
-            self._require_approver(scope, request, current_user)
+            await self._require_approver(current_user, request)
             request.return_for_changes(data.reason, current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
@@ -226,14 +228,14 @@ class GroupRelationRequestApplicationService:
     @requires_permission('collaboration:group:read')
     async def accept(self, request_id: GroupRelationRequestId,
                      data: AcceptGroupRelationRequestIn,
-                     current_user: CurrentUser, scope: GroupScope,
+                     current_user: CurrentUser,
                      request_meta: RequestMeta | None = None
                      ) -> GroupRelationRequestOut:
         invalidated = False
         try:
             async with self.in_transaction():
                 request = await self._load(request_id)
-                self._require_approver(scope, request, current_user)
+                await self._require_approver(current_user, request)
 
                 existing = await self.relation_repo.get_by_source_and_target(
                     request.source_group_id, request.target_group_id)
@@ -272,11 +274,11 @@ class GroupRelationRequestApplicationService:
 
     @requires_permission('collaboration:group:read')
     async def reject(self, request_id: GroupRelationRequestId,
-                     current_user: CurrentUser, scope: GroupScope,
+                     current_user: CurrentUser,
                      request_meta: RequestMeta | None = None) -> GroupRelationRequestOut:
         async with self.in_transaction():
             request = await self._load(request_id)
-            self._require_approver(scope, request, current_user)
+            await self._require_approver(current_user, request)
             request.reject(current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
@@ -367,19 +369,17 @@ class GroupRelationRequestApplicationService:
                 return True
         return False
 
-    def _require_initiator(self, scope: GroupScope, request: GroupRelationRequest,
-                           current_user: CurrentUser) -> None:
+    async def _require_initiator(self, current_user: CurrentUser,
+                                 request: GroupRelationRequest) -> None:
         initiator, _ = self._sides(request)
-        self.access.require(scope, initiator,
-                            GroupCapabilityEnum.GROUP_MANAGE_RELATIONS,
-                            current_user=current_user)
+        await self.access.require(
+            current_user, initiator, GroupCapabilityEnum.GROUP_MANAGE_RELATIONS)
 
-    def _require_approver(self, scope: GroupScope, request: GroupRelationRequest,
-                          current_user: CurrentUser) -> None:
+    async def _require_approver(self, current_user: CurrentUser,
+                                request: GroupRelationRequest) -> None:
         _, approver = self._sides(request)
-        self.access.require(scope, approver,
-                            GroupCapabilityEnum.GROUP_MANAGE_RELATIONS,
-                            current_user=current_user)
+        await self.access.require(
+            current_user, approver, GroupCapabilityEnum.GROUP_MANAGE_RELATIONS)
 
     async def _auto_accept(self, request: GroupRelationRequest,
                            current_user: CurrentUser,
@@ -408,13 +408,18 @@ class GroupRelationRequestApplicationService:
             request.source_group_id, request.target_group_id, include_deleted=True)
         if relation is not None:
             relation.activate(granted_role, operator_id)
-            return await self.relation_repo.update(relation)
-        return await self.relation_repo.create(GroupRelation.create(
-            source_group_id=request.source_group_id,
-            target_group_id=request.target_group_id,
-            role=granted_role,
-            created_by=operator_id,
-        ))
+            relation = await self.relation_repo.update(relation)
+        else:
+            relation = await self.relation_repo.create(GroupRelation.create(
+                source_group_id=request.source_group_id,
+                target_group_id=request.target_group_id,
+                role=granted_role,
+                created_by=operator_id,
+            ))
+        await self.event_bus.publish(GroupRelationChanged(
+            source_group_id=relation.source_group_id.value,
+            target_group_id=relation.target_group_id.value))
+        return relation
 
     async def _to_out_many(self, requests: list[GroupRelationRequest]
                            ) -> list[GroupRelationRequestOut]:

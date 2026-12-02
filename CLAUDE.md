@@ -127,6 +127,7 @@ app/                               # 后端（本文件详述）；仓库根另�
     - `persistence` 另有一个**全局** `orm`（ORM 框架）：模型注册表 / aerich 迁移账本 / 事务上下文都只有一份，**一个进程只能有一个 ORM**；连接只声明各自的引擎 `backend`（原 `dialect`）。
     - `cache` / `object_storage` / `authz` 没有全局 backend——**每个连接自带 backend**，同一部署内不同连接可用不同实现（前提是消费模块为该 backend 提供了 adapter；provider 缺省等于 backend）。
     - `authz` 当前只有 `spicedb`（gRPC，v1.57.1）；core 只做连接/客户端/生命周期与启动探活（`ReadSchema`，空 schema 的 `NOT_FOUND` 视为正常），**不含授权语义**——group 的 schema / 关系 / `can` / `list_allowed` 归 collaboration，模块经 collaboration 公开 API 使用，不直连引擎。
+    - **group 授权事实在 DB，引擎是派生索引**：写用例在 DB 事务内只写事实 + at-least-once 领域事件（`collaboration_event_outbox`），由 `EventRelay` 提交后写引擎；投影 handler 按当前 DB 事实重放（幂等、可乱序）。**不要在业务事务内直接写引擎**（引擎与 DB 无法同事务，写得早会造成引擎领先 DB）。
     - **模块只选择连接名，不自带连接定义与凭据**：DB 用模块 `__init__.py` 的 `DB_CONNECTION`，缓存/对象存储用模块配置里的 `connection:`。core 未提供的 kind（向量库、消息队列等）才允许模块在自己的 settings 里自带连接配置。
     - **模块侧 adapter 装配（标准范式）**：组合根按连接的 `provider`（同 backend 内的厂商差异）→ 专用 adapter、`backend` → 通用兜底，**都未命中即启动装配期 fail-fast**；client 由 core 注入，桶名 / key 布局 / 错误码映射等业务语义归模块 adapter。
     - **模块 adapter 先单文件收口**（如 `avatar_storage_adapter.py`、`artifact_storage_adapter.py`），实现或厂商变多、文件拥挤时再按 backend 拆目录；不要为「可能的第二种实现」预建层级。

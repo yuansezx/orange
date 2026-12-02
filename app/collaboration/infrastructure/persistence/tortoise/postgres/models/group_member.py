@@ -16,5 +16,5 @@ class GroupMemberModel(AuditableModel):
     class Meta:
         table = 'collaboration_group_member'
         unique_together = (('group_id', 'user_id'),)
-        # group_id 前缀已被唯一索引覆盖；user_id 单列索引供 GroupScope 解析
+        # group_id 前缀已被唯一索引覆盖；user_id 单列索引供按用户查成员
         indexes = (('user_id',),)

@@ -23,6 +23,10 @@ def _clean_code(value: str, label: str) -> str:
     if not value or len(value) > MODULE_CODE_MAX_LENGTH:
         raise InvalidGroupResourceException(
             f'{label} 长度必须在 1-{MODULE_CODE_MAX_LENGTH} 之间')
+    # 引擎 object id 用 '/' 连接 module_code / resource_type / resource_id，
+    # code 自身不能再含 '/'，否则引用会分叉
+    if '/' in value:
+        raise InvalidGroupResourceException(f'{label} 不能包含 "/"')
     return value
 
 

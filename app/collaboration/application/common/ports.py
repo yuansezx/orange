@@ -3,7 +3,16 @@ from typing import Any
 from uuid import UUID
 
 from app.core.application.dto import RequestMeta
+from app.core.exceptions import InfrastructureBaseException
 from app.collaboration.application.common.dto import CurrentUser, UserRefOut
+from app.collaboration.domain.group.enums import GroupCapabilityEnum
+from app.collaboration.domain.group_resource.enums import ResourcePermissionEnum
+from app.collaboration.domain.shared.enums import (
+    GroupOwnerKindEnum,
+    GroupRelationRoleEnum,
+    GroupRoleEnum,
+    GroupVisibilityEnum,
+)
 
 
 class AuthenticationPort(ABC):
@@ -38,3 +47,103 @@ class AuditLogWriterPort(ABC):
                     success: bool = True,
                     error_code: str | None = None,
                     error_message: str | None = None) -> None: ...
+
+
+class GroupAuthzException(InfrastructureBaseException):
+    """授权引擎调用失败。
+
+    组授权是 fail-closed：引擎不可用时不降级，直接报错。
+    """
+
+
+class GroupAuthzPort(ABC):
+    """group / resource 的 ReBAC 引擎端口。
+
+    事实源在 DB，引擎是派生索引；这里只读写引擎，不做本地角色矩阵。
+    跨模块公开 API 不直接暴露本端口，由 `interface/python` 包装。
+    """
+
+    # ---------------- schema / 读 ----------------
+
+    @abstractmethod
+    async def ensure_schema(self) -> None:
+        """幂等写入 collaboration 持有的 schema。"""
+
+    @abstractmethod
+    async def can(self, user_id: UUID, group_id: UUID,
+                  capability: GroupCapabilityEnum) -> bool:
+        """用户是否具备组内的具体能力（能力名即引擎 permission）。"""
+
+    @abstractmethod
+    async def resolve_role(self, user_id: UUID,
+                           group_id: UUID) -> GroupRoleEnum | None:
+        """按 owner → manager → member → guest 查最强有效角色（仅展示）。"""
+
+    @abstractmethod
+    async def list_group_ids(self, user_id: UUID,
+                             capability: GroupCapabilityEnum) -> set[UUID]:
+        """用户具备某能力的组（LookupResources）。"""
+
+    @abstractmethod
+    async def list_group_ids_by_role(self, user_id: UUID,
+                                     role: GroupRoleEnum) -> set[UUID]:
+        """用户的某档有效角色所在组（含派生、多层）。"""
+
+    @abstractmethod
+    async def list_direct_group_ids(self, user_id: UUID) -> set[UUID]:
+        """用户具有**直接角色**的组（`direct_view`，不含派生）。"""
+
+    @abstractmethod
+    async def participants(self, group_id: UUID) -> set[UUID]:
+        """组成员的有效参与者闭包（`participant = is_guest`）。"""
+
+    @abstractmethod
+    async def can_resource(self, user_id: UUID, *,
+                           module_code: str, resource_type: str,
+                           resource_id: UUID,
+                           permission: ResourcePermissionEnum) -> bool:
+        """用户能否查看 / 编辑某资源。"""
+
+    @abstractmethod
+    async def list_allowed_resources(
+            self, user_id: UUID, *, module_code: str, resource_type: str,
+            permission: ResourcePermissionEnum) -> set[UUID]:
+        """用户在某模块资源类型下具备权限的资源 id 集合。"""
+
+    # ---------------- 写（在调用方事务内同步写；失败即回滚） ----------------
+
+    @abstractmethod
+    async def set_group_owner(
+            self, group_id: UUID, owner_kind: GroupOwnerKindEnum,
+            owner_id: UUID) -> None:
+        """替换 owner principal（建组 / 转让）：读出现有 owner 边，删除后写新。"""
+
+    @abstractmethod
+    async def set_group_member(self, group_id: UUID, user_id: UUID,
+                               role: GroupRoleEnum | None) -> None:
+        """写直接成员角色；`None` = 移除。只清理 guest/member/manager 直接边。"""
+
+    @abstractmethod
+    async def set_group_relation(
+            self, source_group_id: UUID, target_group_id: UUID,
+            role: GroupRelationRoleEnum | None) -> None:
+        """写参与关系上限；`None` = 移除。替换 guest/member/manager_source 三种边。"""
+
+    @abstractmethod
+    async def sync_group_resource(
+            self, *, group_id: UUID, previous_group_id: UUID | None,
+            module_code: str, resource_type: str, resource_id: UUID,
+            created_by: UUID, previous_created_by: UUID | None,
+            visibility: GroupVisibilityEnum) -> None:
+        """同步资源归属 / 创建者 / 可见性关系（`visible_to_*`）；
+        显式共享的 `viewer_user` / `viewer_group` 不在此处增删。"""
+
+    @abstractmethod
+    async def remove_group_resource(self, *, module_code: str,
+                                    resource_type: str,
+                                    resource_id: UUID) -> None:
+        """删除资源的全部引擎关系（幂等）。"""
+
+    @abstractmethod
+    async def delete_group(self, group_id: UUID) -> None:
+        """解散：删除该组作为 resource 与 subject 的全部关系。"""

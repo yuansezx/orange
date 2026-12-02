@@ -1,0 +1,72 @@
+definition user {}
+
+definition group {
+  relation owner: user
+  relation manager: user
+  relation member: user
+  relation guest: user
+
+  relation owner_group: group
+  relation guest_source: group
+  relation manager_source: group
+  relation member_source: group
+
+  // 角色层：全图传递，不设一跳。
+  // is_owner ⊃ is_manager ⊃ is_member ⊃ is_guest。
+  permission is_owner = owner + owner_group->is_owner
+  permission is_manager = manager + is_owner + owner_group->is_manager + manager_source->is_manager
+  permission is_member = member + is_manager + owner_group->is_member + manager_source->is_member + member_source->is_member
+  permission is_guest = guest + is_member + owner_group->is_guest + manager_source->is_guest + member_source->is_guest + guest_source->is_guest
+
+  // 具体能力：均为角色阈值的别名；应用层只按能力鉴权。
+  permission group_view = is_guest
+  permission group_update = is_manager
+  permission group_manage_members = is_manager
+  permission group_manage_managers = is_owner
+  permission group_manage_relations = is_manager
+  permission group_archive = is_owner
+  permission group_unarchive = is_manager
+  permission group_dissolve = is_owner
+  permission group_transfer_owner = is_owner
+  permission group_leave = is_guest
+
+  permission resource_create = is_member
+  permission resource_manage_own = is_member
+  permission resource_manage_any = is_manager
+  permission resource_share = is_manager
+  permission resource_share_group = is_manager
+  permission resource_transfer_initiate = is_manager
+  permission resource_transfer_approve = is_manager
+  permission resource_copy = is_member
+
+  // 直接成员（group 可见性用）：仅直接角色，不含 owner 组 / 参与关系派生。
+  permission direct_view = owner + manager + member + guest
+
+  // participants 可见性：全部有效角色持有者（含派生、多层）；不额外建闭包边。
+  permission participant = is_guest
+}
+
+definition resource {
+  relation owner_group: group
+  relation creator: user
+
+  // 共享（本体可见）：只读、不传递；组按 direct_view，目标不能再分享。
+  relation viewer_user: user
+  relation viewer_group: group
+
+  // 归属组可见性（资源自身的 visibility 事实）。
+  // visible_to_group = visibility: group（直接成员）；
+  // visible_to_participants = visibility: participants（全部参与者，含派生/多层）。
+  relation visible_to_group: group
+  relation visible_to_participants: group
+
+  // 归属组 manager/owner 的治理读绕过 visibility。
+  permission govern = owner_group->is_manager
+
+  // 分开是为了各自可独立 reconcile / lookup；view 取并集。
+  permission shared = viewer_user + viewer_group->direct_view
+  permission visible = visible_to_group->direct_view + visible_to_participants->participant
+
+  permission view = creator + shared + visible + govern
+  permission edit = creator + govern
+}

@@ -10,9 +10,9 @@ from app.core.utils.schemas import PageResult
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.group.dto import TransferGroupOwnerIn, UpdateGroupIn
 from app.collaboration.application.group.services import GroupApplicationService
-from app.collaboration.domain.shared.value_objects import GroupId, GroupScope
+from app.collaboration.domain.shared.value_objects import GroupId
 from app.collaboration.interface.dependences import get_group_app_service
-from app.collaboration.interface.http.dependencies import get_current_user, get_group_scope
+from app.collaboration.interface.http.dependencies import get_current_user
 from app.collaboration.interface.http.group.schemas import (
     CreateGroupReq,
     GetGroupsReq,
@@ -40,10 +40,9 @@ async def create_group(
 async def list_groups(
     filters: Annotated[GetGroupsReq, Query()],
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     app_service: GroupApplicationService = Depends(get_group_app_service),
 ) -> PageResult[GroupResp]:
-    page = await app_service.get_groups(filters, current_user, scope)
+    page = await app_service.get_groups(filters, current_user)
     return PageResult[GroupResp](
         page=page.page,
         page_size=page.page_size,
@@ -56,10 +55,9 @@ async def list_groups(
 async def get_group(
     group_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     app_service: GroupApplicationService = Depends(get_group_app_service),
 ) -> GroupResp:
-    data = await app_service.get_group(GroupId(group_id), current_user, scope)
+    data = await app_service.get_group(GroupId(group_id), current_user)
     return GroupResp(**data.model_dump())
 
 
@@ -68,12 +66,11 @@ async def update_group(
     group_id: UUID,
     body: UpdateGroupReq,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupApplicationService = Depends(get_group_app_service),
 ) -> GroupResp:
     data = UpdateGroupIn(id=GroupId(group_id), **body.model_dump(exclude_unset=True))
-    updated = await app_service.update_group(data, current_user, scope, request_meta)
+    updated = await app_service.update_group(data, current_user, request_meta)
     return GroupResp(**updated.model_dump())
 
 
@@ -81,12 +78,11 @@ async def update_group(
 async def archive_group(
     group_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupApplicationService = Depends(get_group_app_service),
 ) -> GroupResp:
     data = await app_service.archive_group(
-        GroupId(group_id), current_user, scope, request_meta)
+        GroupId(group_id), current_user, request_meta)
     return GroupResp(**data.model_dump())
 
 
@@ -95,12 +91,11 @@ async def archive_group(
 async def unarchive_group(
     group_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupApplicationService = Depends(get_group_app_service),
 ) -> GroupResp:
     data = await app_service.unarchive_group(
-        GroupId(group_id), current_user, scope, request_meta)
+        GroupId(group_id), current_user, request_meta)
     return GroupResp(**data.model_dump())
 
 
@@ -110,13 +105,11 @@ async def transfer_group_owner(
     group_id: UUID,
     body: TransferGroupOwnerReq,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupApplicationService = Depends(get_group_app_service),
 ) -> GroupResp:
     data = TransferGroupOwnerIn(group_id=GroupId(group_id), **body.model_dump())
-    updated = await app_service.transfer_group_owner(
-        data, current_user, scope, request_meta)
+    updated = await app_service.transfer_group_owner(data, current_user, request_meta)
     return GroupResp(**updated.model_dump())
 
 
@@ -125,9 +118,7 @@ async def transfer_group_owner(
 async def dissolve_group(
     group_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupApplicationService = Depends(get_group_app_service),
 ) -> None:
-    await app_service.dissolve_group(
-        GroupId(group_id), current_user, scope, request_meta)
+    await app_service.dissolve_group(GroupId(group_id), current_user, request_meta)

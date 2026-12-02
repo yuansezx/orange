@@ -11,9 +11,9 @@ from app.collaboration.application.group_relation.enums import GroupRelationSide
 from app.collaboration.application.group_relation.services import (
     GroupRelationApplicationService,
 )
-from app.collaboration.domain.shared.value_objects import GroupId, GroupScope
+from app.collaboration.domain.shared.value_objects import GroupId
 from app.collaboration.interface.dependences import get_group_relation_app_service
-from app.collaboration.interface.http.dependencies import get_current_user, get_group_scope
+from app.collaboration.interface.http.dependencies import get_current_user
 from app.collaboration.interface.http.group_relation.schemas import (
     AddGroupRelationReq,
     ChangeGroupRelationRoleReq,
@@ -30,11 +30,9 @@ async def get_relations(
     group_id: UUID,
     side: GroupRelationSideEnum = Query(..., description='outgoing / incoming'),
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     app_service: GroupRelationApplicationService = Depends(get_group_relation_app_service),
 ) -> list[GroupRelationResp]:
-    data = await app_service.get_relations(
-        GroupId(group_id), side, current_user, scope)
+    data = await app_service.get_relations(GroupId(group_id), side, current_user)
     return [GroupRelationResp(**item.model_dump()) for item in data]
 
 
@@ -46,12 +44,11 @@ async def add_relation(
     group_id: UUID,
     body: AddGroupRelationReq,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationApplicationService = Depends(get_group_relation_app_service),
 ) -> GroupRelationResp:
     data = await app_service.add_relation(
-        GroupId(group_id), body, current_user, scope, request_meta)
+        GroupId(group_id), body, current_user, request_meta)
     return GroupRelationResp(**data.model_dump())
 
 
@@ -63,14 +60,13 @@ async def change_relation_role(
     target_group_id: UUID,
     body: ChangeGroupRelationRoleReq,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationApplicationService = Depends(get_group_relation_app_service),
 ) -> GroupRelationResp:
     data = ChangeGroupRelationRoleIn(role=body.role)
     relation = await app_service.change_relation_role(
         GroupId(group_id), GroupId(target_group_id), data,
-        current_user, scope, request_meta)
+        current_user, request_meta)
     return GroupRelationResp(**relation.model_dump())
 
 
@@ -81,10 +77,9 @@ async def remove_relation(
     group_id: UUID,
     target_group_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationApplicationService = Depends(get_group_relation_app_service),
 ) -> None:
     await app_service.remove_relation(
         GroupId(group_id), GroupId(target_group_id),
-        current_user, scope, request_meta)
+        current_user, request_meta)

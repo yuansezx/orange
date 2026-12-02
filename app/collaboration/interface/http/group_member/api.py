@@ -10,9 +10,9 @@ from app.collaboration.application.group_member.dto import ChangeGroupMemberRole
 from app.collaboration.application.group_member.services import (
     GroupMemberApplicationService,
 )
-from app.collaboration.domain.shared.value_objects import GroupId, GroupScope
+from app.collaboration.domain.shared.value_objects import GroupId
 from app.collaboration.interface.dependences import get_group_member_app_service
-from app.collaboration.interface.http.dependencies import get_current_user, get_group_scope
+from app.collaboration.interface.http.dependencies import get_current_user
 from app.collaboration.interface.http.group_member.schemas import (
     AddGroupMemberReq,
     ChangeGroupMemberRoleReq,
@@ -28,10 +28,9 @@ group_member_router = APIRouter(prefix='/groups', tags=['协作组成员'])
 async def get_members(
     group_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     app_service: GroupMemberApplicationService = Depends(get_group_member_app_service),
 ) -> GroupMemberListResp:
-    data = await app_service.get_members(GroupId(group_id), current_user, scope)
+    data = await app_service.get_members(GroupId(group_id), current_user)
     return GroupMemberListResp(**data.model_dump())
 
 
@@ -41,12 +40,11 @@ async def add_member(
     group_id: UUID,
     body: AddGroupMemberReq,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupMemberApplicationService = Depends(get_group_member_app_service),
 ) -> GroupMemberResp:
     data = await app_service.add_member(
-        GroupId(group_id), body, current_user, scope, request_meta)
+        GroupId(group_id), body, current_user, request_meta)
     return GroupMemberResp(**data.model_dump())
 
 
@@ -57,13 +55,12 @@ async def change_member_role(
     user_id: UUID,
     body: ChangeGroupMemberRoleReq,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupMemberApplicationService = Depends(get_group_member_app_service),
 ) -> GroupMemberResp:
     data = ChangeGroupMemberRoleIn(user_id=user_id, role=body.role)
     member = await app_service.change_member_role(
-        GroupId(group_id), data, current_user, scope, request_meta)
+        GroupId(group_id), data, current_user, request_meta)
     return GroupMemberResp(**member.model_dump())
 
 
@@ -73,12 +70,11 @@ async def remove_member(
     group_id: UUID,
     user_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupMemberApplicationService = Depends(get_group_member_app_service),
 ) -> None:
     await app_service.remove_member(
-        GroupId(group_id), user_id, current_user, scope, request_meta)
+        GroupId(group_id), user_id, current_user, request_meta)
 
 
 @group_member_router.post('/{group_id}/leave', status_code=status.HTTP_204_NO_CONTENT,
@@ -86,9 +82,7 @@ async def remove_member(
 async def leave_group(
     group_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupMemberApplicationService = Depends(get_group_member_app_service),
 ) -> None:
-    await app_service.leave_group(
-        GroupId(group_id), current_user, scope, request_meta)
+    await app_service.leave_group(GroupId(group_id), current_user, request_meta)

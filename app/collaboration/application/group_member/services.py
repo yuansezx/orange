@@ -3,6 +3,7 @@ from typing import Any
 from uuid import UUID
 
 from app.core.application.dto import RequestMeta
+from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
 from app.core.exceptions import UniqueConstraintException
 from app.collaboration.application.common.decorators import requires_permission
@@ -28,9 +29,10 @@ from app.collaboration.application.group_member.exceptions import (
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
 from app.collaboration.domain.group_member.entities import GroupMember
+from app.collaboration.domain.group_member.events import GroupMemberChanged
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
 from app.collaboration.domain.shared.enums import GroupRoleEnum
-from app.collaboration.domain.shared.value_objects import GroupId, GroupScope
+from app.collaboration.domain.shared.value_objects import GroupId
 
 
 class GroupMemberApplicationService:
@@ -39,22 +41,24 @@ class GroupMemberApplicationService:
     def __init__(self, *, in_transaction: InTransactionType,
                  member_repo: GroupMemberRepository,
                  access: GroupAccessService,
+                 event_bus: EventBus,
                  owner_refs: GroupOwnerRefService,
                  user_refs: UserRefService,
                  audit_log_writer: AuditLogWriterPort) -> None:
         self.in_transaction = in_transaction
         self.member_repo = member_repo
         self.access = access
+        self.event_bus = event_bus
         self.owner_refs = owner_refs
         self.user_refs = user_refs
         self.audit_log_writer = audit_log_writer
 
     @requires_permission('collaboration:group:read')
-    async def get_members(self, group_id: GroupId, current_user: CurrentUser,
-                          scope: GroupScope) -> GroupMemberListOut:
+    async def get_members(self, group_id: GroupId,
+                          current_user: CurrentUser) -> GroupMemberListOut:
         group = await self.access.load(group_id)
-        self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_VIEW,
-                            current_user=current_user)
+        await self.access.require(
+            current_user, group.id, GroupCapabilityEnum.GROUP_VIEW)
         members = await self.member_repo.get_by_group_id(group.id)
         users = await self.user_refs.build(member.user_id for member in members)
         return GroupMemberListOut(
@@ -68,17 +72,16 @@ class GroupMemberApplicationService:
 
     @requires_permission('collaboration:group:read')
     async def add_member(self, group_id: GroupId, data: AddGroupMemberIn,
-                         current_user: CurrentUser, scope: GroupScope,
+                         current_user: CurrentUser,
                          request_meta: RequestMeta | None = None) -> GroupMemberOut:
         role = data.role.as_group_role()
         async with self.in_transaction():
             group = await self.access.load(group_id)
-            self.access.require(
-                scope, group.id,
+            await self.access.require(
+                current_user, group.id,
                 GroupCapabilityEnum.GROUP_MANAGE_MANAGERS
                 if role is GroupRoleEnum.MANAGER
                 else GroupCapabilityEnum.GROUP_MANAGE_MEMBERS,
-                current_user=current_user,
             )
             if group.is_owned_by_user(data.user_id):
                 raise GroupMemberIsOwnerException('owner 已隐式在组内，不能重复添加为成员')
@@ -100,6 +103,8 @@ class GroupMemberApplicationService:
                     ))
                 except UniqueConstraintException as exc:
                     raise GroupMemberAlreadyExistsException('该用户已是组成员') from exc
+            await self.event_bus.publish(GroupMemberChanged(
+                group_id=group.id.value, user_id=member.user_id))
             await self._audit(
                 group, member, 'add', f'添加组成员 {data.user_id}', current_user,
                 request_meta, detail={'role': role.value})
@@ -109,7 +114,7 @@ class GroupMemberApplicationService:
     @requires_permission('collaboration:group:read')
     async def change_member_role(self, group_id: GroupId,
                                  data: ChangeGroupMemberRoleIn,
-                                 current_user: CurrentUser, scope: GroupScope,
+                                 current_user: CurrentUser,
                                  request_meta: RequestMeta | None = None) -> GroupMemberOut:
         role = data.role.as_group_role()
         async with self.in_transaction():
@@ -123,17 +128,18 @@ class GroupMemberApplicationService:
             # 涉及 manager 的任免是 owner 权限；member ↔ guest 只需 manager+
             involves_manager = (role is GroupRoleEnum.MANAGER
                                 or member.role is GroupRoleEnum.MANAGER)
-            self.access.require(
-                scope, group.id,
+            await self.access.require(
+                current_user, group.id,
                 GroupCapabilityEnum.GROUP_MANAGE_MANAGERS
                 if involves_manager
                 else GroupCapabilityEnum.GROUP_MANAGE_MEMBERS,
-                current_user=current_user,
             )
             if member.role is not role:
                 before = member.role
                 member.change_role(role, current_user.user_id)
                 await self.member_repo.update(member)
+                await self.event_bus.publish(GroupMemberChanged(
+                group_id=group.id.value, user_id=member.user_id))
                 await self._audit(
                     group, member, 'change_role', f'调整组成员角色 {data.user_id}',
                     current_user, request_meta,
@@ -143,7 +149,7 @@ class GroupMemberApplicationService:
 
     @requires_permission('collaboration:group:read')
     async def remove_member(self, group_id: GroupId, user_id: UUID,
-                            current_user: CurrentUser, scope: GroupScope,
+                            current_user: CurrentUser,
                             request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
             group = await self.access.load(group_id)
@@ -152,23 +158,23 @@ class GroupMemberApplicationService:
             member = await self.member_repo.get_by_group_and_user(group.id, user_id)
             if member is None:
                 raise GroupMemberNotFoundException('成员不存在')
-            self.access.require(
-                scope, group.id,
+            await self.access.require(
+                current_user, group.id,
                 GroupCapabilityEnum.GROUP_MANAGE_MANAGERS
                 if member.role is GroupRoleEnum.MANAGER
                 else GroupCapabilityEnum.GROUP_MANAGE_MEMBERS,
-                current_user=current_user,
             )
             before = member.role
             member.delete(current_user.user_id)
             await self.member_repo.update(member)
+            await self.event_bus.publish(GroupMemberChanged(
+                group_id=group.id.value, user_id=member.user_id))
             await self._audit(
                 group, member, 'remove', f'移除组成员 {user_id}', current_user,
                 request_meta, detail={'role': before.value})
 
     @requires_permission('collaboration:group:read')
     async def leave_group(self, group_id: GroupId, current_user: CurrentUser,
-                          scope: GroupScope,
                           request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
             group = await self.access.load(group_id)
@@ -177,12 +183,15 @@ class GroupMemberApplicationService:
             member = await self.member_repo.get_by_group_and_user(
                 group.id, current_user.user_id)
             if member is None:
+                # 通过 owner 组 / 参与关系获得角色的派生成员没有直接成员行，不能直接退出
                 raise GroupMemberNotFoundException('你不在该组中')
-            self.access.require(scope, group.id, GroupCapabilityEnum.GROUP_LEAVE,
-                                current_user=current_user)
+            await self.access.require(
+                current_user, group.id, GroupCapabilityEnum.GROUP_LEAVE)
             before = member.role
             member.delete(current_user.user_id)
             await self.member_repo.update(member)
+            await self.event_bus.publish(GroupMemberChanged(
+                group_id=group.id.value, user_id=member.user_id))
             await self._audit(
                 group, member, 'leave', f'退出协作组 {group.name}', current_user,
                 request_meta, detail={'role': before.value})

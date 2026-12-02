@@ -15,12 +15,11 @@ from app.collaboration.application.group_relation_request.services import (
 from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupRelationRequestId,
-    GroupScope,
 )
 from app.collaboration.interface.dependences import (
     get_group_relation_request_app_service,
 )
-from app.collaboration.interface.http.dependencies import get_current_user, get_group_scope
+from app.collaboration.interface.http.dependencies import get_current_user
 from app.collaboration.interface.http.group_relation_request.schemas import (
     AcceptGroupRelationRequestReq,
     ChangeGroupRelationRequestReq,
@@ -41,12 +40,10 @@ async def get_requests(
     group_id: UUID,
     view: GroupRelationRequestViewEnum = Query(GroupRelationRequestViewEnum.INBOX),
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     app_service: GroupRelationRequestApplicationService = Depends(
         get_group_relation_request_app_service),
 ) -> list[GroupRelationRequestResp]:
-    data = await app_service.get_requests(
-        GroupId(group_id), view, current_user, scope)
+    data = await app_service.get_requests(GroupId(group_id), view, current_user)
     return [GroupRelationRequestResp(**item.model_dump()) for item in data]
 
 
@@ -56,12 +53,11 @@ async def get_requests(
 async def create_request(
     body: CreateGroupRelationRequestReq,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationRequestApplicationService = Depends(
         get_group_relation_request_app_service),
 ) -> GroupRelationRequestResp:
-    data = await app_service.create_request(body, current_user, scope, request_meta)
+    data = await app_service.create_request(body, current_user, request_meta)
     return GroupRelationRequestResp(**data.model_dump())
 
 
@@ -71,12 +67,11 @@ async def create_request(
 async def get_request(
     request_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     app_service: GroupRelationRequestApplicationService = Depends(
         get_group_relation_request_app_service),
 ) -> GroupRelationRequestResp:
     data = await app_service.get_request(
-        GroupRelationRequestId(request_id), current_user, scope)
+        GroupRelationRequestId(request_id), current_user)
     return GroupRelationRequestResp(**data.model_dump())
 
 
@@ -87,13 +82,12 @@ async def change_material(
     request_id: UUID,
     body: ChangeGroupRelationRequestReq,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationRequestApplicationService = Depends(
         get_group_relation_request_app_service),
 ) -> GroupRelationRequestResp:
     data = await app_service.change_material(
-        GroupRelationRequestId(request_id), body, current_user, scope, request_meta)
+        GroupRelationRequestId(request_id), body, current_user, request_meta)
     return GroupRelationRequestResp(**data.model_dump())
 
 
@@ -103,13 +97,12 @@ async def change_material(
 async def resubmit(
     request_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationRequestApplicationService = Depends(
         get_group_relation_request_app_service),
 ) -> GroupRelationRequestResp:
     data = await app_service.resubmit(
-        GroupRelationRequestId(request_id), current_user, scope, request_meta)
+        GroupRelationRequestId(request_id), current_user, request_meta)
     return GroupRelationRequestResp(**data.model_dump())
 
 
@@ -119,13 +112,12 @@ async def resubmit(
 async def cancel(
     request_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationRequestApplicationService = Depends(
         get_group_relation_request_app_service),
 ) -> GroupRelationRequestResp:
     data = await app_service.cancel(
-        GroupRelationRequestId(request_id), current_user, scope, request_meta)
+        GroupRelationRequestId(request_id), current_user, request_meta)
     return GroupRelationRequestResp(**data.model_dump())
 
 
@@ -136,13 +128,12 @@ async def return_for_changes(
     request_id: UUID,
     body: ReturnGroupRelationRequestReq,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationRequestApplicationService = Depends(
         get_group_relation_request_app_service),
 ) -> GroupRelationRequestResp:
     data = await app_service.return_for_changes(
-        GroupRelationRequestId(request_id), body, current_user, scope, request_meta)
+        GroupRelationRequestId(request_id), body, current_user, request_meta)
     return GroupRelationRequestResp(**data.model_dump())
 
 
@@ -153,13 +144,12 @@ async def accept(
     request_id: UUID,
     body: AcceptGroupRelationRequestReq,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationRequestApplicationService = Depends(
         get_group_relation_request_app_service),
 ) -> GroupRelationRequestResp:
     data = await app_service.accept(
-        GroupRelationRequestId(request_id), body, current_user, scope, request_meta)
+        GroupRelationRequestId(request_id), body, current_user, request_meta)
     return GroupRelationRequestResp(**data.model_dump())
 
 
@@ -169,13 +159,12 @@ async def accept(
 async def reject(
     request_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationRequestApplicationService = Depends(
         get_group_relation_request_app_service),
 ) -> GroupRelationRequestResp:
     data = await app_service.reject(
-        GroupRelationRequestId(request_id), current_user, scope, request_meta)
+        GroupRelationRequestId(request_id), current_user, request_meta)
     return GroupRelationRequestResp(**data.model_dump())
 
 
@@ -185,10 +174,9 @@ async def reject(
 async def delete(
     request_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
-    scope: GroupScope = Depends(get_group_scope),
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupRelationRequestApplicationService = Depends(
         get_group_relation_request_app_service),
 ) -> None:
     await app_service.delete(
-        GroupRelationRequestId(request_id), current_user, scope, request_meta)
+        GroupRelationRequestId(request_id), current_user, request_meta)

@@ -112,3 +112,10 @@ iam:
   avatar_storage:
     # 引用 core.object_storage.connections 里的连接名；桶名由 adapter 代码拥有
     connection: default
+
+collaboration:
+  # 组授权引擎：引用 core.authz.connections 的连接名
+  group_authz:
+    connection: default
+    # 单次引擎调用超时（秒）；不可用 / 超时 fail-closed
+    timeout_seconds: 5

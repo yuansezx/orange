@@ -47,13 +47,7 @@ class GroupRepository(BaseRepository[GroupId, Group]):
         ...
 
     @abstractmethod
-    async def get_owned_by_user(self, user_id: UUID, *,
-                                include_deleted: bool = False) -> list[Group]:
-        """owner 是该用户的组（owner 映射一跳用）。"""
-        ...
-
-    @abstractmethod
     async def get_owned_by_groups(self, group_ids: list[GroupId], *,
                                   include_deleted: bool = False) -> list[Group]:
-        """owner 是这些 group 的组（owner 映射一跳 + 解散前检查用）。"""
+        """owner 是这些 group 的组（解散前检查用）。"""
         ...

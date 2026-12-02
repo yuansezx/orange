@@ -1,9 +1,13 @@
-"""collaboration 模块的启动钩子：注册资源/权限目录 + 可靠事件 outbox。"""
+"""collaboration 模块的启动钩子：schema + 资源/权限目录 + 可靠事件 outbox。"""
 from loguru import logger
 
 from app.core import get_event_bus
 from app.core.infrastructure import persistence
-from app.collaboration.domain.group.events import GroupDissolved
+from app.collaboration.application.common.event_handlers import GROUP_AUTHZ_EVENTS
+from app.collaboration.interface.dependences import (
+    get_group_authz,
+    get_group_authz_projection_handler,
+)
 from app.iam.interface.python import (
     RegisterPermissionReq,
     RegisterResourceReq,
@@ -26,17 +30,25 @@ COLLABORATION_RESOURCE_DECLARATIONS: list[RegisterResourceReq] = [
 
 
 async def bootstrap() -> None:
-    """按代码声明幂等注册资源/权限目录，并登记可靠事件 outbox。"""
+    """写入 ReBAC schema，并按代码声明幂等注册资源/权限目录与可靠事件 outbox。"""
+    logger.info('写入 collaboration 授权引擎 schema')
+    await get_group_authz().ensure_schema()
+
     logger.info('同步 collaboration 资源/权限目录（声明 {} 个资源）',
                 len(COLLABORATION_RESOURCE_DECLARATIONS))
     await register_module_resources(
         COLLABORATION_MODULE, COLLABORATION_RESOURCE_DECLARATIONS)
 
-    # 组解散 → 模块级联清理；at-least-once，与解散同事务写 outbox
+    # 组授权领域事件：模块级联清理 / 引擎投影都走同一个模块 outbox（表随模块迁移）。
     collaboration_models = persistence.module_infra('collaboration', 'models')
-    get_event_bus().register_outbox(
-        GroupDissolved,
-        persistence.get_event_outbox_store(
-            collaboration_models.CollaborationEventOutboxModel),
-    )
-    logger.info('已登记 collaboration 可靠事件 outbox（GroupDissolved）')
+    outbox_store = persistence.get_event_outbox_store(
+        collaboration_models.CollaborationEventOutboxModel)
+    bus = get_event_bus()
+    projection_handler = get_group_authz_projection_handler()
+    for event_type in GROUP_AUTHZ_EVENTS:
+        bus.register_outbox(event_type, outbox_store)
+        bus.subscribe(event_type, projection_handler)
+
+    logger.info(
+        '已登记 collaboration 可靠事件 outbox（{} 个授权事件）',
+        len(GROUP_AUTHZ_EVENTS))

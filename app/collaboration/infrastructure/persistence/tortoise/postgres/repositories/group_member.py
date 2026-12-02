@@ -90,35 +90,3 @@ class GroupMemberRepositoryTortoiseImpl(GroupMemberRepository):
         if not include_deleted:
             qs = qs.filter(deleted_at__isnull=True)
         return [to_domain(m) for m in await qs]
-
-    async def get_by_group_ids(self, group_ids: list[GroupId], *,
-                               include_deleted: bool = False) -> list[GroupMember]:
-        if not group_ids:
-            return []
-        qs = GroupMemberModel.filter(group_id__in=[g.value for g in group_ids])
-        if not include_deleted:
-            qs = qs.filter(deleted_at__isnull=True)
-        return [to_domain(m) for m in await qs]
-
-    async def get_by_user_id(self, user_id: UUID, *,
-                             include_deleted: bool = False) -> list[GroupMember]:
-        qs = GroupMemberModel.filter(user_id=user_id)
-        if not include_deleted:
-            qs = qs.filter(deleted_at__isnull=True)
-        return [to_domain(m) for m in await qs]
-
-    async def get_by_group_and_users(self, group_id: GroupId, user_ids: list[UUID], *,
-                                     include_deleted: bool = False) -> list[GroupMember]:
-        if not user_ids:
-            return []
-        qs = GroupMemberModel.filter(
-            group_id=group_id.value, user_id__in=list(user_ids))
-        if not include_deleted:
-            qs = qs.filter(deleted_at__isnull=True)
-        return [to_domain(m) for m in await qs]
-
-    async def hard_delete_by_group(self, group_id: GroupId) -> int:
-        return await GroupMemberModel.filter(group_id=group_id.value).delete()
-
-    async def hard_delete_by_user(self, user_id: UUID) -> int:
-        return await GroupMemberModel.filter(user_id=user_id).delete()
