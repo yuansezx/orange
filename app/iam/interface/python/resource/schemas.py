@@ -7,6 +7,7 @@ from app.iam.application.resource.dto import (
     RegisterPermissionIn as _RegisterPermissionIn,
     RegisterResourceIn as _RegisterResourceIn,
 )
+from app.iam.domain.resource.enums import PermissionSurfaceEnum
 
 
 class RegisterPermissionReq(_RegisterPermissionIn):

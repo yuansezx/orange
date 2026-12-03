@@ -9,6 +9,7 @@ from app.iam.application.resource.dto import (
     PermissionOut,
     ResourceOut,
 )
+from app.iam.domain.resource.enums import PermissionSurfaceEnum
 from app.iam.domain.shared.enums import StatusEnum
 
 
@@ -28,10 +29,11 @@ class CreatePermissionReq(CreatePermissionIn):
 
 
 class UpdatePermissionReq(BaseModel):
-    """更新权限请求——action 是身份、不可改。"""
+    """更新权限请求——action 是身份、不可改；surface 未提供 = 不变。"""
     name: str
     description: str | None = None
     status: StatusEnum
+    surface: PermissionSurfaceEnum | None = None
 
 
 class ResourceResp(ResourceOut):

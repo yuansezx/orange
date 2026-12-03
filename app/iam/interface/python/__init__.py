@@ -6,6 +6,7 @@
 from app.iam.interface.python.auth import CurrentUserResp, get_current_user
 from app.iam.interface.python.dept import DeptRefResp, get_dept_refs
 from app.iam.interface.python.resource import (
+    PermissionSurfaceEnum,
     RegisterPermissionReq,
     RegisterResourceReq,
     register_module_resources,
@@ -20,6 +21,7 @@ from app.iam.interface.python.user import (
 __all__ = [
     'CurrentUserResp',
     'DeptRefResp',
+    'PermissionSurfaceEnum',
     'RegisterPermissionReq',
     'RegisterResourceReq',
     'UserHardDeletedCallback',

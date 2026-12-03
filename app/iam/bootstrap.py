@@ -14,6 +14,7 @@ from app.core.infrastructure import persistence
 from app.iam.application.current_user.event_handlers import CurrentUserCacheInvalidationHandler
 from app.iam.application.resource.dto import RegisterPermissionIn, RegisterResourceIn
 from app.iam.domain.dept.events import DeptStructureChanged
+from app.iam.domain.resource.enums import PermissionSurfaceEnum
 from app.iam.domain.resource.events import ResourceChanged
 from app.iam.domain.role.events import RoleChanged
 from app.iam.domain.user.entities import SUPER_ADMIN_USERNAME
@@ -52,11 +53,13 @@ def _admin_permissions(label: str, *, hard_delete: bool = False) -> list[Registe
 
     状态启停复用 `admin_update`；恢复独立于软删的 `admin_delete`。
     """
-    permissions = [RegisterPermissionIn(action=action, name=f'{verb}{label}')
-                   for action, verb in _ADMIN_ACTIONS]
+    permissions = [RegisterPermissionIn(
+        action=action, name=f'{verb}{label}', surface=PermissionSurfaceEnum.ADMIN)
+        for action, verb in _ADMIN_ACTIONS]
     if hard_delete:
-        permissions.append(
-            RegisterPermissionIn(action='admin_hard_delete', name=f'彻底删除{label}'))
+        permissions.append(RegisterPermissionIn(
+            action='admin_hard_delete', name=f'彻底删除{label}',
+            surface=PermissionSurfaceEnum.ADMIN))
     return permissions
 
 
@@ -65,15 +68,21 @@ IAM_RESOURCE_DECLARATIONS: list[RegisterResourceIn] = [
         module=IAM_MODULE, code='user', name='用户资源',
         permissions=[
             # 用户侧目录（最小字段，全组织 ACTIVE）；管理侧不再复用本码。
-            RegisterPermissionIn(action='read', name='查看用户目录'),
+            RegisterPermissionIn(
+                action='read', name='查看用户目录',
+                surface=PermissionSurfaceEnum.USER),
             *_admin_permissions('用户', hard_delete=True),
         ],
     ),
     RegisterResourceIn(
         module=IAM_MODULE, code='user_role', name='用户角色分配',
         permissions=[
-            RegisterPermissionIn(action='admin_read', name='查看角色成员'),
-            RegisterPermissionIn(action='admin_assign', name='分配角色'),
+            RegisterPermissionIn(
+                action='admin_read', name='查看角色成员',
+                surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionIn(
+                action='admin_assign', name='分配角色',
+                surface=PermissionSurfaceEnum.ADMIN),
         ],
     ),
     RegisterResourceIn(
@@ -95,17 +104,29 @@ IAM_RESOURCE_DECLARATIONS: list[RegisterResourceIn] = [
     RegisterResourceIn(
         module=IAM_MODULE, code='api_key', name='API Key',
         permissions=[
-            RegisterPermissionIn(action='admin_read', name='查看 API Key（管理侧）'),
-            RegisterPermissionIn(action='admin_update', name='管控 API Key（启停）'),
-            RegisterPermissionIn(action='admin_delete', name='吊销 API Key'),
+            RegisterPermissionIn(
+                action='admin_read', name='查看 API Key（管理侧）',
+                surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionIn(
+                action='admin_update', name='管控 API Key（启停）',
+                surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionIn(
+                action='admin_delete', name='吊销 API Key',
+                surface=PermissionSurfaceEnum.ADMIN),
         ],
     ),
     RegisterResourceIn(
         module=IAM_MODULE, code='current_user', name='当前用户 / 在线会话',
         permissions=[
-            RegisterPermissionIn(action='admin_read_sessions', name='查看在线会话'),
-            RegisterPermissionIn(action='admin_revoke_sessions', name='踢下线（指定会话）'),
-            RegisterPermissionIn(action='admin_revoke_users', name='踢下线（指定用户全部会话）'),
+            RegisterPermissionIn(
+                action='admin_read_sessions', name='查看在线会话',
+                surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionIn(
+                action='admin_revoke_sessions', name='踢下线（指定会话）',
+                surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionIn(
+                action='admin_revoke_users', name='踢下线（指定用户全部会话）',
+                surface=PermissionSurfaceEnum.ADMIN),
         ],
     ),
 ]

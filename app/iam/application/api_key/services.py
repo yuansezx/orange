@@ -198,7 +198,9 @@ class ApiKeyApplicationService:
         result: list[ResourceCandidateOut] = []
         for resource in resources:
             permissions = [
-                PermissionCandidateOut(code=p.full_code(resource), action=p.action, name=p.name)
+                PermissionCandidateOut(
+                    code=p.full_code(resource), action=p.action, name=p.name,
+                    surface=p.surface)
                 for p in resource.permissions
                 if p.status is StatusEnum.ACTIVE
                 and p.full_code(resource) in granted

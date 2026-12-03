@@ -3,6 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.iam.domain.resource.enums import PermissionSurfaceEnum
 from app.iam.domain.shared.enums import DataScopeEnum, StatusEnum
 from app.iam.domain.shared.value_objects import ApiKeyId, DeptId, UserId
 
@@ -59,6 +60,7 @@ class PermissionCandidateOut(BaseModel):
     code: str
     action: str
     name: str
+    surface: PermissionSurfaceEnum | None = None
 
 
 class ResourceCandidateOut(BaseModel):

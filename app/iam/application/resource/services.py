@@ -75,6 +75,7 @@ def _permission_out(resource: Resource, permission: Permission, audit: AuditOut)
         description=permission.description,
         status=permission.status,
         permission_type=permission.permission_type,
+        surface=permission.surface,
         created_at=permission.created_at,
         updated_at=permission.updated_at,
         deleted_at=permission.deleted_at,
@@ -331,7 +332,7 @@ class ResourceApplicationService:
                     f'权限已存在：{resource.full_code()}:{data.action}')
             permission = resource.declare_permission(
                 data.action, data.name, data.description, SourceTypeEnum.CUSTOM,
-                current_user.user_id, status=data.status)
+                current_user.user_id, status=data.status, surface=data.surface)
             await self.resource_repo.update(resource)
             await self.audit_log_writer.write(
                 current_user=current_user,
@@ -347,6 +348,7 @@ class ResourceApplicationService:
                     'resource_key': resource.full_code(),
                     'action': permission.action,
                     'status': permission.status.value,
+                    'surface': permission.surface.value if permission.surface else None,
                 },
             )
         return _permission_out(
@@ -361,6 +363,8 @@ class ResourceApplicationService:
             _ensure_custom_permission(permission)
             before = self._permission_snapshot(permission)
             permission.change(data.name, data.description, current_user.user_id)
+            if 'surface' in data.model_fields_set:
+                permission.change_surface(data.surface, current_user.user_id)
             if data.status != permission.status:
                 permission.change_status(data.status, current_user.user_id)
                 status_changed = True
@@ -464,6 +468,7 @@ class ResourceApplicationService:
                     'resource_key': resource.full_code(),
                     'action': permission.action,
                     'status': permission.status.value,
+                    'surface': permission.surface.value if permission.surface else None,
                 },
             )
         await self._publish([permission_id])
@@ -525,6 +530,7 @@ class ResourceApplicationService:
                     name=p.name,
                     description=p.description,
                     status=p.status,
+                    surface=p.surface,
                 ) for p in permissions],
             ))
         return CatalogOut(modules=list(modules.values()))
@@ -590,6 +596,7 @@ class ResourceApplicationService:
             'name': permission.name,
             'description': permission.description,
             'status': permission.status.value,
+            'surface': permission.surface.value if permission.surface else None,
         }
 
     async def _publish(self, permission_ids: Iterable[PermissionId], *,
@@ -686,7 +693,8 @@ class ResourceApplicationService:
             )
             for p in data.permissions:
                 resource.declare_permission(
-                    p.action, p.name, p.description, SourceTypeEnum.SYSTEM, operator_id)
+                    p.action, p.name, p.description, SourceTypeEnum.SYSTEM, operator_id,
+                    surface=p.surface)
             return await self.resource_repo.create(resource)
 
         if resource.is_deleted:  # 代码重新声明 = 幂等复活
@@ -697,6 +705,7 @@ class ResourceApplicationService:
             resource.change_status(StatusEnum.ACTIVE, operator_id)
         for p in data.permissions:
             resource.declare_permission(
-                p.action, p.name, p.description, SourceTypeEnum.SYSTEM, operator_id)
+                p.action, p.name, p.description, SourceTypeEnum.SYSTEM, operator_id,
+                surface=p.surface)
         await self.resource_repo.update(resource)
         return resource

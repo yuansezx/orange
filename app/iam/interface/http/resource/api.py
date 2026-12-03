@@ -162,7 +162,8 @@ async def update_permission(
     request_meta: RequestMeta = Depends(get_request_meta),
     resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
 ) -> None:
-    data = UpdatePermissionIn(id=PermissionId(permission_id), **body.model_dump())
+    data = UpdatePermissionIn(
+        id=PermissionId(permission_id), **body.model_dump(exclude_unset=True))
     await resource_app_service.update_permission(data, current_user, request_meta)
 
 

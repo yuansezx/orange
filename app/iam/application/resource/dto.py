@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.iam.application.common.dto import OperatorOut
-from app.iam.domain.resource.enums import SourceTypeEnum
+from app.iam.domain.resource.enums import PermissionSurfaceEnum, SourceTypeEnum
 from app.iam.domain.shared.enums import StatusEnum
 from app.iam.domain.shared.value_objects import PermissionId, ResourceId
 
@@ -12,6 +12,8 @@ class RegisterPermissionIn(BaseModel):
     action: str
     name: str
     description: str | None = None
+    # 管理侧 / 用户侧；None = 未标注（第三方模块可以不给）
+    surface: PermissionSurfaceEnum | None = None
 
 
 class RegisterResourceIn(BaseModel):
@@ -36,6 +38,7 @@ class CreatePermissionIn(BaseModel):
     name: str
     description: str | None = None
     status: StatusEnum = StatusEnum.ACTIVE
+    surface: PermissionSurfaceEnum | None = None
 
 
 class UpdateResourceIn(BaseModel):
@@ -47,11 +50,15 @@ class UpdateResourceIn(BaseModel):
 
 
 class UpdatePermissionIn(BaseModel):
-    """后台可改的只有展示字段与状态；action 是身份，不可改。"""
+    """后台可改的只有展示字段、状态与侧；action 是身份，不可改。
+
+    `surface` 未提供 = 不变；显式 null = 清为未标注。
+    """
     id: PermissionId
     name: str
     description: str | None = None
     status: StatusEnum
+    surface: PermissionSurfaceEnum | None = None
 
 
 class CatalogPermissionOut(BaseModel):
@@ -61,6 +68,7 @@ class CatalogPermissionOut(BaseModel):
     name: str
     description: str | None = None
     status: StatusEnum
+    surface: PermissionSurfaceEnum | None = None
 
 
 class CatalogResourceOut(BaseModel):
@@ -92,6 +100,7 @@ class PermissionOut(BaseModel):
     name: str
     description: str | None = None
     status: StatusEnum
+    surface: PermissionSurfaceEnum | None = None
     permission_type: SourceTypeEnum
     created_at: datetime
     updated_at: datetime | None = None

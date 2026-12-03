@@ -5,7 +5,7 @@ from datetime import datetime, UTC
 from pydantic import Field, field_validator, model_validator
 
 from app.core.domain.entities import AuditableEntity
-from app.iam.domain.resource.enums import SourceTypeEnum
+from app.iam.domain.resource.enums import PermissionSurfaceEnum, SourceTypeEnum
 from app.iam.domain.resource.exceptions import (
     InvalidPermissionActionException,
     InvalidPermissionNameException,
@@ -37,6 +37,8 @@ class Permission(AuditableEntity[UserId]):
     description: str | None = None
     status: StatusEnum
     permission_type: SourceTypeEnum
+    # 管理侧 / 用户侧；None = 未标注（第三方未给 / CUSTOM 未选），不等于 USER
+    surface: PermissionSurfaceEnum | None = None
 
     @field_validator('name')
     @classmethod
@@ -63,6 +65,13 @@ class Permission(AuditableEntity[UserId]):
     def change(self, name: str, description: str | None, operator_id: UserId) -> None:
         self.name = self._validate_name(name)
         self.description = description
+        self.updated_by = operator_id
+        self.updated_at = datetime.now(UTC)
+
+    def change_surface(self, surface: PermissionSurfaceEnum | None,
+                       operator_id: UserId) -> None:
+        """显式改侧：None 表示清为「未标注」。"""
+        self.surface = surface
         self.updated_by = operator_id
         self.updated_at = datetime.now(UTC)
 
@@ -138,17 +147,20 @@ class Resource(AuditableEntity[UserId]):
 
     def declare_permission(self, action: str, name: str, description: str | None,
                            permission_type: SourceTypeEnum, operator_id: UserId,
-                           status: StatusEnum = StatusEnum.ACTIVE) -> Permission:
+                           status: StatusEnum = StatusEnum.ACTIVE,
+                           surface: PermissionSurfaceEnum | None = None) -> Permission:
         """**幂等**声明一个权限动作：已存在（含软删）则更新属性并复活，否则新建。
 
         幂等是为了 bootstrap 反复注册——重声明不新插、不撞 `(resource_id, action)` 唯一约束。
         复活时归属以**本次声明方**为准（代码声明会接管一个原本 custom 的动作）。
+        `surface` 是声明方的**权威值**：传 None 即未标注（会清掉旧值）。
         需要「已存在即冲突」的语义时，由调用方先 `get_permission` 判断。
         """
         existing = self.get_permission(action)
         if existing is not None:
             existing.change(name, description, operator_id)
             existing.permission_type = permission_type
+            existing.surface = surface
             if existing.is_deleted:
                 existing.restore(operator_id)
             if existing.status is not StatusEnum.ACTIVE:
@@ -163,6 +175,7 @@ class Resource(AuditableEntity[UserId]):
             description=description,
             status=status,
             permission_type=permission_type,
+            surface=surface,
             created_at=datetime.now(UTC),
             created_by=operator_id,
         )
