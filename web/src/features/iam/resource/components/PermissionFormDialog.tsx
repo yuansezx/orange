@@ -6,6 +6,11 @@ import type { PermissionFormValues, ResourcePermission } from '../types'
 
 const TITLES = { create: '新增权限', edit: '编辑权限' } as const
 
+const SURFACE_OPTIONS = [
+  { value: 'admin', label: '管理侧' },
+  { value: 'user', label: '用户侧' },
+]
+
 interface Props {
   open: boolean
   mode: 'create' | 'edit'
@@ -28,8 +33,9 @@ export function PermissionFormDialog({ open, mode, initial, pending, onSubmit, o
             name: initial.name,
             description: initial.description ?? undefined,
             status: initial.status,
+            surface: initial.surface ?? undefined,
           }
-        : { action: '', name: '', description: '', status: 'active' },
+        : { action: '', name: '', description: '', status: 'active', surface: undefined },
     )
   }, [open, initial, form])
 
@@ -56,6 +62,9 @@ export function PermissionFormDialog({ open, mode, initial, pending, onSubmit, o
         </Form.Item>
         <Form.Item name="description" label="描述">
           <Input.TextArea rows={3} maxLength={200} placeholder="描述" />
+        </Form.Item>
+        <Form.Item name="surface" label="侧">
+          <Select allowClear placeholder="未标注" options={SURFACE_OPTIONS} />
         </Form.Item>
         <Form.Item name="status" label="状态" rules={[{ required: true }]}>
           <Select options={STATUS_OPTIONS} />

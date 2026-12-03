@@ -126,7 +126,12 @@ export default function ResourcePage() {
       mutations.updatePerm.mutate(
         {
           id: permissionDialog.permission.id,
-          body: { name: values.name.trim(), description, status: values.status },
+          body: {
+            name: values.name.trim(),
+            description,
+            status: values.status,
+            surface: values.surface ?? null,
+          },
         },
         { onSuccess: closePermissionDialog },
       )
@@ -140,6 +145,7 @@ export default function ResourcePage() {
           name: values.name.trim(),
           description,
           status: values.status,
+          surface: values.surface ?? null,
         },
         { onSuccess: closePermissionDialog },
       )

@@ -1,6 +1,13 @@
 import type { PageQuery } from '@shared/api'
 
-import type { AuditFields, DataScope, DeptRef, SortOrder, Status } from '../types'
+import type {
+  AuditFields,
+  DataScope,
+  DeptRef,
+  PermissionSurface,
+  SortOrder,
+  Status,
+} from '../types'
 import type { UserType } from '../user/types'
 
 /** 对齐后端 `RoleSortFieldEnum`。 */
@@ -116,6 +123,7 @@ export interface CatalogPermission {
   name: string
   description: string | null
   status: Status
+  surface: PermissionSurface
 }
 
 export interface CatalogResource {

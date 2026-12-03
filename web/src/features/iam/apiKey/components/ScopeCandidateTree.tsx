@@ -1,5 +1,5 @@
-import { Empty, Spin, Tree } from 'antd'
-import type { Key } from 'react'
+import { Empty, Spin, Tag, Tree } from 'antd'
+import type { Key, ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { useScopeCandidates } from '../hooks/useApiKeys'
@@ -7,7 +7,7 @@ import type { ScopeCandidate } from '../types'
 
 interface TreeNode {
   key: string
-  title: string
+  title: ReactNode
   isLeaf?: boolean
   children?: TreeNode[]
 }
@@ -33,7 +33,16 @@ function buildTree(candidates: ScopeCandidate[]): {
       title: resource.name,
       children: resource.permissions.map((permission) => {
         leafCodes.add(permission.code)
-        return { key: permission.code, title: permission.name, isLeaf: true }
+        return {
+          key: permission.code,
+          title: (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {permission.name}
+              {permission.surface === 'admin' && <Tag color="blue">管理</Tag>}
+            </span>
+          ),
+          isLeaf: true,
+        }
       }),
     })),
   }))

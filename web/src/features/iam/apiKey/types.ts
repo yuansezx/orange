@@ -1,6 +1,6 @@
 import type { Dayjs } from 'dayjs'
 
-import type { Status } from '../types'
+import type { PermissionSurface, Status } from '../types'
 
 /** API Key 的数据范围（后端只接受 ALL / SELF / CUSTOM）。 */
 export type ApiKeyDataScope = 'all' | 'self' | 'custom'
@@ -44,6 +44,7 @@ export interface ScopeCandidatePermission {
   code: string
   action: string
   name: string
+  surface: PermissionSurface
 }
 
 /** 对齐后端 `ScopeCandidateResp`：按资源分组的权限候选。 */

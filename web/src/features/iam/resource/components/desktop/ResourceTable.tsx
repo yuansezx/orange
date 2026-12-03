@@ -7,7 +7,7 @@ import { IconEdit, IconRestore, IconTrash, IconTrashX } from '@shared/ui'
 import { StatusSwitch } from '../../../components/StatusSwitch'
 import { STATUS_LABELS } from '../../../constants'
 import type { Status } from '../../../types'
-import { SOURCE_COLORS, SOURCE_LABELS } from '../../constants'
+import { SOURCE_COLORS, SOURCE_LABELS, surfaceLabel } from '../../constants'
 import type { Resource, ResourcePermission } from '../../types'
 
 interface PermissionTableProps {
@@ -33,6 +33,14 @@ function PermissionTable({
   const columns: TableProps<ResourcePermission>['columns'] = [
     { title: '动作', dataIndex: 'action', width: 160 },
     { title: '名称', dataIndex: 'name', width: 160 },
+    {
+      title: '侧',
+      dataIndex: 'surface',
+      width: 90,
+      render: (value: ResourcePermission['surface']) => (
+        <Tag color={value === 'admin' ? 'blue' : 'default'}>{surfaceLabel(value)}</Tag>
+      ),
+    },
     { title: '完整标识', dataIndex: 'key', ellipsis: true },
     {
       title: '来源',
