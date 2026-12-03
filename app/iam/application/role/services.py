@@ -1,9 +1,12 @@
 from datetime import datetime, UTC
 
+from loguru import logger
+
 from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
 from app.core.domain.value_objects import EventId
+from app.core.exceptions import BusinessBaseException
 from app.core.utils.schemas import PageResult
 from app.iam.application.common.decorators import requires_permission
 from app.iam.application.common.exceptions import PermissionDeniedException
@@ -16,6 +19,7 @@ from app.iam.application.role.dto import (
     CreateRoleIn,
     GetRolesIn,
     RoleDetailOut,
+    RoleHardDeleteSnapshot,
     RoleListItemOut,
     RoleOut,
     UpdateRoleIn,
@@ -29,7 +33,7 @@ from app.iam.domain.role.exceptions import RoleNotDeletedException
 from app.iam.domain.role.repositories import RoleRepository, SearchRole
 from app.iam.domain.role.services import RoleAccessService
 from app.iam.domain.shared.enums import StatusEnum
-from app.iam.domain.shared.value_objects import DeptId, PermissionId, RoleId
+from app.iam.domain.shared.value_objects import DeptId, PermissionId, RoleId, UserId
 from app.iam.domain.user_role_assignment.repositories import UserRoleRepository
 
 
@@ -203,79 +207,167 @@ class RoleApplicationService:
         await self.event_bus.publish(RoleChanged(id=EventId.new(), role_id=role_id))
 
     @requires_permission('iam:role:admin_delete')
-    async def delete_role(self, role_id: RoleId, current_user: CurrentUser,
-                          request_meta: RequestMeta | None = None) -> None:
-        async with self.in_transaction():
-            role = await self._load_accessible(role_id, current_user)
-            previous_status = role.status
-            role.delete(current_user.user_id)
-            await self.role_repo.update(role)
-            await self.audit_log_writer.write(
-                current_user=current_user,
-                request_meta=request_meta,
-                resource='role',
-                action='delete',
-                summary=f'删除角色 {role.name}',
-                target_type='role',
-                target_id=str(role.id.value),
-                target_name=role.name,
-                detail={'previous_status': previous_status.value},
-            )
-        await self.event_bus.publish(RoleChanged(id=EventId.new(), role_id=role_id))
+    async def delete_roles(self, role_ids: list[RoleId], current_user: CurrentUser,
+                           request_meta: RequestMeta | None = None) -> None:
+        """批量软删（单条传 [id]）：批量加载 → 状态校验 → 逐对象 apply → 1 条聚合审计。"""
+        ids = list({r.value: r for r in role_ids}.values())
+        failed_id: RoleId | None = None
+        try:
+            async with self.in_transaction():
+                roles = await self._load_roles(ids, include_deleted=False)
+                for role in roles:
+                    failed_id = role.id
+                    await self._apply_delete_role(role, current_user)
+                await self._audit_batch_roles(roles, 'delete', current_user, request_meta)
+        except BusinessBaseException as exc:
+            # 单条软删失败不审计；批量软删失败是批量治理动作，留痕
+            if len(ids) > 1:
+                await self._write_batch_failure_audit(
+                    'delete', ids, current_user, request_meta, exc, failed_id)
+            raise
+        await self._publish_role_changes([(role_id, None) for role_id in ids])
 
     @requires_permission('iam:role:admin_restore')
-    async def restore_role(self, role_id: RoleId, current_user: CurrentUser,
-                           request_meta: RequestMeta | None = None) -> None:
-        """从回收站恢复（独立 `admin_restore` 权限码）；权限集/部门集软删时未动，原样带回。"""
+    async def restore_roles(self, role_ids: list[RoleId], current_user: CurrentUser,
+                            request_meta: RequestMeta | None = None) -> None:
+        """批量恢复（单条传 [id]）：批量加载 → 状态校验 → 逐对象 apply → 1 条聚合审计。"""
+        ids = list({r.value: r for r in role_ids}.values())
         async with self.in_transaction():
-            role = await self._load_any(role_id)
-            if not role.is_deleted:
-                raise RoleNotDeletedException('角色未被删除，无需恢复')
-            role.restore(current_user.user_id)
-            await self.role_repo.update(role)
-            await self.audit_log_writer.write(
-                current_user=current_user,
-                request_meta=request_meta,
-                resource='role',
-                action='restore',
-                summary=f'恢复角色 {role.name}',
-                target_type='role',
-                target_id=str(role.id.value),
-                target_name=role.name,
-                detail={'status': role.status.value},
-            )
-        # 恢复即重新授出该角色的权限，持有者快照需重解析
-        await self.event_bus.publish(RoleChanged(id=EventId.new(), role_id=role_id))
+            roles = await self._load_roles(ids, include_deleted=True)
+            self._ensure_restore_state(roles)
+            for role in roles:
+                await self._apply_restore_role(role, current_user)
+            await self._audit_batch_roles(roles, 'restore', current_user, request_meta)
+        await self._publish_role_changes([(role_id, None) for role_id in ids])
 
     @requires_permission('iam:role:admin_hard_delete')
-    async def hard_delete_role(self, role_id: RoleId, current_user: CurrentUser,
-                               request_meta: RequestMeta | None = None) -> None:
-        """彻底删除（物理）——只允许对已软删角色做；级联清用户角色分配。"""
-        async with self.in_transaction():
-            role = await self._load_any(role_id)
+    async def hard_delete_roles(self, role_ids: list[RoleId], current_user: CurrentUser,
+                                request_meta: RequestMeta | None = None) -> None:
+        """批量彻底删除（单条传 [id]）：逐对象完整快照 + 审计；失败写 1 条批次记录。"""
+        ids = list({r.value: r for r in role_ids}.values())
+        failed_id: RoleId | None = None
+        changes: list[tuple[RoleId, frozenset[UserId]]] = []
+        try:
+            async with self.in_transaction():
+                roles = await self._load_roles(ids, include_deleted=True)
+                self._ensure_hard_delete_state(roles)
+                for role in roles:
+                    failed_id = role.id
+                    # 分配行即将随角色删除，事后再查不到持有者 → 事务内预取
+                    affected_user_ids = frozenset(
+                        await self.user_role_repo.get_user_ids_by_role(role.id))
+                    snapshot = RoleHardDeleteSnapshot.from_role(
+                        role, affected_user_ids=list(affected_user_ids))
+                    await self._apply_hard_delete_role(role)
+                    await self.audit_log_writer.write(
+                        current_user=current_user,
+                        request_meta=request_meta,
+                        resource='role',
+                        action='hard_delete',
+                        summary=f'彻底删除角色 {role.name}',
+                        target_type='role',
+                        target_id=str(role.id.value),
+                        target_name=role.name,
+                        detail=snapshot.model_dump(mode='json'),
+                    )
+                    changes.append((role.id, affected_user_ids))
+        except BusinessBaseException as exc:
+            await self._write_batch_failure_audit(
+                'hard_delete', ids, current_user, request_meta, exc, failed_id)
+            raise
+        await self._publish_role_changes(changes)
+
+    async def _load_roles(self, ids: list[RoleId], *, include_deleted: bool) -> list[Role]:
+        """角色不受数据范围约束：`RoleAccessService.can_access` 等价于「未删」，
+        无法用于恢复 / 硬删（已删角色会被 allowed 集合排除），故批量只做存在性 + 状态校验。"""
+        roles = await self.role_repo.get_by_ids(ids, include_deleted=include_deleted)
+        by_id = {role.id.value: role for role in roles}
+        missing = [role_id for role_id in ids if role_id.value not in by_id]
+        if missing:
+            joined = ', '.join(str(role_id.value) for role_id in missing)
+            raise RoleNotFoundException(f'角色不存在：{joined}')
+        return [by_id[role_id.value] for role_id in ids]
+
+    @staticmethod
+    def _ensure_restore_state(roles: list[Role]) -> None:
+        for role in roles:
             if not role.is_deleted:
-                raise RoleNotDeletedException('只能彻底删除已删除的角色')
-            # 分配行即将随角色删除，事后再查不到持有者 → 事务内预取
-            affected_user_ids = frozenset(
-                await self.user_role_repo.get_user_ids_by_role(role.id))
-            await self.user_role_repo.hard_delete_by_role(role.id)
-            await self.role_repo.hard_delete(role.id)
-            await self.audit_log_writer.write(
-                current_user=current_user,
-                request_meta=request_meta,
-                resource='role',
-                action='hard_delete',
-                summary=f'彻底删除角色 {role.name}',
-                target_type='role',
-                target_id=str(role.id.value),
-                target_name=role.name,
-                detail={
-                    'code': role.code,
-                    'affected_user_ids': sorted(str(u.value) for u in affected_user_ids),
-                },
-            )
-        await self.event_bus.publish(RoleChanged(
-            id=EventId.new(), role_id=role_id, affected_user_ids=affected_user_ids))
+                raise RoleNotDeletedException(f'角色未被删除，无需恢复：{role.name}')
+
+    @staticmethod
+    def _ensure_hard_delete_state(roles: list[Role]) -> None:
+        for role in roles:
+            if not role.is_deleted:
+                raise RoleNotDeletedException(f'只能彻底删除已删除的角色：{role.name}')
+
+    async def _apply_delete_role(self, role: Role, current_user: CurrentUser) -> None:
+        role.delete(current_user.user_id)
+        await self.role_repo.update(role)
+
+    async def _apply_restore_role(self, role: Role, current_user: CurrentUser) -> None:
+        role.restore(current_user.user_id)
+        await self.role_repo.update(role)
+
+    async def _apply_hard_delete_role(self, role: Role) -> None:
+        await self.user_role_repo.hard_delete_by_role(role.id)
+        await self.role_repo.hard_delete(role.id)
+
+    async def _audit_batch_roles(self, roles: list[Role], action: str,
+                                 current_user: CurrentUser,
+                                 request_meta: RequestMeta | None) -> None:
+        single = len(roles) == 1
+        label = '删除' if action == 'delete' else '恢复'
+        await self.audit_log_writer.write(
+            current_user=current_user,
+            request_meta=request_meta,
+            resource='role',
+            action=action,
+            summary=(f'{label}角色 {roles[0].name}' if single
+                     else f'批量{label}角色 {len(roles)} 个'),
+            target_type='role',
+            target_id=str(roles[0].id.value) if single else None,
+            target_name=roles[0].name if single else None,
+            detail={
+                'role_ids': [str(role.id.value) for role in roles],
+                'count': len(roles),
+            },
+        )
+
+    async def _write_batch_failure_audit(
+            self, action: str, ids: list[RoleId], current_user: CurrentUser,
+            request_meta: RequestMeta | None, exc: BusinessBaseException,
+            failed_id: RoleId | None) -> None:
+        label = '删除' if action == 'delete' else '彻底删除'
+        single = len(ids) == 1
+        try:
+            async with self.in_transaction():
+                await self.audit_log_writer.write(
+                    current_user=current_user,
+                    request_meta=request_meta,
+                    resource='role',
+                    action=action,
+                    summary=(f'{label}角色失败' if single
+                             else f'批量{label}角色失败（请求 {len(ids)} 个）'),
+                    target_type='role',
+                    target_id=str(ids[0].value) if single else None,
+                    detail={
+                        'requested_ids': [str(role_id.value) for role_id in ids],
+                        'count': len(ids),
+                        'failed_id': str(failed_id.value) if failed_id else None,
+                    },
+                    success=False,
+                    error_code=exc.code,
+                    error_message=str(exc),
+                )
+        except Exception:
+            logger.opt(exception=True).warning('批量角色操作失败审计写入失败')
+
+    async def _publish_role_changes(
+            self, changes: list[tuple[RoleId, frozenset[UserId] | None]]) -> None:
+        for role_id, affected_user_ids in changes:
+            await self.event_bus.publish(RoleChanged(
+                id=EventId.new(), role_id=role_id,
+                affected_user_ids=affected_user_ids))
 
     # ---------------- 读 ----------------
     @requires_permission('iam:role:admin_read')

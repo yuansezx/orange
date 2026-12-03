@@ -108,5 +108,8 @@ class ApiKeyRepositoryTortoiseImpl(ApiKeyRepository):
         except Exception as exc:
             raise PersistenceException('更新 API Key 使用时间失败') from exc
 
+    async def count_by_user(self, user_id: UserId) -> int:
+        return await ApiKeyModel.filter(user_id=user_id.value).count()
+
     async def hard_delete_by_user(self, user_id: UserId) -> int:
         return await ApiKeyModel.filter(user_id=user_id.value).delete()

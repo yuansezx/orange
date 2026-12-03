@@ -19,7 +19,12 @@ from app.iam.application.user_role_assignment.dto import (
     RoleMemberOut,
 )
 from app.iam.domain.shared.enums import DataScopeEnum, StatusEnum
-from app.iam.domain.shared.value_objects import DeptId, PermissionId, UserId
+from app.iam.domain.shared.value_objects import DeptId, PermissionId, RoleId, UserId
+
+
+class BatchRoleIdsReq(BaseModel):
+    """批量角色操作入参（软删 / 恢复 / 彻底删除共用）。"""
+    role_ids: list[RoleId] = Field(min_length=1, max_length=100)
 
 
 class GetRolesReq(GetRolesIn):

@@ -49,6 +49,11 @@ class GetUsersReq(GetUsersIn):
     """用户列表查询参数——线格式同 DTO（时间 start/end 各自可选）。"""
 
 
+class BatchUserIdsReq(BaseModel):
+    """批量用户操作入参（软删 / 恢复 / 彻底删除共用）。"""
+    user_ids: list[UserId] = Field(min_length=1, max_length=100)
+
+
 class GetUserDirectoryReq(GetUserDirectoryIn):
     """用户目录查询参数——最小字段、只匹配 username / nickname。"""
 

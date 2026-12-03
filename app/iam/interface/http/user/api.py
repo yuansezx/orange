@@ -28,6 +28,7 @@ from app.iam.interface.dependences import (
 from app.iam.interface.http.dependencies import get_current_session_id, get_current_user
 from app.iam.interface.http.schemas import UpdateStatusReq
 from app.iam.interface.http.user.schemas import (
+    BatchUserIdsReq,
     ChangePasswordReq,
     CreateUserReq,
     CreateUserResp,
@@ -274,6 +275,39 @@ async def reset_user_password(
     return ResetPasswordResp(temporary_password=temporary_password)
 
 
+@admin_user_router.delete('', status_code=status.HTTP_204_NO_CONTENT,
+                          summary='批量删除用户（软删）')
+async def delete_users(
+    body: BatchUserIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    user_app_service: UserApplicationService = Depends(get_user_app_service),
+) -> None:
+    await user_app_service.delete_users(body.user_ids, current_user, request_meta)
+
+
+@admin_user_router.post('/restore', status_code=status.HTTP_204_NO_CONTENT,
+                        summary='批量恢复用户')
+async def restore_users(
+    body: BatchUserIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    user_app_service: UserApplicationService = Depends(get_user_app_service),
+) -> None:
+    await user_app_service.restore_users(body.user_ids, current_user, request_meta)
+
+
+@admin_user_router.delete('/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
+                          summary='批量彻底删除用户（物理，仅限已删）')
+async def hard_delete_users(
+    body: BatchUserIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    user_app_service: UserApplicationService = Depends(get_user_app_service),
+) -> None:
+    await user_app_service.hard_delete_users(body.user_ids, current_user, request_meta)
+
+
 @admin_user_router.delete('/{user_id}', status_code=status.HTTP_204_NO_CONTENT, summary='删除用户（软删）')
 async def delete_user(
     user_id: UUID,
@@ -281,7 +315,7 @@ async def delete_user(
     request_meta: RequestMeta = Depends(get_request_meta),
     user_app_service: UserApplicationService = Depends(get_user_app_service),
 ) -> None:
-    await user_app_service.delete_user(UserId(user_id), current_user, request_meta)
+    await user_app_service.delete_users([UserId(user_id)], current_user, request_meta)
 
 
 @admin_user_router.post('/{user_id}/restore', status_code=status.HTTP_204_NO_CONTENT, summary='恢复用户')
@@ -291,7 +325,7 @@ async def restore_user(
     request_meta: RequestMeta = Depends(get_request_meta),
     user_app_service: UserApplicationService = Depends(get_user_app_service),
 ) -> None:
-    await user_app_service.restore_user(UserId(user_id), current_user, request_meta)
+    await user_app_service.restore_users([UserId(user_id)], current_user, request_meta)
 
 
 @admin_user_router.delete('/{user_id}/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
@@ -302,4 +336,4 @@ async def hard_delete_user(
     request_meta: RequestMeta = Depends(get_request_meta),
     user_app_service: UserApplicationService = Depends(get_user_app_service),
 ) -> None:
-    await user_app_service.hard_delete_user(UserId(user_id), current_user, request_meta)
+    await user_app_service.hard_delete_users([UserId(user_id)], current_user, request_meta)

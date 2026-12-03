@@ -18,6 +18,7 @@ from app.iam.domain.shared.value_objects import RoleId
 from app.iam.interface.dependences import get_role_app_service, get_user_role_app_service
 from app.iam.interface.http.dependencies import get_current_user
 from app.iam.interface.http.role.schemas import (
+    BatchRoleIdsReq,
     CreateRoleReq,
     GetRoleCandidatesReq,
     GetRoleMembersReq,
@@ -160,6 +161,39 @@ async def set_role_status(
         RoleId(role_id), body.status, current_user, request_meta)
 
 
+@admin_role_router.delete('', status_code=status.HTTP_204_NO_CONTENT,
+                          summary='批量删除角色（软删）')
+async def delete_roles(
+    body: BatchRoleIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    role_app_service: RoleApplicationService = Depends(get_role_app_service),
+) -> None:
+    await role_app_service.delete_roles(body.role_ids, current_user, request_meta)
+
+
+@admin_role_router.post('/restore', status_code=status.HTTP_204_NO_CONTENT,
+                        summary='批量恢复角色')
+async def restore_roles(
+    body: BatchRoleIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    role_app_service: RoleApplicationService = Depends(get_role_app_service),
+) -> None:
+    await role_app_service.restore_roles(body.role_ids, current_user, request_meta)
+
+
+@admin_role_router.delete('/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
+                          summary='批量彻底删除角色（物理，仅限已删）')
+async def hard_delete_roles(
+    body: BatchRoleIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    role_app_service: RoleApplicationService = Depends(get_role_app_service),
+) -> None:
+    await role_app_service.hard_delete_roles(body.role_ids, current_user, request_meta)
+
+
 @admin_role_router.delete('/{role_id}', status_code=status.HTTP_204_NO_CONTENT, summary='删除角色（软删）')
 async def delete_role(
     role_id: UUID,
@@ -167,7 +201,7 @@ async def delete_role(
     request_meta: RequestMeta = Depends(get_request_meta),
     role_app_service: RoleApplicationService = Depends(get_role_app_service),
 ) -> None:
-    await role_app_service.delete_role(RoleId(role_id), current_user, request_meta)
+    await role_app_service.delete_roles([RoleId(role_id)], current_user, request_meta)
 
 
 @admin_role_router.post('/{role_id}/restore', status_code=status.HTTP_204_NO_CONTENT, summary='恢复角色')
@@ -177,7 +211,7 @@ async def restore_role(
     request_meta: RequestMeta = Depends(get_request_meta),
     role_app_service: RoleApplicationService = Depends(get_role_app_service),
 ) -> None:
-    await role_app_service.restore_role(RoleId(role_id), current_user, request_meta)
+    await role_app_service.restore_roles([RoleId(role_id)], current_user, request_meta)
 
 
 @admin_role_router.delete('/{role_id}/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
@@ -188,4 +222,4 @@ async def hard_delete_role(
     request_meta: RequestMeta = Depends(get_request_meta),
     role_app_service: RoleApplicationService = Depends(get_role_app_service),
 ) -> None:
-    await role_app_service.hard_delete_role(RoleId(role_id), current_user, request_meta)
+    await role_app_service.hard_delete_roles([RoleId(role_id)], current_user, request_meta)

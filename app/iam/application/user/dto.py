@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from app.iam.application.common.dto import AuditOut, DeptRefOut
 from app.iam.domain.shared.enums import SortOrderEnum, StatusEnum
 from app.iam.domain.shared.value_objects import Email, Phone, RoleId, DeptId, UserId
+from app.iam.domain.user.entities import User
 from app.iam.domain.user.enums import UserSortFieldEnum, UserTypeEnum
 
 
@@ -77,6 +78,38 @@ class UserOut(BaseModel):
 
 class UserListItemOut(UserOut, AuditOut):
     """用户列表项——数据字段 + 审计（平铺）。"""
+
+
+class UserHardDeleteSnapshot(BaseModel):
+    """用户物理删除前的完整快照——行被删后只能靠审计追溯。"""
+    id: UserId
+    username: str
+    nickname: str
+    email: Email | None = None
+    phone: Phone | None = None
+    user_type: UserTypeEnum
+    status: StatusEnum
+    dept_id: DeptId | None = None
+    description: str | None = None
+    role_ids: list[RoleId] = Field(default_factory=list)
+    api_key_count: int = 0
+
+    @classmethod
+    def from_user(cls, user: User, *, role_ids: list[RoleId],
+                  api_key_count: int) -> 'UserHardDeleteSnapshot':
+        return cls(
+            id=user.id,
+            username=user.username,
+            nickname=user.nickname,
+            email=user.email,
+            phone=user.phone,
+            user_type=user.user_type,
+            status=user.status,
+            dept_id=user.dept_id,
+            description=user.description,
+            role_ids=sorted(role_ids, key=lambda x: str(x.value)),
+            api_key_count=api_key_count,
+        )
 
 
 class RoleRefOut(BaseModel):

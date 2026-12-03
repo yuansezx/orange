@@ -40,6 +40,7 @@ from app.iam.application.user.dto import (
     UpdateUserIn,
     UserDetailOut,
     UserDirectoryItemOut,
+    UserHardDeleteSnapshot,
     UserListItemOut,
     UserOut,
 )
@@ -48,6 +49,7 @@ from app.iam.domain.dept.services import DeptAccessService
 from app.iam.domain.role.repositories import RoleRepository
 from app.iam.domain.role.services import RoleAccessService
 from app.core.domain.units_of_work import InTransactionType
+from app.core.exceptions import BusinessBaseException
 from app.iam.domain.user.entities import User
 from app.iam.domain.user.events import UserChanged, UserHardDeleted
 from app.iam.domain.user.exceptions import UserNotDeletedException
@@ -500,83 +502,176 @@ class UserApplicationService:
         return temporary_password
 
     @requires_permission('iam:user:admin_delete')
-    async def delete_user(self, user_id: UserId, current_user: CurrentUser,
-                          request_meta: RequestMeta | None = None) -> None:
-        async with self.in_transaction():
-            user = await self._load_accessible(user_id, current_user)
-            previous_status = user.status
-            user.delete(current_user.user_id)
-            await self.user_repo.update(user)
-            await self.audit_log_writer.write(
-                current_user=current_user,
-                request_meta=request_meta,
-                resource='user',
-                action='delete',
-                summary=f'删除用户 {user.username}',
-                target_type='user',
-                target_id=str(user.id.value),
-                target_name=user.username,
-                detail={'previous_status': previous_status.value},
-            )
-        await self.event_bus.publish(UserChanged(id=EventId.new(), user_id=user_id))
+    async def delete_users(self, user_ids: list[UserId], current_user: CurrentUser,
+                           request_meta: RequestMeta | None = None) -> None:
+        """批量软删（单条传 [id]）：批量加载 → 批量验权 → 逐对象 apply → 1 条聚合审计。"""
+        ids = list({u.value: u for u in user_ids}.values())
+        failed_id: UserId | None = None
+        try:
+            async with self.in_transaction():
+                users = await self._load_users(ids, include_deleted=False)
+                await self._ensure_users_accessible(ids, current_user, include_deleted=False)
+                for user in users:
+                    failed_id = user.id
+                    await self._apply_delete_user(user, current_user)
+                await self._audit_batch_users(users, 'delete', current_user, request_meta)
+        except BusinessBaseException as exc:
+            # 单条软删失败不审计；批量软删失败是批量治理动作，留痕
+            if len(ids) > 1:
+                await self._write_batch_failure_audit(
+                    'delete', ids, current_user, request_meta, exc, failed_id)
+            raise
+        await self._publish_user_changes(ids)
 
     @requires_permission('iam:user:admin_restore')
-    async def restore_user(self, user_id: UserId, current_user: CurrentUser,
-                           request_meta: RequestMeta | None = None) -> None:
-        """从回收站恢复（独立 `admin_restore` 权限码）。"""
+    async def restore_users(self, user_ids: list[UserId], current_user: CurrentUser,
+                            request_meta: RequestMeta | None = None) -> None:
+        """批量恢复（单条传 [id]）：批量加载 → 批量验权 → 逐对象 apply → 1 条聚合审计。"""
+        ids = list({u.value: u for u in user_ids}.values())
         async with self.in_transaction():
-            user = await self._load_any(user_id)
-            if not user.is_deleted:
-                raise UserNotDeletedException('用户未被删除，无需恢复')
-            if not await self.user_access_service.can_access(
-                    user.id, current_user, include_deleted=True):
-                raise PermissionDeniedException('无权访问该用户')
-            user.restore(current_user.user_id)
-            await self.user_repo.update(user)
-            await self.audit_log_writer.write(
-                current_user=current_user,
-                request_meta=request_meta,
-                resource='user',
-                action='restore',
-                summary=f'恢复用户 {user.username}',
-                target_type='user',
-                target_id=str(user.id.value),
-                target_name=user.username,
-                detail={'status': user.status.value},
-            )
-        await self.event_bus.publish(UserChanged(id=EventId.new(), user_id=user_id))
+            users = await self._load_users(ids, include_deleted=True)
+            self._ensure_restore_state(users)
+            await self._ensure_users_accessible(ids, current_user, include_deleted=True)
+            for user in users:
+                await self._apply_restore_user(user, current_user)
+            await self._audit_batch_users(users, 'restore', current_user, request_meta)
+        await self._publish_user_changes(ids)
 
     @requires_permission('iam:user:admin_hard_delete')
-    async def hard_delete_user(self, user_id: UserId, current_user: CurrentUser,
-                               request_meta: RequestMeta | None = None) -> None:
-        """彻底删除（物理）——只允许对已软删用户做；级联清悬空引用。"""
-        async with self.in_transaction():
-            user = await self._load_any(user_id)
+    async def hard_delete_users(self, user_ids: list[UserId], current_user: CurrentUser,
+                                request_meta: RequestMeta | None = None) -> None:
+        """批量彻底删除（单条传 [id]）：逐对象完整快照 + 审计；失败写 1 条批次记录。"""
+        ids = list({u.value: u for u in user_ids}.values())
+        failed_id: UserId | None = None
+        try:
+            async with self.in_transaction():
+                users = await self._load_users(ids, include_deleted=True)
+                self._ensure_hard_delete_state(users)
+                await self._ensure_users_accessible(ids, current_user, include_deleted=True)
+                for user in users:
+                    failed_id = user.id
+                    assignments = await self.user_role_repo.get_by_user_id(
+                        user.id, include_deleted=True)
+                    api_key_count = await self.api_key_repo.count_by_user(user.id)
+                    snapshot = UserHardDeleteSnapshot.from_user(
+                        user,
+                        role_ids=[a.role_id for a in assignments],
+                        api_key_count=api_key_count,
+                    )
+                    await self._apply_hard_delete_user(user, current_user)
+                    await self.audit_log_writer.write(
+                        current_user=current_user,
+                        request_meta=request_meta,
+                        resource='user',
+                        action='hard_delete',
+                        summary=f'彻底删除用户 {user.username}',
+                        target_type='user',
+                        target_id=str(user.id.value),
+                        target_name=user.username,
+                        detail=snapshot.model_dump(mode='json'),
+                    )
+        except BusinessBaseException as exc:
+            await self._write_batch_failure_audit(
+                'hard_delete', ids, current_user, request_meta, exc, failed_id)
+            raise
+        await self._publish_user_changes(ids)
+
+    async def _load_users(self, ids: list[UserId], *, include_deleted: bool) -> list[User]:
+        users = await self.user_repo.get_by_ids(ids, include_deleted=include_deleted)
+        by_id = {user.id.value: user for user in users}
+        missing = [user_id for user_id in ids if user_id.value not in by_id]
+        if missing:
+            joined = ', '.join(str(user_id.value) for user_id in missing)
+            raise UserNotExistException(f'用户不存在：{joined}')
+        return [by_id[user_id.value] for user_id in ids]
+
+    @staticmethod
+    def _ensure_restore_state(users: list[User]) -> None:
+        for user in users:
             if not user.is_deleted:
-                raise UserNotDeletedException('只能彻底删除已删除的用户')
-            if not await self.user_access_service.can_access(
-                    user.id, current_user, include_deleted=True):
-                raise PermissionDeniedException('无权访问该用户')
-            previous_status = user.status
-            await self.user_role_repo.hard_delete_by_user(user.id)
-            await self.api_key_repo.hard_delete_by_user(user.id)
-            await self.dept_repo.clear_leader(user.id)
-            await self.user_repo.hard_delete(user.id)
-            await self.audit_log_writer.write(
-                current_user=current_user,
-                request_meta=request_meta,
-                resource='user',
-                action='hard_delete',
-                summary=f'彻底删除用户 {user.username}',
-                target_type='user',
-                target_id=str(user.id.value),
-                target_name=user.username,
-                detail={'previous_status': previous_status.value},
-            )
-            # 不可丢事件：与业务写同事务落 iam outbox，由 core relay 投递
-            await self.event_bus.publish(UserHardDeleted(id=EventId.new(), user_id=user_id))
-        # 行已不在；清快照让持有者会话按「用户不可用」失效（best-effort）
-        await self.event_bus.publish(UserChanged(id=EventId.new(), user_id=user_id))
+                raise UserNotDeletedException(f'用户未被删除，无需恢复：{user.username}')
+
+    @staticmethod
+    def _ensure_hard_delete_state(users: list[User]) -> None:
+        for user in users:
+            if not user.is_deleted:
+                raise UserNotDeletedException(f'只能彻底删除已删除的用户：{user.username}')
+
+    async def _ensure_users_accessible(self, ids: list[UserId], current_user: CurrentUser,
+                                       *, include_deleted: bool) -> None:
+        if not await self.user_access_service.can_access(
+                ids, current_user, include_deleted=include_deleted):
+            raise PermissionDeniedException('存在无权访问的用户')
+
+    async def _apply_delete_user(self, user: User, current_user: CurrentUser) -> None:
+        user.delete(current_user.user_id)
+        await self.user_repo.update(user)
+
+    async def _apply_restore_user(self, user: User, current_user: CurrentUser) -> None:
+        user.restore(current_user.user_id)
+        await self.user_repo.update(user)
+
+    async def _apply_hard_delete_user(self, user: User, current_user: CurrentUser) -> None:
+        await self.user_role_repo.hard_delete_by_user(user.id)
+        await self.api_key_repo.hard_delete_by_user(user.id)
+        await self.dept_repo.clear_leader(user.id)
+        await self.user_repo.hard_delete(user.id)
+        # 不可丢事件：与业务写同事务落 iam outbox，由 core relay 投递
+        await self.event_bus.publish(UserHardDeleted(id=EventId.new(), user_id=user.id))
+
+    async def _audit_batch_users(self, users: list[User], action: str,
+                                 current_user: CurrentUser,
+                                 request_meta: RequestMeta | None) -> None:
+        single = len(users) == 1
+        label = '删除' if action == 'delete' else '恢复'
+        await self.audit_log_writer.write(
+            current_user=current_user,
+            request_meta=request_meta,
+            resource='user',
+            action=action,
+            summary=(f'{label}用户 {users[0].username}' if single
+                     else f'批量{label}用户 {len(users)} 个'),
+            target_type='user',
+            target_id=str(users[0].id.value) if single else None,
+            target_name=users[0].username if single else None,
+            detail={
+                'user_ids': [str(user.id.value) for user in users],
+                'count': len(users),
+            },
+        )
+
+    async def _write_batch_failure_audit(
+            self, action: str, ids: list[UserId], current_user: CurrentUser,
+            request_meta: RequestMeta | None, exc: BusinessBaseException,
+            failed_id: UserId | None) -> None:
+        label = '删除' if action == 'delete' else '彻底删除'
+        single = len(ids) == 1
+        try:
+            async with self.in_transaction():
+                await self.audit_log_writer.write(
+                    current_user=current_user,
+                    request_meta=request_meta,
+                    resource='user',
+                    action=action,
+                    summary=(f'{label}用户失败' if single
+                             else f'批量{label}用户失败（请求 {len(ids)} 个）'),
+                    target_type='user',
+                    target_id=str(ids[0].value) if single else None,
+                    detail={
+                        'requested_ids': [str(user_id.value) for user_id in ids],
+                        'count': len(ids),
+                        'failed_id': str(failed_id.value) if failed_id else None,
+                    },
+                    success=False,
+                    error_code=exc.code,
+                    error_message=str(exc),
+                )
+        except Exception:
+            logger.opt(exception=True).warning('批量用户操作失败审计写入失败')
+
+    async def _publish_user_changes(self, ids: list[UserId]) -> None:
+        for user_id in ids:
+            await self.event_bus.publish(UserChanged(id=EventId.new(), user_id=user_id))
 
     # ---------------- 内部 ----------------
     @staticmethod
