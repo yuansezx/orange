@@ -190,6 +190,7 @@ export function UserTable({
       rowSelection={onSelectionChange ? {
         selectedRowKeys,
         onChange: (keys) => onSelectionChange(keys.map(String)),
+        hideSelectAll: true,
       } : undefined}
       loading={loading}
       columns={columns}

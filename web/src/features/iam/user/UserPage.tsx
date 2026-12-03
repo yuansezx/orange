@@ -1,4 +1,4 @@
-import { App, Button, Space } from 'antd'
+import { App, Button } from 'antd'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -11,6 +11,7 @@ import { UserDetailDrawer } from './components/UserDetailDrawer'
 import { UserFormDrawer } from './components/UserFormDrawer'
 import { UserRolesDrawer } from './components/UserRolesDrawer'
 import { UserToolbar } from './components/UserToolbar'
+import { BatchActionBar } from '../components/BatchActionBar'
 import { UserTable } from './components/desktop/UserTable'
 import { UserCardList } from './components/mobile/UserCardList'
 import { useUserMutations } from './hooks/useUserMutations'
@@ -89,7 +90,7 @@ export default function UserPage() {
     sort_by: sortBy,
     order,
   }
-  const { data, isLoading, error } = useUsers(query)
+  const { data, isLoading, error, refetch, isFetching } = useUsers(query)
   const users = data?.data ?? []
   // 数据刷新后剔除已不在当前页的选择（如单行删除后），避免批量操作带上过期 id。
   const activeSelectedIds = selectedIds.filter((id) => users.some((user) => user.id === id))
@@ -246,60 +247,83 @@ export default function UserPage() {
         onRecycleModeChange={(next) => updateQuery({ deleted: next ? 'true' : undefined })}
         onCreate={openCreate}
       />
-      {activeSelectedIds.length > 0 && (
-        <Space style={{ marginBottom: 12 }}>
-          <span>已选 {activeSelectedIds.length} 个用户</span>
-          {recycleMode ? (
-            <>
-              {canRestore && (
-                <Button onClick={confirmBatchRestore}>批量恢复</Button>
-              )}
-              {canHardDelete && (
-                <Button danger onClick={confirmBatchHardDelete}>批量彻底删除</Button>
-              )}
-            </>
-          ) : (
-            canDelete && <Button danger onClick={confirmBatchDelete}>批量删除</Button>
-          )}
-          <Button type="link" onClick={() => setSelectedIds([])}>取消选择</Button>
-        </Space>
-      )}
       <Platform
         desktop={
-          <UserTable
-            users={users}
-            loading={isLoading}
-            error={error}
-            total={data?.total ?? 0}
-            page={page}
-            pageSize={pageSize}
-            selectedRowKeys={activeSelectedIds}
-            onSelectionChange={setSelectedIds}
-            recycleMode={recycleMode}
-            selfId={me?.user_id}
-            canResetPassword={!recycleMode && canResetPassword}
-            canManageRoles={!recycleMode && canManageRoles}
-            onResetPassword={setResetTarget}
-            onManageRoles={setRoleTarget}
-            onView={(user) => setViewingId(user.id)}
-            onEdit={openEdit}
-            onDelete={confirmDelete}
-            onRestore={confirmRestore}
-            onHardDelete={confirmHardDelete}
-            statusPendingId={setStatus.isPending ? setStatus.variables?.id : undefined}
-            onStatusChange={(user, status) => setStatus.mutate({ id: user.id, status })}
-            onPageChange={(nextPage, nextSize) =>
-              updateQuery({ page: String(nextPage), page_size: String(nextSize) })
-            }
-            sortBy={sortBy}
-            order={order}
-            onSortChange={(nextSortBy, nextOrder) =>
-              updateQuery({
-                sort_by: nextSortBy ? nextSortBy : undefined,
-                order: nextOrder ? nextOrder : undefined,
-              })
-            }
-          />
+          <>
+            <BatchActionBar
+              pageIds={users.map((user) => user.id)}
+              selectedIds={activeSelectedIds}
+              onChange={setSelectedIds}
+              onRefresh={refetch}
+              refreshing={isFetching}
+            >
+              {recycleMode ? (
+                <>
+                  {canRestore && (
+                    <Button
+                      disabled={!activeSelectedIds.length}
+                      onClick={confirmBatchRestore}
+                    >
+                      批量恢复
+                    </Button>
+                  )}
+                  {canHardDelete && (
+                    <Button
+                      danger
+                      disabled={!activeSelectedIds.length}
+                      onClick={confirmBatchHardDelete}
+                    >
+                      批量彻底删除
+                    </Button>
+                  )}
+                </>
+              ) : (
+                canDelete && (
+                  <Button
+                    danger
+                    disabled={!activeSelectedIds.length}
+                    onClick={confirmBatchDelete}
+                  >
+                    批量删除
+                  </Button>
+                )
+              )}
+            </BatchActionBar>
+            <UserTable
+              users={users}
+              loading={isLoading}
+              error={error}
+              total={data?.total ?? 0}
+              page={page}
+              pageSize={pageSize}
+              selectedRowKeys={activeSelectedIds}
+              onSelectionChange={setSelectedIds}
+              recycleMode={recycleMode}
+              selfId={me?.user_id}
+              canResetPassword={!recycleMode && canResetPassword}
+              canManageRoles={!recycleMode && canManageRoles}
+              onResetPassword={setResetTarget}
+              onManageRoles={setRoleTarget}
+              onView={(user) => setViewingId(user.id)}
+              onEdit={openEdit}
+              onDelete={confirmDelete}
+              onRestore={confirmRestore}
+              onHardDelete={confirmHardDelete}
+              statusPendingId={setStatus.isPending ? setStatus.variables?.id : undefined}
+              onStatusChange={(user, status) => setStatus.mutate({ id: user.id, status })}
+              onPageChange={(nextPage, nextSize) =>
+                updateQuery({ page: String(nextPage), page_size: String(nextSize) })
+              }
+              sortBy={sortBy}
+              order={order}
+              onSortChange={(nextSortBy, nextOrder) =>
+                updateQuery({
+                  sort_by: nextSortBy ? nextSortBy : undefined,
+                  order: nextOrder ? nextOrder : undefined,
+                })
+              }
+            />
+          </>
         }
         mobile={
           <UserCardList
