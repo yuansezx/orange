@@ -11,6 +11,7 @@ import { RoleFormDrawer } from './components/RoleFormDrawer'
 import { RoleMembersDrawer } from './components/RoleMembersDrawer'
 import { RoleToolbar } from './components/RoleToolbar'
 import { BatchActionBar } from '../components/BatchActionBar'
+import { TablePanel } from '../components/TablePanel'
 import { RoleTable } from './components/desktop/RoleTable'
 import { RoleCardList } from './components/mobile/RoleCardList'
 import { useRoleMutations } from './hooks/useRoleMutations'
@@ -196,7 +197,7 @@ export default function RolePage() {
       />
       <Platform
         desktop={
-          <>
+          <TablePanel>
             <BatchActionBar
               pageIds={roles.map((role) => role.id)}
               selectedIds={activeSelectedIds}
@@ -267,7 +268,7 @@ export default function RolePage() {
                 updateQuery({ page: String(nextPage), page_size: String(nextSize) })
               }
             />
-          </>
+          </TablePanel>
         }
         mobile={
           <RoleCardList

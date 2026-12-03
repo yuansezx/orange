@@ -12,6 +12,7 @@ import { UserFormDrawer } from './components/UserFormDrawer'
 import { UserRolesDrawer } from './components/UserRolesDrawer'
 import { UserToolbar } from './components/UserToolbar'
 import { BatchActionBar } from '../components/BatchActionBar'
+import { TablePanel } from '../components/TablePanel'
 import { UserTable } from './components/desktop/UserTable'
 import { UserCardList } from './components/mobile/UserCardList'
 import { useUserMutations } from './hooks/useUserMutations'
@@ -249,7 +250,7 @@ export default function UserPage() {
       />
       <Platform
         desktop={
-          <>
+          <TablePanel>
             <BatchActionBar
               pageIds={users.map((user) => user.id)}
               selectedIds={activeSelectedIds}
@@ -323,7 +324,7 @@ export default function UserPage() {
                 })
               }
             />
-          </>
+          </TablePanel>
         }
         mobile={
           <UserCardList
