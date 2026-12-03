@@ -11,7 +11,7 @@ import type {
 } from '../types'
 
 const SELF = '/api/iam/users/me/api-keys'
-const ADMIN = '/api/iam/api-keys'
+const ADMIN = '/api/iam/admin/api-keys'
 
 export function listMyApiKeys(): Promise<ApiKey[]> {
   return get<ApiKey[]>(SELF)

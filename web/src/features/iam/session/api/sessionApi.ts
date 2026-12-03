@@ -2,7 +2,7 @@ import { del, get } from '@shared/api'
 
 import type { SessionItem } from '../types'
 
-const BASE = '/api/iam/sessions'
+const BASE = '/api/iam/admin/sessions'
 
 export function getSessions(): Promise<SessionItem[]> {
   return get<SessionItem[]>(BASE)

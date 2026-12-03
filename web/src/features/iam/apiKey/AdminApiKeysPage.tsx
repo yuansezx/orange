@@ -31,9 +31,9 @@ export default function AdminApiKeysPage() {
     deleted: recycleMode || undefined,
   })
 
-  const canReadUsers = can('iam:user:read')
-  const canUpdate = !recycleMode && can('iam:api_key:update')
-  const canDelete = !recycleMode && can('iam:api_key:delete')
+  const canReadUsers = can('iam:user:admin_read')
+  const canUpdate = !recycleMode && can('iam:api_key:admin_update')
+  const canDelete = !recycleMode && can('iam:api_key:admin_delete')
   const statusPendingId = setStatus.isPending ? setStatus.variables?.id : undefined
 
   const updateQuery = (patch: Record<string, string | undefined>) => {

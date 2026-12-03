@@ -67,8 +67,8 @@ export interface WorkspaceRef {
 }
 
 /**
- * 平台级「后台管理」workspace（**技术管理**）的唯一定义。
- * 模块的管理页走 `FeatureModule.admin` 贡献；不要各自重复声明这个 ref。
+ * 平台级「后台管理」workspace 的唯一定义（技术管理 + 平台级管理页）。
+ * 模块的管理页走 `FeatureModule.admin` 贡献；业务模块也可按需贡献，不强制。
  */
 export const ADMIN_WORKSPACE: WorkspaceRef = {
   key: 'admin',
@@ -96,10 +96,10 @@ export interface FeatureModule {
   /** 用户侧菜单；归属 `workspace`（缺省自成一 workspace）。 */
   groups?: MenuGroup[]
   /**
-   * 贡献到「后台管理」的菜单分组（平台技术管理页）——**标准通道**。
+   * 贡献到「后台管理」的菜单分组——管理页的**可选展示归宿**。
    * 路径相对 admin workspace：`/admin/{feature}/{path}`；可与 groups 并存。
-   * 不要把模块业务菜单整体用 `workspace: ADMIN_WORKSPACE` 塞进后台管理：
-   * iam 目前是「归属未定」的临时写法，不是标准模板。
+   * 注意：`admin_*` 是管理侧 API / 权限的前缀，与前端放在哪个 workspace 正交；
+   * 业务模块的管理页可以留在自己的 workspace，需要时再移到 / 再推一份到后台管理。
    */
   admin?: MenuGroup[]
   /** 该模块向「个人中心」贡献的设置分组。 */

@@ -32,8 +32,8 @@ export default function RolePage() {
   const { create, update, remove, setStatus, restore, hardDelete } = useRoleMutations()
   const { modal } = App.useApp()
   const { can } = usePermission()
-  const canReadMembers = can('iam:user_role:read') && can('iam:user:read')
-  const canManageMembers = can('iam:user_role:assign') && can('iam:user:read')
+  const canReadMembers = can('iam:user_role:admin_read') && can('iam:user:admin_read')
+  const canManageMembers = can('iam:user_role:admin_assign') && can('iam:user:admin_read')
   const canViewMembers = canReadMembers
   const [dialog, setDialog] = useState<DialogState>({ open: false, mode: 'create' })
   const [membersTarget, setMembersTarget] = useState<RoleListItem | null>(null)

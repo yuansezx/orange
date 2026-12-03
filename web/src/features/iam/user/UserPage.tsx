@@ -53,8 +53,8 @@ export default function UserPage() {
   const [dialog, setDialog] = useState<DialogState>({ open: false, mode: 'create' })
   const { modal } = App.useApp()
   const { can, me } = usePermission()
-  const canAssignRoles = can('iam:user_role:assign')
-  const canManageRoles = canAssignRoles && can('iam:role:read')
+  const canAssignRoles = can('iam:user_role:admin_assign')
+  const canManageRoles = canAssignRoles && can('iam:role:admin_read')
   const { create, update, remove, setStatus, restore, hardDelete, resetPassword } =
     useUserMutations()
 
@@ -174,7 +174,7 @@ export default function UserPage() {
       onOk: () => hardDelete.mutateAsync(user.id),
     })
 
-  const canResetPassword = can('iam:user:update')
+  const canResetPassword = can('iam:user:admin_update')
 
   const submitResetPassword = async (password?: string) => {
     if (!resetTarget) return null

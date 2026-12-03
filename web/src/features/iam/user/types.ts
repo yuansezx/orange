@@ -56,9 +56,9 @@ export interface UserListViewProps {
   error: Error | null
   /** 回收站模式：行操作换成恢复 / 彻底删除。 */
   recycleMode?: boolean
-  /** 是否可重置密码（复用 `iam:user:update`）。 */
+  /** 是否可重置密码（复用 `iam:user:admin_update`）。 */
   canResetPassword: boolean
-  /** 是否可管理角色（`iam:user_role:assign` + `iam:role:read`）。 */
+  /** 是否可管理角色（`iam:user_role:admin_assign` + `iam:role:admin_read`）。 */
   canManageRoles: boolean
   /** 当前登录用户 id（自己的行不提供重置密码）。 */
   selfId?: string

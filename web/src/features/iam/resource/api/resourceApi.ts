@@ -11,8 +11,8 @@ import type {
   UpdateResourceReq,
 } from '../types'
 
-const RESOURCES = '/api/iam/resources'
-const PERMISSIONS = '/api/iam/permissions'
+const RESOURCES = '/api/iam/admin/resources'
+const PERMISSIONS = '/api/iam/admin/permissions'
 
 export function getResources(query: GetResourcesQuery = {}): Promise<Resource[]> {
   return get<Resource[]>(RESOURCES, query)

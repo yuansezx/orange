@@ -12,16 +12,16 @@ import type {
   VisibleDeptNode,
 } from '../types'
 
-const BASE = '/api/iam/depts'
+const BASE = '/api/iam/admin/depts'
 
-/** 部门树（嵌套，管理页主数据；需要 `iam:dept:read`）。 */
+/** 部门树（嵌套，管理页主数据；需要 `iam:dept:admin_read`）。 */
 export function getDeptTree(): Promise<DeptTreeNode[]> {
   return get<DeptTreeNode[]>(`${BASE}/tree`)
 }
 
 /** 当前用户可见部门（精简树，登录即可）——供各类部门选择器。 */
 export function getVisibleDepts(): Promise<VisibleDeptNode[]> {
-  return get<VisibleDeptNode[]>(`${BASE}/visible`)
+  return get<VisibleDeptNode[]>('/api/iam/depts/visible')
 }
 
 /** 扁平列表（含审计）——回收站视图。 */
@@ -51,7 +51,7 @@ export function setDeptStatus(id: string, status: Status): Promise<void> {
   return put<void>(`${BASE}/${id}/status`, { status })
 }
 
-/** 回收站：恢复（复用删除权限；祖先非全启用时恢复为停用）。 */
+/** 回收站：恢复（独立 admin_restore 权限；祖先非全启用时恢复为停用）。 */
 export function restoreDept(id: string): Promise<void> {
   return post<void>(`${BASE}/${id}/restore`)
 }
