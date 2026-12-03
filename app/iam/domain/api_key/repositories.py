@@ -36,11 +36,6 @@ class ApiKeyRepository(BaseRepository[ApiKeyId, ApiKey]):
         ...
 
     @abstractmethod
-    async def count_by_user(self, user_id: UserId) -> int:
-        """该用户的全部 key 数量（含已吊销）——用户硬删快照用。"""
-        ...
-
-    @abstractmethod
     async def hard_delete_by_user(self, user_id: UserId) -> int:
         """物理清理：用户彻底删除时移除其全部 key（应用层级联，避免悬空凭据）。"""
         ...

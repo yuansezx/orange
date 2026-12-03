@@ -552,12 +552,8 @@ class UserApplicationService:
                     failed_id = user.id
                     assignments = await self.user_role_repo.get_by_user_id(
                         user.id, include_deleted=True)
-                    api_key_count = await self.api_key_repo.count_by_user(user.id)
                     snapshot = UserHardDeleteSnapshot.from_user(
-                        user,
-                        role_ids=[a.role_id for a in assignments],
-                        api_key_count=api_key_count,
-                    )
+                        user, role_ids=[a.role_id for a in assignments])
                     await self._apply_hard_delete_user(user, current_user)
                     await self.audit_log_writer.write(
                         current_user=current_user,

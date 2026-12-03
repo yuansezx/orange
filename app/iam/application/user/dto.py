@@ -92,11 +92,9 @@ class UserHardDeleteSnapshot(BaseModel):
     dept_id: DeptId | None = None
     description: str | None = None
     role_ids: list[RoleId] = Field(default_factory=list)
-    api_key_count: int = 0
 
     @classmethod
-    def from_user(cls, user: User, *, role_ids: list[RoleId],
-                  api_key_count: int) -> 'UserHardDeleteSnapshot':
+    def from_user(cls, user: User, *, role_ids: list[RoleId]) -> 'UserHardDeleteSnapshot':
         return cls(
             id=user.id,
             username=user.username,
@@ -108,7 +106,6 @@ class UserHardDeleteSnapshot(BaseModel):
             dept_id=user.dept_id,
             description=user.description,
             role_ids=sorted(role_ids, key=lambda x: str(x.value)),
-            api_key_count=api_key_count,
         )
 
 
