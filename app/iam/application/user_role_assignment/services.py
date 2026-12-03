@@ -16,7 +16,6 @@ from app.iam.application.user_role_assignment.dto import (
 )
 from app.iam.domain.current_user.entities import CurrentUser
 from app.iam.domain.role.repositories import RoleRepository
-from app.iam.domain.role.services import RoleAccessService
 from app.iam.domain.shared.value_objects import RoleId, UserId
 from app.iam.domain.user.repositories import SearchUser, UserRepository
 from app.iam.domain.user.services import UserAccessService
@@ -37,7 +36,6 @@ class UserRoleApplicationService:
                  user_repo: UserRepository,
                  role_repo: RoleRepository,
                  user_role_repo: UserRoleRepository,
-                 role_access_service: RoleAccessService,
                  user_access_service: UserAccessService,
                  user_role_assignment_service: UserRoleAssignmentService,
                  audit_log_writer: AuditLogWriterPort,
@@ -46,7 +44,6 @@ class UserRoleApplicationService:
         self.user_repo = user_repo
         self.role_repo = role_repo
         self.user_role_repo = user_role_repo
-        self.role_access_service = role_access_service
         self.user_access_service = user_access_service
         self.user_role_assignment_service = user_role_assignment_service
         self.audit_log_writer = audit_log_writer
@@ -68,8 +65,6 @@ class UserRoleApplicationService:
                 roles = await self.role_repo.get_by_ids(list(changed_roles))
                 if len(roles) != len(changed_roles):
                     raise RoleNotFoundException('存在不存在的角色')
-                if not await self.role_access_service.can_access(changed_roles, current_user):
-                    raise PermissionDeniedException('存在您无权访问的角色')
 
             added, removed = await self.user_role_assignment_service.apply_user_role_delta(
                 user_id, add_role_ids, remove_role_ids, current_user.user_id)
@@ -100,8 +95,6 @@ class UserRoleApplicationService:
             role = await self.role_repo.get(role_id)
             if role is None:
                 raise RoleNotFoundException('角色不存在')
-            if not await self.role_access_service.can_access(role_id, current_user):
-                raise PermissionDeniedException('无权访问该角色')
 
             changed_users = set(add_user_ids) | set(remove_user_ids)
             if changed_users:
@@ -140,8 +133,6 @@ class UserRoleApplicationService:
         role = await self.role_repo.get(role_id)
         if role is None:
             raise RoleNotFoundException('角色不存在')
-        if not await self.role_access_service.can_access(role_id, current_user):
-            raise PermissionDeniedException('无权访问该角色')
 
         status_map = await self.user_role_repo.get_assignment_status_map(role_id)
         if not status_map:
@@ -178,8 +169,6 @@ class UserRoleApplicationService:
         role = await self.role_repo.get(role_id)
         if role is None:
             raise RoleNotFoundException('角色不存在')
-        if not await self.role_access_service.can_access(role_id, current_user):
-            raise PermissionDeniedException('无权访问该角色')
 
         page = await self.user_repo.search(
             SearchUser(keyword=data.keyword, status=data.status, user_type=data.user_type),

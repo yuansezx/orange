@@ -44,10 +44,10 @@ from app.iam.application.user.dto import (
     UserListItemOut,
     UserOut,
 )
+from app.iam.application.role.exceptions import RoleNotFoundException
 from app.iam.domain.dept.repositories import DeptRepository
 from app.iam.domain.dept.services import DeptAccessService
 from app.iam.domain.role.repositories import RoleRepository
-from app.iam.domain.role.services import RoleAccessService
 from app.core.domain.units_of_work import InTransactionType
 from app.core.exceptions import BusinessBaseException
 from app.iam.domain.user.entities import User
@@ -81,7 +81,6 @@ class UserApplicationService:
                  user_role_repo: UserRoleRepository,
                  api_key_repo: ApiKeyRepository,
                  role_repo: RoleRepository,
-                 role_access_service: RoleAccessService,
                  user_role_assignment_service: UserRoleAssignmentService,
                  audit_service: AuditService,
                  audit_log_writer: AuditLogWriterPort,
@@ -100,7 +99,6 @@ class UserApplicationService:
         self.user_role_repo = user_role_repo
         self.api_key_repo = api_key_repo
         self.role_repo = role_repo
-        self.role_access_service = role_access_service
         self.user_role_assignment_service = user_role_assignment_service
         self.audit_service = audit_service
         self.audit_log_writer = audit_log_writer
@@ -422,11 +420,13 @@ class UserApplicationService:
     async def _sync_roles(self, user: User, role_ids: list[RoleId] | set[RoleId],
                           current_user: CurrentUser, request_meta: RequestMeta | None,
                           *, action: str) -> None:
-        """在调用方事务内把用户角色设为目标集：数据范围授权 + 审计在此收口。"""
+        """在调用方事务内把用户角色设为目标集：角色存在性校验 + 审计在此收口。"""
         plan = await self.user_role_assignment_service.plan(
             user.id, role_ids, current_user.user_id)
-        if not await self.role_access_service.can_access(plan.added | plan.removed, current_user):
-            raise PermissionDeniedException('存在您无权访问的角色')
+        if plan.added:
+            roles = await self.role_repo.get_by_ids(list(plan.added))
+            if len(roles) != len(plan.added):
+                raise RoleNotFoundException('存在不存在的角色')
         await self.user_role_assignment_service.apply(plan, current_user.user_id)
         await self.audit_log_writer.write(
             current_user=current_user,

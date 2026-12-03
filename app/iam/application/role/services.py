@@ -9,7 +9,6 @@ from app.core.domain.value_objects import EventId
 from app.core.exceptions import BusinessBaseException
 from app.core.utils.schemas import PageResult
 from app.iam.application.common.decorators import requires_permission
-from app.iam.application.common.exceptions import PermissionDeniedException
 from app.iam.application.common.ports import AuditLogWriterPort
 from app.iam.application.common.queries import PermissionExistsQuery
 from app.iam.application.common.services import AuditService, DeptRefService
@@ -31,7 +30,6 @@ from app.iam.domain.role.entities import Role
 from app.iam.domain.role.events import RoleChanged
 from app.iam.domain.role.exceptions import RoleNotDeletedException
 from app.iam.domain.role.repositories import RoleRepository, SearchRole
-from app.iam.domain.role.services import RoleAccessService
 from app.iam.domain.shared.enums import StatusEnum
 from app.iam.domain.shared.value_objects import DeptId, PermissionId, RoleId, UserId
 from app.iam.domain.user_role_assignment.repositories import UserRoleRepository
@@ -63,7 +61,6 @@ class RoleApplicationService:
                  role_repo: RoleRepository,
                  permission_exists_query: PermissionExistsQuery,
                  dept_repo: DeptRepository,
-                 role_access_service: RoleAccessService,
                  audit_service: AuditService,
                  audit_log_writer: AuditLogWriterPort,
                  dept_ref_service: DeptRefService,
@@ -73,7 +70,6 @@ class RoleApplicationService:
         self.role_repo = role_repo
         self.permission_exists_query = permission_exists_query
         self.dept_repo = dept_repo
-        self.role_access_service = role_access_service
         self.user_role_repo = user_role_repo
         self.audit_service = audit_service
         self.audit_log_writer = audit_log_writer
@@ -132,7 +128,7 @@ class RoleApplicationService:
         若照原样提交会报「无效权限 id」。更新时忽略失效 id 并顺带清理悬空引用。
         """
         async with self.in_transaction():
-            role = await self._load_accessible(data.id, current_user)
+            role = await self._load(data.id)
             before = self._role_snapshot(role)
             before_permissions = set(role.permission_ids)
             before_depts = set(role.custom_dept_ids)
@@ -189,7 +185,7 @@ class RoleApplicationService:
                               current_user: CurrentUser, request_meta: RequestMeta | None = None) -> None:
         """统一启用/停用入口——与整体更新共用加载/鉴权/状态变更逻辑。"""
         async with self.in_transaction():
-            role = await self._load_accessible(role_id, current_user)
+            role = await self._load(role_id)
             previous_status = role.status
             await self._change_status(role, status, current_user)
             await self.role_repo.update(role)
@@ -278,8 +274,7 @@ class RoleApplicationService:
         await self._publish_role_changes(changes)
 
     async def _load_roles(self, ids: list[RoleId], *, include_deleted: bool) -> list[Role]:
-        """角色不受数据范围约束：`RoleAccessService.can_access` 等价于「未删」，
-        无法用于恢复 / 硬删（已删角色会被 allowed 集合排除），故批量只做存在性 + 状态校验。"""
+        """角色不受数据范围约束：批量只做存在性 + 状态校验，不做 access 校验。"""
         roles = await self.role_repo.get_by_ids(ids, include_deleted=include_deleted)
         by_id = {role.id.value: role for role in roles}
         missing = [role_id for role_id in ids if role_id.value not in by_id]
@@ -422,12 +417,10 @@ class RoleApplicationService:
             raise RoleNotFoundException(f'角色不存在：{role_id}')
         return role
 
-    async def _load_accessible(self, role_id: RoleId, current_user: CurrentUser) -> Role:
+    async def _load(self, role_id: RoleId) -> Role:
         role = await self.role_repo.get(role_id)  # 仓储默认不返回已删
         if role is None:
             raise RoleNotFoundException(f'角色不存在：{role_id}')
-        if not await self.role_access_service.can_access([role_id], current_user):
-            raise PermissionDeniedException('无权访问该角色')
         return role
 
     async def _ensure_permissions_exist(self, permission_ids: set[PermissionId]) -> None:

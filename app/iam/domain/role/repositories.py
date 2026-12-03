@@ -4,7 +4,6 @@ from pydantic import BaseModel
 
 from app.core.domain.repositories import BaseRepository
 from app.core.utils.schemas import PageResult
-from app.iam.domain.current_user.entities import CurrentUser
 from app.iam.domain.role.entities import Role
 from app.iam.domain.role.enums import RoleSortFieldEnum
 from app.iam.domain.shared.enums import SortOrderEnum, StatusEnum
@@ -43,8 +42,6 @@ class RoleRepository(BaseRepository[RoleId, Role]):
         """分页检索（列表页与选择器共用）。"""
         ...
 
-    @abstractmethod
-    async def get_allowed_role_ids(self, current_user: CurrentUser) -> set[RoleId]: ...
 
     @abstractmethod
     async def remove_custom_depts(self, dept_ids: list[DeptId]) -> int:

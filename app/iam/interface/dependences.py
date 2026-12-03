@@ -45,7 +45,6 @@ from app.iam.domain.dept.repositories import DeptRepository
 from app.iam.domain.dept.services import DeptAccessService
 from app.iam.domain.resource.repositories import ResourceRepository
 from app.iam.domain.role.repositories import RoleRepository
-from app.iam.domain.role.services import RoleAccessService
 from app.iam.domain.user.repositories import UserRepository
 from app.iam.domain.user.services import UserAccessService
 from app.iam.domain.user_role_assignment.repositories import UserRoleRepository
@@ -140,7 +139,6 @@ def get_user_app_service() -> UserApplicationService:
         user_role_repo=get_user_role_repo(),
         api_key_repo=get_api_key_repo(),
         role_repo=get_role_repo(),
-        role_access_service=get_role_access_service(),
         user_role_assignment_service=get_user_role_assignment_service(),
         audit_service=get_audit_service(),
         audit_log_writer=get_audit_log_writer(),
@@ -168,17 +166,12 @@ def get_role_repo() -> RoleRepository:
     return _repos.RoleRepositoryTortoiseImpl()
 
 
-def get_role_access_service() -> RoleAccessService:
-    return RoleAccessService(get_role_repo())
-
-
 def get_role_app_service() -> RoleApplicationService:
     return RoleApplicationService(
         in_transaction=get_in_transaction(),
         role_repo=get_role_repo(),
         permission_exists_query=get_permission_exists_query(),
         dept_repo=get_dept_repo(),
-        role_access_service=get_role_access_service(),
         audit_service=get_audit_service(),
         audit_log_writer=get_audit_log_writer(),
         dept_ref_service=get_dept_ref_service(),
@@ -201,7 +194,6 @@ def get_user_role_app_service() -> UserRoleApplicationService:
         user_repo=get_user_repo(),
         role_repo=get_role_repo(),
         user_role_repo=get_user_role_repo(),
-        role_access_service=get_role_access_service(),
         user_access_service=get_user_access_service(),
         user_role_assignment_service=get_user_role_assignment_service(),
         audit_log_writer=get_audit_log_writer(),

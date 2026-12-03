@@ -6,7 +6,6 @@ get/get_all 装配完整聚合；create/update/hard_delete 整体落库；关系
 from tortoise.expressions import Q
 
 from app.core.utils.schemas import PageResult
-from app.iam.domain.current_user.entities import CurrentUser
 from app.iam.domain.role.entities import Role
 from app.iam.domain.role.enums import RoleSortFieldEnum
 from app.iam.domain.role.repositories import RoleRepository, SearchRole
@@ -182,13 +181,6 @@ class RoleRepositoryTortoiseImpl(RoleRepository):
             permission_id__in=[p.value for p in permission_ids]).delete()
 
     # ---------------- 数据权限 ----------------
-    async def get_allowed_role_ids(self, current_user: CurrentUser) -> set[RoleId]:
-        # 角色不受数据范围约束：有功能权限即可管理任意未删角色。
-        # 状态只表可用性，不阻断编辑/启停/授权/成员管理；有效权限读路径自行过滤 ACTIVE。
-        ids = await RoleModel.filter(
-            deleted_at__isnull=True).values_list('id', flat=True)
-        return {RoleId(i) for i in ids}
-
     # ---------------- 内部 ----------------
     async def _load_relations(self, role_ids: list) -> tuple[dict, dict]:
         perms: dict = {}
