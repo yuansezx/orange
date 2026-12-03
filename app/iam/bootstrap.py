@@ -38,65 +38,74 @@ SUPER_ADMIN_INITIAL_PASSWORD = 'admin123'
 # 代码声明 + 启动幂等注册（见 register_resources）。已知限制：声明被重命名/删除后旧行残留、不对账。
 IAM_MODULE = 'iam'
 
-_CRUD = (
-    ('create', '创建'),
-    ('read', '查看'),
-    ('update', '修改'),
-    ('delete', '删除'),
+_ADMIN_ACTIONS = (
+    ('admin_create', '创建'),
+    ('admin_read', '管理查看'),
+    ('admin_update', '修改'),
+    ('admin_delete', '删除'),
+    ('admin_restore', '恢复'),
 )
 
 
-def _crud_permissions(label: str, *, hard_delete: bool = False) -> list[RegisterPermissionIn]:
-    """CRUD 四码；回收站资源再加 `hard_delete`（彻底删除，独立于软删的 `delete`）。"""
+def _admin_permissions(label: str, *, hard_delete: bool = False) -> list[RegisterPermissionIn]:
+    """管理侧动作码 `admin_*`；回收站资源再加 `admin_hard_delete`。
+
+    状态启停复用 `admin_update`；恢复独立于软删的 `admin_delete`。
+    """
     permissions = [RegisterPermissionIn(action=action, name=f'{verb}{label}')
-                   for action, verb in _CRUD]
+                   for action, verb in _ADMIN_ACTIONS]
     if hard_delete:
-        permissions.append(RegisterPermissionIn(action='hard_delete', name=f'彻底删除{label}'))
+        permissions.append(
+            RegisterPermissionIn(action='admin_hard_delete', name=f'彻底删除{label}'))
     return permissions
 
 
 IAM_RESOURCE_DECLARATIONS: list[RegisterResourceIn] = [
     RegisterResourceIn(
         module=IAM_MODULE, code='user', name='用户资源',
-        permissions=_crud_permissions('用户', hard_delete=True),
+        permissions=[
+            # 用户侧目录（最小字段，全组织 ACTIVE）；管理侧不再复用本码。
+            RegisterPermissionIn(action='read', name='查看用户目录'),
+            *_admin_permissions('用户', hard_delete=True),
+        ],
     ),
     RegisterResourceIn(
         module=IAM_MODULE, code='user_role', name='用户角色分配',
         permissions=[
-            RegisterPermissionIn(action='read', name='查看角色成员'),
-            RegisterPermissionIn(action='assign', name='分配角色'),
+            RegisterPermissionIn(action='admin_read', name='查看角色成员'),
+            RegisterPermissionIn(action='admin_assign', name='分配角色'),
         ],
     ),
     RegisterResourceIn(
         module=IAM_MODULE, code='role', name='角色资源',
-        permissions=_crud_permissions('角色', hard_delete=True),
+        permissions=_admin_permissions('角色', hard_delete=True),
     ),
     RegisterResourceIn(
         module=IAM_MODULE, code='dept', name='部门资源',
-        permissions=_crud_permissions('部门', hard_delete=True),
+        permissions=_admin_permissions('部门', hard_delete=True),
     ),
     RegisterResourceIn(
         module=IAM_MODULE, code='resource', name='资源目录',
-        permissions=_crud_permissions('资源', hard_delete=True),
+        permissions=_admin_permissions('资源', hard_delete=True),
     ),
     RegisterResourceIn(
         module=IAM_MODULE, code='permission', name='权限目录',
-        permissions=_crud_permissions('权限', hard_delete=True),
+        permissions=_admin_permissions('权限', hard_delete=True),
     ),
     RegisterResourceIn(
         module=IAM_MODULE, code='api_key', name='API Key',
         permissions=[
-            RegisterPermissionIn(action='read', name='查看 API Key'),
-            RegisterPermissionIn(action='update', name='管控 API Key（启停）'),
-            RegisterPermissionIn(action='delete', name='吊销 API Key'),
+            RegisterPermissionIn(action='admin_read', name='查看 API Key（管理侧）'),
+            RegisterPermissionIn(action='admin_update', name='管控 API Key（启停）'),
+            RegisterPermissionIn(action='admin_delete', name='吊销 API Key'),
         ],
     ),
     RegisterResourceIn(
         module=IAM_MODULE, code='current_user', name='当前用户 / 在线会话',
         permissions=[
-            RegisterPermissionIn(action='read_sessions', name='查看在线会话'),
-            RegisterPermissionIn(action='revoke_sessions', name='踢下线（指定会话）'),
-            RegisterPermissionIn(action='revoke_users', name='踢下线（指定用户全部会话）'),
+            RegisterPermissionIn(action='admin_read_sessions', name='查看在线会话'),
+            RegisterPermissionIn(action='admin_revoke_sessions', name='踢下线（指定会话）'),
+            RegisterPermissionIn(action='admin_revoke_users', name='踢下线（指定用户全部会话）'),
         ],
     ),
 ]

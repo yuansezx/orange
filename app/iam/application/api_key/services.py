@@ -215,7 +215,7 @@ class ApiKeyApplicationService:
     # ---------------- 管理员 ----------------
 
     @requires_session
-    @requires_permission('iam:api_key:read')
+    @requires_permission('iam:api_key:admin_read')
     async def list_all(self, filters: GetApiKeysIn,
                        current_user: CurrentUser) -> list[ApiKeyAdminOut]:
         if (filters.user_id is not None
@@ -239,7 +239,7 @@ class ApiKeyApplicationService:
         return result
 
     @requires_session
-    @requires_permission('iam:api_key:update')
+    @requires_permission('iam:api_key:admin_update')
     async def admin_change_status(self, api_key_id: ApiKeyId, status: StatusEnum,
                                   current_user: CurrentUser,
                                   request_meta: RequestMeta | None = None) -> ApiKeyAdminOut:
@@ -255,7 +255,7 @@ class ApiKeyApplicationService:
                               username=username, nickname=nickname)
 
     @requires_session
-    @requires_permission('iam:api_key:delete')
+    @requires_permission('iam:api_key:admin_delete')
     async def admin_revoke(self, api_key_id: ApiKeyId, current_user: CurrentUser,
                            request_meta: RequestMeta | None = None) -> None:
         key = await self._load_for_admin(api_key_id, current_user, include_deleted=False)

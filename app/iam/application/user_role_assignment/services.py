@@ -52,7 +52,7 @@ class UserRoleApplicationService:
         self.audit_log_writer = audit_log_writer
         self.event_bus = event_bus
 
-    @requires_permission('iam:user_role:assign')
+    @requires_permission('iam:user_role:admin_assign')
     async def patch_user_roles(self, user_id: UserId, add_role_ids: list[RoleId],
                                remove_role_ids: list[RoleId], current_user: CurrentUser,
                                request_meta: RequestMeta | None = None) -> None:
@@ -92,7 +92,7 @@ class UserRoleApplicationService:
         if added or removed:
             await self.event_bus.publish(UserRolesChanged(id=EventId.new(), user_id=user_id))
 
-    @requires_permission('iam:user_role:assign')
+    @requires_permission('iam:user_role:admin_assign')
     async def patch_role_users(self, role_id: RoleId, add_user_ids: list[UserId],
                                remove_user_ids: list[UserId], current_user: CurrentUser,
                                request_meta: RequestMeta | None = None) -> None:
@@ -133,7 +133,7 @@ class UserRoleApplicationService:
             await self.event_bus.publish(
                 UserRolesChanged(id=EventId.new(), user_id=affected_user_id))
 
-    @requires_permission(('iam:user_role:read', 'iam:user:read'))
+    @requires_permission(('iam:user_role:admin_read', 'iam:user:admin_read'))
     async def get_role_members(self, role_id: RoleId, data: GetRoleMembersIn,
                                current_user: CurrentUser) -> PageResult[RoleMemberOut]:
         """角色成员（未删除分配，含自助停用）；数据范围/关键字交由用户检索。"""
@@ -171,7 +171,7 @@ class UserRoleApplicationService:
             ],
         )
 
-    @requires_permission(('iam:user_role:assign', 'iam:user:read'))
+    @requires_permission(('iam:user_role:admin_assign', 'iam:user:admin_read'))
     async def get_role_candidates(self, role_id: RoleId, data: GetRoleCandidatesIn,
                                   current_user: CurrentUser) -> PageResult[RoleCandidateUserOut]:
         """分页候选用户 + 每行 selected 标记（数据范围在用户检索侧过滤）。"""

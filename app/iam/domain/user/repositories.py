@@ -74,3 +74,8 @@ class UserRepository(BaseRepository[UserId, User]):
     @abstractmethod
     async def search(self, search_by: SearchUser, page_size: int, page: int, scope: DataScopeSpec) -> PageResult[
         User]: ...
+
+    @abstractmethod
+    async def search_directory(self, keyword: str | None, page_size: int, page: int) -> PageResult[User]:
+        """用户侧目录：未删 ACTIVE；keyword 只匹配 username / nickname；不接数据范围。"""
+        ...

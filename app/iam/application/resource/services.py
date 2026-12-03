@@ -139,7 +139,7 @@ class ResourceApplicationService:
             await self._publish(ids)
 
     # ---------------- 后台补充：资源 ----------------
-    @requires_permission('iam:resource:create')
+    @requires_permission('iam:resource:admin_create')
     async def create_resource(self, data: CreateResourceIn, current_user: CurrentUser,
                               request_meta: RequestMeta | None = None) -> ResourceOut:
         async with self.in_transaction():
@@ -171,7 +171,7 @@ class ResourceApplicationService:
             )
         return _resource_out(resource, await self.audit_service.build(resource))
 
-    @requires_permission('iam:resource:update')
+    @requires_permission('iam:resource:admin_update')
     async def update_resource(self, data: UpdateResourceIn, current_user: CurrentUser,
                               request_meta: RequestMeta | None = None) -> None:
         status_changed = False
@@ -203,7 +203,7 @@ class ResourceApplicationService:
         if status_changed:
             await self._publish(p.id for p in resource.permissions)
 
-    @requires_permission('iam:resource:update')
+    @requires_permission('iam:resource:admin_update')
     async def set_resource_status(self, resource_id: ResourceId, status: StatusEnum,
                                   current_user: CurrentUser, request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
@@ -225,7 +225,7 @@ class ResourceApplicationService:
             )
         await self._publish(p.id for p in resource.permissions)
 
-    @requires_permission('iam:resource:delete')
+    @requires_permission('iam:resource:admin_delete')
     async def delete_resource(self, resource_id: ResourceId, current_user: CurrentUser,
                               request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
@@ -251,7 +251,7 @@ class ResourceApplicationService:
             )
         await self._publish(p.id for p in resource.permissions)
 
-    @requires_permission('iam:resource:delete')
+    @requires_permission('iam:resource:admin_restore')
     async def restore_resource(self, resource_id: ResourceId, current_user: CurrentUser,
                                request_meta: RequestMeta | None = None) -> None:
         """恢复资源，只复活**随资源一起被删**的权限。
@@ -288,7 +288,7 @@ class ResourceApplicationService:
             )
         await self._publish(restored_ids)
 
-    @requires_permission('iam:resource:hard_delete')
+    @requires_permission('iam:resource:admin_hard_delete')
     async def hard_delete_resource(self, resource_id: ResourceId, current_user: CurrentUser,
                                    request_meta: RequestMeta | None = None) -> None:
         """彻底删除（物理）——只允许对已软删行做；SYSTEM 墓碑也可清理，级联清角色引用。"""
@@ -320,7 +320,7 @@ class ResourceApplicationService:
         await self._publish(permission_ids, affected_user_ids=affected_user_ids)
 
     # ---------------- 后台补充：权限 ----------------
-    @requires_permission('iam:permission:create')
+    @requires_permission('iam:permission:admin_create')
     async def create_permission(self, data: CreatePermissionIn,
                                 current_user: CurrentUser, request_meta: RequestMeta | None = None) -> PermissionOut:
         async with self.in_transaction():
@@ -352,7 +352,7 @@ class ResourceApplicationService:
         return _permission_out(
             resource, permission, await self.audit_service.build(permission))
 
-    @requires_permission('iam:permission:update')
+    @requires_permission('iam:permission:admin_update')
     async def update_permission(self, data: UpdatePermissionIn, current_user: CurrentUser,
                                 request_meta: RequestMeta | None = None) -> None:
         status_changed = False
@@ -386,7 +386,7 @@ class ResourceApplicationService:
         if status_changed:
             await self._publish([permission.id])
 
-    @requires_permission('iam:permission:update')
+    @requires_permission('iam:permission:admin_update')
     async def set_permission_status(self, permission_id: PermissionId, status: StatusEnum,
                                     current_user: CurrentUser, request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
@@ -413,7 +413,7 @@ class ResourceApplicationService:
             )
         await self._publish([permission_id])
 
-    @requires_permission('iam:permission:delete')
+    @requires_permission('iam:permission:admin_delete')
     async def delete_permission(self, permission_id: PermissionId,
                                 current_user: CurrentUser, request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
@@ -440,7 +440,7 @@ class ResourceApplicationService:
             )
         await self._publish([permission_id])
 
-    @requires_permission('iam:permission:delete')
+    @requires_permission('iam:permission:admin_restore')
     async def restore_permission(self, permission_id: PermissionId,
                                  current_user: CurrentUser, request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
@@ -468,7 +468,7 @@ class ResourceApplicationService:
             )
         await self._publish([permission_id])
 
-    @requires_permission('iam:permission:hard_delete')
+    @requires_permission('iam:permission:admin_hard_delete')
     async def hard_delete_permission(self, permission_id: PermissionId,
                                      current_user: CurrentUser, request_meta: RequestMeta | None = None) -> None:
         """彻底删除（物理）——只允许对已软删行做；SYSTEM 墓碑也可清理，级联清角色引用。"""
@@ -499,7 +499,7 @@ class ResourceApplicationService:
         await self._publish([permission_id], affected_user_ids=affected_user_ids)
 
     # ---------------- 读取 ----------------
-    @requires_permission(('iam:resource:read', 'iam:permission:read'), 'iam:role:read')
+    @requires_permission(('iam:resource:admin_read', 'iam:permission:admin_read'), 'iam:role:admin_read')
     async def get_catalog(self, current_user: CurrentUser) -> CatalogOut:
         """返回「模块 → 资源 → 权限」三级结构（装配聚合 + 内存分组，无 N+1）。
 
@@ -529,7 +529,7 @@ class ResourceApplicationService:
             ))
         return CatalogOut(modules=list(modules.values()))
 
-    @requires_permission('iam:resource:read', 'iam:permission:read')
+    @requires_permission('iam:resource:admin_read', 'iam:permission:admin_read')
     async def get_resources(self, current_user: CurrentUser,
                             status: StatusEnum | None = None,
                             deleted: bool = False,
@@ -549,7 +549,7 @@ class ResourceApplicationService:
             )))
         return items
 
-    @requires_permission('iam:permission:read', 'iam:resource:read')
+    @requires_permission('iam:permission:admin_read', 'iam:resource:admin_read')
     async def get_permissions(self, current_user: CurrentUser,
                               deleted: bool = False) -> list[PermissionListItemOut]:
         """扁平权限列表（含所属资源 + 审计）。

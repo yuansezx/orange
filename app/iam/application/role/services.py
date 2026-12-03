@@ -77,7 +77,7 @@ class RoleApplicationService:
         self.event_bus = event_bus
 
     # ---------------- 写 ----------------
-    @requires_permission('iam:role:create')
+    @requires_permission('iam:role:admin_create')
     async def create_role(self, data: CreateRoleIn, current_user: CurrentUser,
                           request_meta: RequestMeta | None = None) -> Role:
         async with self.in_transaction():
@@ -119,7 +119,7 @@ class RoleApplicationService:
             )
             return role
 
-    @requires_permission('iam:role:update')
+    @requires_permission('iam:role:admin_update')
     async def update_role(self, data: UpdateRoleIn, current_user: CurrentUser,
                           request_meta: RequestMeta | None = None) -> None:
         """整体替换角色（PUT 语义）：属性 / 权限集 / 数据范围部门集一次提交，单事务原子。
@@ -180,7 +180,7 @@ class RoleApplicationService:
         # 整体替换：名称/权限/数据范围变更都影响持有者快照（多清无害）
         await self.event_bus.publish(RoleChanged(id=EventId.new(), role_id=role.id))
 
-    @requires_permission('iam:role:update')
+    @requires_permission('iam:role:admin_update')
     async def set_role_status(self, role_id: RoleId, status: StatusEnum,
                               current_user: CurrentUser, request_meta: RequestMeta | None = None) -> None:
         """统一启用/停用入口——与整体更新共用加载/鉴权/状态变更逻辑。"""
@@ -202,7 +202,7 @@ class RoleApplicationService:
             )
         await self.event_bus.publish(RoleChanged(id=EventId.new(), role_id=role_id))
 
-    @requires_permission('iam:role:delete')
+    @requires_permission('iam:role:admin_delete')
     async def delete_role(self, role_id: RoleId, current_user: CurrentUser,
                           request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
@@ -223,10 +223,10 @@ class RoleApplicationService:
             )
         await self.event_bus.publish(RoleChanged(id=EventId.new(), role_id=role_id))
 
-    @requires_permission('iam:role:delete')
+    @requires_permission('iam:role:admin_restore')
     async def restore_role(self, role_id: RoleId, current_user: CurrentUser,
                            request_meta: RequestMeta | None = None) -> None:
-        """从回收站恢复（复用 `delete` 权限码）；权限集/部门集软删时未动，原样带回。"""
+        """从回收站恢复（独立 `admin_restore` 权限码）；权限集/部门集软删时未动，原样带回。"""
         async with self.in_transaction():
             role = await self._load_any(role_id)
             if not role.is_deleted:
@@ -247,7 +247,7 @@ class RoleApplicationService:
         # 恢复即重新授出该角色的权限，持有者快照需重解析
         await self.event_bus.publish(RoleChanged(id=EventId.new(), role_id=role_id))
 
-    @requires_permission('iam:role:hard_delete')
+    @requires_permission('iam:role:admin_hard_delete')
     async def hard_delete_role(self, role_id: RoleId, current_user: CurrentUser,
                                request_meta: RequestMeta | None = None) -> None:
         """彻底删除（物理）——只允许对已软删角色做；级联清用户角色分配。"""
@@ -278,14 +278,14 @@ class RoleApplicationService:
             id=EventId.new(), role_id=role_id, affected_user_ids=affected_user_ids))
 
     # ---------------- 读 ----------------
-    @requires_permission('iam:role:read')
+    @requires_permission('iam:role:admin_read')
     async def get_role(self, role_id: RoleId, current_user: CurrentUser) -> RoleOut:
         role = await self.role_repo.get(role_id, include_deleted=True)
         if role is None:  # 读不惧已删（回收站要能看）
             raise RoleNotFoundException(f'角色不存在：{role_id}')
         return _to_out(role)
 
-    @requires_permission('iam:role:read')
+    @requires_permission('iam:role:admin_read')
     async def get_roles(self, data: GetRolesIn,
                         current_user: CurrentUser) -> PageResult[RoleListItemOut]:
         page = await self.role_repo.search(
@@ -298,7 +298,7 @@ class RoleApplicationService:
             items.append(RoleListItemOut(**fields))
         return PageResult(page=page.page, page_size=page.page_size, total=page.total, data=items)
 
-    @requires_permission('iam:role:read')
+    @requires_permission('iam:role:admin_read')
     async def get_role_detail(self, role_id: RoleId, current_user: CurrentUser) -> RoleDetailOut:
         role = await self.role_repo.get(role_id, include_deleted=True)
         if role is None:  # 读不惧已删（回收站要能看）

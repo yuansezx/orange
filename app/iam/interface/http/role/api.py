@@ -32,10 +32,10 @@ from app.iam.interface.http.role.schemas import (
 )
 from app.iam.interface.http.schemas import UpdateStatusReq
 
-role_router = APIRouter(prefix='/roles', tags=['角色'])
+admin_role_router = APIRouter(prefix='/roles', tags=['角色'])
 
 
-@role_router.post('', response_model=RoleResp, status_code=status.HTTP_201_CREATED, summary='创建角色')
+@admin_role_router.post('', response_model=RoleResp, status_code=status.HTTP_201_CREATED, summary='创建角色')
 async def create_role(
     body: CreateRoleReq,
     current_user: CurrentUser = Depends(get_current_user),
@@ -51,7 +51,7 @@ async def create_role(
     )
 
 
-@role_router.get('', response_model=PageResult[RoleListItemResp], summary='角色列表（含审计，分页）')
+@admin_role_router.get('', response_model=PageResult[RoleListItemResp], summary='角色列表（含审计，分页）')
 async def list_roles(
     filters: Annotated[GetRolesReq, Query()],
     current_user: CurrentUser = Depends(get_current_user),
@@ -66,7 +66,7 @@ async def list_roles(
     )
 
 
-@role_router.get('/{role_id}', response_model=RoleResp, summary='角色详情')
+@admin_role_router.get('/{role_id}', response_model=RoleResp, summary='角色详情')
 async def get_role(
     role_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
@@ -76,7 +76,7 @@ async def get_role(
     return RoleResp.model_validate(detail, from_attributes=True)
 
 
-@role_router.get('/{role_id}/detail', response_model=RoleDetailResp, summary='角色详情（含审计）')
+@admin_role_router.get('/{role_id}/detail', response_model=RoleDetailResp, summary='角色详情（含审计）')
 async def get_role_detail(
     role_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
@@ -86,7 +86,7 @@ async def get_role_detail(
     return RoleDetailResp.model_validate(detail, from_attributes=True)
 
 
-@role_router.get('/{role_id}/users', response_model=PageResult[RoleMemberResp],
+@admin_role_router.get('/{role_id}/users', response_model=PageResult[RoleMemberResp],
                  summary='角色成员（分页只读）')
 async def get_role_members(
     role_id: UUID,
@@ -104,7 +104,7 @@ async def get_role_members(
     )
 
 
-@role_router.get('/{role_id}/candidates', response_model=PageResult[RoleCandidateUserResp],
+@admin_role_router.get('/{role_id}/candidates', response_model=PageResult[RoleCandidateUserResp],
                  summary='角色成员候选（分页 + selected 标记）')
 async def get_role_candidates(
     role_id: UUID,
@@ -122,7 +122,7 @@ async def get_role_candidates(
     )
 
 
-@role_router.patch('/{role_id}/users', status_code=status.HTTP_204_NO_CONTENT,
+@admin_role_router.patch('/{role_id}/users', status_code=status.HTTP_204_NO_CONTENT,
                    summary='管理角色成员（增量）')
 async def patch_role_users(
     role_id: UUID,
@@ -135,7 +135,7 @@ async def patch_role_users(
         RoleId(role_id), body.add_user_ids, body.remove_user_ids, current_user, request_meta)
 
 
-@role_router.put('/{role_id}', status_code=status.HTTP_204_NO_CONTENT, summary='更新角色')
+@admin_role_router.put('/{role_id}', status_code=status.HTTP_204_NO_CONTENT, summary='更新角色')
 async def update_role(
     role_id: UUID,
     body: UpdateRoleReq,
@@ -147,7 +147,7 @@ async def update_role(
     await role_app_service.update_role(data, current_user, request_meta)
 
 
-@role_router.put('/{role_id}/status', status_code=status.HTTP_204_NO_CONTENT,
+@admin_role_router.put('/{role_id}/status', status_code=status.HTTP_204_NO_CONTENT,
                  summary='启用/停用角色')
 async def set_role_status(
     role_id: UUID,
@@ -160,7 +160,7 @@ async def set_role_status(
         RoleId(role_id), body.status, current_user, request_meta)
 
 
-@role_router.delete('/{role_id}', status_code=status.HTTP_204_NO_CONTENT, summary='删除角色（软删）')
+@admin_role_router.delete('/{role_id}', status_code=status.HTTP_204_NO_CONTENT, summary='删除角色（软删）')
 async def delete_role(
     role_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
@@ -170,7 +170,7 @@ async def delete_role(
     await role_app_service.delete_role(RoleId(role_id), current_user, request_meta)
 
 
-@role_router.post('/{role_id}/restore', status_code=status.HTTP_204_NO_CONTENT, summary='恢复角色')
+@admin_role_router.post('/{role_id}/restore', status_code=status.HTTP_204_NO_CONTENT, summary='恢复角色')
 async def restore_role(
     role_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
@@ -180,7 +180,7 @@ async def restore_role(
     await role_app_service.restore_role(RoleId(role_id), current_user, request_meta)
 
 
-@role_router.delete('/{role_id}/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
+@admin_role_router.delete('/{role_id}/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
                     summary='彻底删除角色（物理，仅限已删）')
 async def hard_delete_role(
     role_id: UUID,

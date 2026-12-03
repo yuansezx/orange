@@ -1,4 +1,4 @@
-"""用户 CRUD 路由（create / list / update / delete）+ 回收站（restore / hard-delete）。
+"""用户路由：用户侧目录/自助（`/users`）+ 管理侧 CRUD/回收站（`/admin/users`）。
 
 鉴权：功能权限由应用服务（@requires_permission）判定，数据权限由服务内 access service 判定；
 接口层只 `Depends(get_current_user)` 提取身份。
@@ -32,6 +32,7 @@ from app.iam.interface.http.user.schemas import (
     CreateUserReq,
     CreateUserResp,
     CurrentUserResp,
+    GetUserDirectoryReq,
     GetUsersReq,
     MyProfileResp,
     MySessionResp,
@@ -42,11 +43,13 @@ from app.iam.interface.http.user.schemas import (
     UpdateMyProfileReq,
     UpdateUserReq,
     UserDetailResp,
+    UserDirectoryItemResp,
     UserListItemResp,
     UserResp,
 )
 
-user_router = APIRouter(prefix='/users', tags=['用户'])
+user_router = APIRouter(prefix='/users', tags=['用户目录'])
+admin_user_router = APIRouter(prefix='/users', tags=['用户管理'])
 
 
 def _profile_resp(profile: MyProfileOut) -> MyProfileResp:
@@ -57,7 +60,24 @@ def _profile_resp(profile: MyProfileOut) -> MyProfileResp:
     )
 
 
-@user_router.post('', response_model=CreateUserResp, status_code=status.HTTP_201_CREATED, summary='创建用户')
+@user_router.get('', response_model=PageResult[UserDirectoryItemResp],
+                 summary='用户目录（最小字段）')
+async def list_user_directory(
+    filters: Annotated[GetUserDirectoryReq, Query()],
+    current_user: CurrentUser = Depends(get_current_user),
+    user_app_service: UserApplicationService = Depends(get_user_app_service),
+) -> PageResult[UserDirectoryItemResp]:
+    """用户侧目录：未删 ACTIVE，返回 id / username / nickname；不接 data_scope。"""
+    page = await user_app_service.get_user_directory(filters, current_user)
+    return PageResult[UserDirectoryItemResp](
+        page=page.page,
+        page_size=page.page_size,
+        total=page.total,
+        data=[UserDirectoryItemResp(**item.model_dump()) for item in (page.data or [])],
+    )
+
+
+@admin_user_router.post('', response_model=CreateUserResp, status_code=status.HTTP_201_CREATED, summary='创建用户')
 async def create_user(
     body: CreateUserReq,
     current_user: CurrentUser = Depends(get_current_user),
@@ -72,7 +92,7 @@ async def create_user(
     )
 
 
-@user_router.get('', response_model=PageResult[UserListItemResp], summary='用户列表（含审计）')
+@admin_user_router.get('', response_model=PageResult[UserListItemResp], summary='用户列表（含审计）')
 async def list_users(
     filters: Annotated[GetUsersReq, Query()],
     current_user: CurrentUser = Depends(get_current_user),
@@ -189,7 +209,7 @@ async def revoke_my_sessions(
         set(body.session_ids), current_user, current_session_id, request_meta)
 
 
-@user_router.get('/{user_id}/detail', response_model=UserDetailResp,
+@admin_user_router.get('/{user_id}/detail', response_model=UserDetailResp,
                  summary='用户详情（含审计 / 部门 / 角色）')
 async def get_user_detail(
     user_id: UUID,
@@ -200,7 +220,7 @@ async def get_user_detail(
     return UserDetailResp(**detail.model_dump())
 
 
-@user_router.put('/{user_id}', response_model=UserResp, summary='更新用户')
+@admin_user_router.put('/{user_id}', response_model=UserResp, summary='更新用户')
 async def update_user(
     user_id: UUID,
     body: UpdateUserReq,
@@ -214,7 +234,7 @@ async def update_user(
     return UserResp.model_validate(user, from_attributes=True)
 
 
-@user_router.patch('/{user_id}/roles', status_code=status.HTTP_204_NO_CONTENT,
+@admin_user_router.patch('/{user_id}/roles', status_code=status.HTTP_204_NO_CONTENT,
                    summary='管理用户角色（增量）')
 async def patch_user_roles(
     user_id: UUID,
@@ -227,7 +247,7 @@ async def patch_user_roles(
         UserId(user_id), body.add_role_ids, body.remove_role_ids, current_user, request_meta)
 
 
-@user_router.put('/{user_id}/status', status_code=status.HTTP_204_NO_CONTENT,
+@admin_user_router.put('/{user_id}/status', status_code=status.HTTP_204_NO_CONTENT,
                  summary='启用/停用用户')
 async def set_user_status(
     user_id: UUID,
@@ -240,7 +260,7 @@ async def set_user_status(
         UserId(user_id), body.status, current_user, request_meta)
 
 
-@user_router.put('/{user_id}/password', response_model=ResetPasswordResp,
+@admin_user_router.put('/{user_id}/password', response_model=ResetPasswordResp,
                  summary='重置用户密码')
 async def reset_user_password(
     user_id: UUID,
@@ -254,7 +274,7 @@ async def reset_user_password(
     return ResetPasswordResp(temporary_password=temporary_password)
 
 
-@user_router.delete('/{user_id}', status_code=status.HTTP_204_NO_CONTENT, summary='删除用户（软删）')
+@admin_user_router.delete('/{user_id}', status_code=status.HTTP_204_NO_CONTENT, summary='删除用户（软删）')
 async def delete_user(
     user_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
@@ -264,7 +284,7 @@ async def delete_user(
     await user_app_service.delete_user(UserId(user_id), current_user, request_meta)
 
 
-@user_router.post('/{user_id}/restore', status_code=status.HTTP_204_NO_CONTENT, summary='恢复用户')
+@admin_user_router.post('/{user_id}/restore', status_code=status.HTTP_204_NO_CONTENT, summary='恢复用户')
 async def restore_user(
     user_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
@@ -274,7 +294,7 @@ async def restore_user(
     await user_app_service.restore_user(UserId(user_id), current_user, request_meta)
 
 
-@user_router.delete('/{user_id}/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
+@admin_user_router.delete('/{user_id}/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
                     summary='彻底删除用户（物理，仅限已删）')
 async def hard_delete_user(
     user_id: UUID,

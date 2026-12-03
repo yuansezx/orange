@@ -88,7 +88,7 @@ viewer.dept_chain = { viewer.dept_id } ∪ viewer.dept_ancestors
 
 管理侧与用户侧是**两组独立入口**，不要用同一个端点加 `as_admin` / `scope=all` 之类的开关切换行策略。
 
-- 独立权限码：`manage_read`、`manage_restore`、`manage_hard_delete` 等；
+- 独立权限码：`admin_read`、`admin_restore`、`admin_hard_delete` 等（管理侧统一 `admin_*`）；
 - 行范围：`data_scope`，不读 `visibility`；
 - 认证来源：仅交互式会话（API Key 不可执行管理动作）；
 - 治理写动作：写审计（恢复 / 彻底删除等）。
@@ -151,7 +151,7 @@ get_dept_refs(dept_ids)   # id / name
 - `app/tools/infrastructure/persistence/tortoise/postgres/repositories/task.py`：
   `_visible_filter` / `get_all_visible` / `count_visible`
 - `app/tools/application/task/services.py`：`get_page` 的 `shared_only` 过滤与 owner/dept 装配
-- `app/tools/application/task_management/services.py`：管理侧 `data_scope` + `manage_*`
+- `app/tools/application/task_management/services.py`：管理侧 `data_scope` + `admin_*`（tools 当前仍为 `manage_*`，待迁移）
 - `app/tools/infrastructure/adapters/directory_adapter.py`：iam 批量引用防腐层
 
 前端：

@@ -93,15 +93,15 @@ class DeptApplicationService:
         self.event_bus = event_bus
 
     # ---------------- 读 ----------------
-    @requires_permission('iam:dept:read')
+    @requires_permission('iam:dept:admin_read')
     async def get_dept_tree(self, current_user: CurrentUser) -> list[DeptTreeNode]:
         return _build_tree(await self._visible_depts(current_user))
 
     async def get_visible_depts(self, current_user: CurrentUser) -> list[MyDeptNode]:
-        """当前用户数据范围内的精简部门树（登录即可，不要求 `iam:dept:read`）。"""
+        """当前用户数据范围内的精简部门树（登录即可，不要求管理码）。"""
         return _build_minimal_tree(await self._visible_depts(current_user))
 
-    @requires_permission('iam:dept:read')
+    @requires_permission('iam:dept:admin_read')
     async def get_depts(self, filters: GetDeptsIn,
                         current_user: CurrentUser) -> list[DeptListItemOut]:
         depts = await self._visible_depts(current_user, filters.status, filters.deleted)
@@ -114,14 +114,14 @@ class DeptApplicationService:
             items.append(DeptListItemOut(**fields))
         return items
 
-    @requires_permission('iam:dept:read')
+    @requires_permission('iam:dept:admin_read')
     async def get_dept(self, dept_id: DeptId, current_user: CurrentUser) -> DeptOut:
         dept = await self._load_any(dept_id)
         if not await self.dept_access_service.can_access(dept.id, current_user):
             raise PermissionDeniedException('无权访问该部门')
         return _to_out(dept)
 
-    @requires_permission('iam:dept:read')
+    @requires_permission('iam:dept:admin_read')
     async def get_dept_detail(self, dept_id: DeptId, current_user: CurrentUser) -> DeptDetailOut:
         dept = await self._load_any(dept_id)
         if not await self.dept_access_service.can_access(dept.id, current_user):
@@ -141,7 +141,7 @@ class DeptApplicationService:
         )
 
     # ---------------- 写 ----------------
-    @requires_permission('iam:dept:create')
+    @requires_permission('iam:dept:admin_create')
     async def create_dept(self, data: CreateDeptIn, current_user: CurrentUser,
                           request_meta: RequestMeta | None = None) -> Dept:
         async with self.in_transaction():
@@ -179,7 +179,7 @@ class DeptApplicationService:
         await self._notify_structure_changed(parent_chain(parent))
         return dept
 
-    @requires_permission('iam:dept:update')
+    @requires_permission('iam:dept:admin_update')
     async def update_dept(self, data: UpdateDeptIn, current_user: CurrentUser,
                           request_meta: RequestMeta | None = None) -> Dept:
         affected: set[DeptId] = set()
@@ -254,7 +254,7 @@ class DeptApplicationService:
         await self._notify_structure_changed(affected)
         return dept
 
-    @requires_permission('iam:dept:update')
+    @requires_permission('iam:dept:admin_update')
     async def set_dept_status(self, dept_id: DeptId, status: StatusEnum,
                               current_user: CurrentUser, request_meta: RequestMeta | None = None) -> None:
         """统一启用/停用入口——与更新共用 `_cascade_status`（停用子树 / 启用祖先）。"""
@@ -276,7 +276,7 @@ class DeptApplicationService:
             )
         # 状态变化不影响结构与数据范围，不发结构事件
 
-    @requires_permission('iam:dept:delete')
+    @requires_permission('iam:dept:admin_delete')
     async def delete_dept(self, dept_id: DeptId, current_user: CurrentUser,
                           request_meta: RequestMeta | None = None) -> None:
         """删除部门 = **级联软删整棵子树**（不允许「只删父、留子」）。
@@ -312,10 +312,10 @@ class DeptApplicationService:
             )
         await self._notify_structure_changed(parent_chain(parent))
 
-    @requires_permission('iam:dept:delete')
+    @requires_permission('iam:dept:admin_restore')
     async def restore_dept(self, dept_id: DeptId, current_user: CurrentUser,
                            request_meta: RequestMeta | None = None) -> None:
-        """从回收站恢复（复用 `delete` 权限码）。
+        """从回收站恢复（独立 `admin_restore` 权限码）。
 
         只恢复自身；**父部门已删时拒绝**（提示先恢复父），以维持「父已删 ⇒ 子必删」。
         若恢复后自身为 ACTIVE 但祖先链上存在停用/已删部门，则**自身落为 DISABLED**——
@@ -346,7 +346,7 @@ class DeptApplicationService:
             )
         await self._notify_structure_changed(parent_chain(parent))
 
-    @requires_permission('iam:dept:hard_delete')
+    @requires_permission('iam:dept:admin_hard_delete')
     async def hard_delete_dept(self, dept_id: DeptId, current_user: CurrentUser,
                                request_meta: RequestMeta | None = None) -> None:
         """彻底删除（物理）——只允许对已软删部门做，**级联整棵子树**。

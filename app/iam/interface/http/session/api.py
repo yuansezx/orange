@@ -16,10 +16,10 @@ from app.iam.interface.http.session.schemas import (
     SessionResp,
 )
 
-session_router = APIRouter(prefix='/sessions', tags=['在线会话'])
+admin_session_router = APIRouter(prefix='/sessions', tags=['在线会话'])
 
 
-@session_router.get('', response_model=list[SessionResp], summary='在线会话列表')
+@admin_session_router.get('', response_model=list[SessionResp], summary='在线会话列表')
 async def list_sessions(
     current_user: CurrentUser = Depends(get_current_user),
     app_service: CurrentUserApplicationService = Depends(get_current_user_app_service),
@@ -28,7 +28,7 @@ async def list_sessions(
     return [SessionResp(**s.model_dump()) for s in sessions]
 
 
-@session_router.delete('/{user_id}', status_code=status.HTTP_204_NO_CONTENT,
+@admin_session_router.delete('/{user_id}', status_code=status.HTTP_204_NO_CONTENT,
                        summary='踢下线（指定会话）')
 async def revoke_sessions(
     user_id: UUID,
@@ -41,7 +41,7 @@ async def revoke_sessions(
         UserId(user_id), body.session_ids, current_user, request_meta)
 
 
-@session_router.delete('', status_code=status.HTTP_204_NO_CONTENT,
+@admin_session_router.delete('', status_code=status.HTTP_204_NO_CONTENT,
                        summary='踢下线（多个用户的全部会话）')
 async def revoke_users(
     body: RevokeUsersReq,

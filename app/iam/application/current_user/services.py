@@ -178,7 +178,7 @@ class CurrentUserApplicationService:
                 current_user=current_user, request_meta=request_meta)
         return removed
 
-    @requires_permission('iam:current_user:read_sessions')
+    @requires_permission('iam:current_user:admin_read_sessions')
     async def list_sessions(self, current_user: CurrentUser) -> list[SessionOut]:
         sessions = await self.session_manager.get_all()
         names = await self._resolve_user_names({s.user_id for s in sessions})
@@ -186,7 +186,7 @@ class CurrentUserApplicationService:
         result.sort(key=lambda s: s.login_at, reverse=True)
         return result
 
-    @requires_permission('iam:current_user:revoke_sessions')
+    @requires_permission('iam:current_user:admin_revoke_sessions')
     async def revoke_sessions(self, user_id: UserId, session_ids: list[str] | set[str],
                               current_user: CurrentUser,
                               request_meta: RequestMeta | None = None) -> int:
@@ -203,7 +203,7 @@ class CurrentUserApplicationService:
                 current_user=current_user, request_meta=request_meta)
         return removed
 
-    @requires_permission('iam:current_user:revoke_users')
+    @requires_permission('iam:current_user:admin_revoke_users')
     async def revoke_users(self, user_ids: list[UserId] | set[UserId],
                            current_user: CurrentUser,
                            request_meta: RequestMeta | None = None) -> int:

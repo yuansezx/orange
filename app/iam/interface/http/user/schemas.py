@@ -11,10 +11,12 @@ from app.iam.application.common.dto import DeptRefOut
 from app.iam.application.current_user.dto import MySessionOut
 from app.iam.application.user.dto import (
     CreateUserIn,
+    GetUserDirectoryIn,
     GetUsersIn,
     RoleRefOut,
     UpdateMyProfileIn,
     UserDetailOut,
+    UserDirectoryItemOut,
     UserListItemOut,
     UserOut,
 )
@@ -45,6 +47,14 @@ class PatchUserRolesReq(BaseModel):
 
 class GetUsersReq(GetUsersIn):
     """用户列表查询参数——线格式同 DTO（时间 start/end 各自可选）。"""
+
+
+class GetUserDirectoryReq(GetUserDirectoryIn):
+    """用户目录查询参数——最小字段、只匹配 username / nickname。"""
+
+
+class UserDirectoryItemResp(UserDirectoryItemOut):
+    """用户目录项响应。"""
 
 
 class UserResp(UserOut):

@@ -32,12 +32,14 @@ from app.iam.application.dept.exceptions import (
 from app.iam.application.user.ports import AvatarStoragePort, StoredAvatar
 from app.iam.application.user.dto import (
     CreateUserIn,
+    GetUserDirectoryIn,
     GetUsersIn,
     MyProfileOut,
     RoleRefOut,
     UpdateMyProfileIn,
     UpdateUserIn,
     UserDetailOut,
+    UserDirectoryItemOut,
     UserListItemOut,
     UserOut,
 )
@@ -130,7 +132,7 @@ class UserApplicationService:
         async with self.in_transaction():
             await self.user_repo.create(user)
 
-    @requires_permission('iam:user:read')
+    @requires_permission('iam:user:admin_read')
     async def get_users(self, data: GetUsersIn,
                         current_user: CurrentUser) -> PageResult[UserListItemOut]:
         # 数据范围直接读当前用户快照里已解析的规约，仓储只翻译
@@ -147,6 +149,21 @@ class UserApplicationService:
         return PageResult(page=page.page, page_size=page.page_size, total=page.total, data=items)
 
     @requires_permission('iam:user:read')
+    async def get_user_directory(self, data: GetUserDirectoryIn,
+                                 current_user: CurrentUser) -> PageResult[UserDirectoryItemOut]:
+        """用户侧目录：最小字段、全组织未删 ACTIVE；不接 data_scope。"""
+        page = await self.user_repo.search_directory(
+            data.keyword, data.page_size, data.page)
+        return PageResult(
+            page=page.page,
+            page_size=page.page_size,
+            total=page.total,
+            data=[UserDirectoryItemOut(
+                id=u.id, username=u.username, nickname=u.nickname or u.username)
+                for u in (page.data or [])],
+        )
+
+    @requires_permission('iam:user:admin_read')
     async def get_user_detail(self, user_id: UserId,
                               current_user: CurrentUser) -> UserDetailOut:
         """用户详情——读不惧已删（回收站可见）：数据 + 审计 + 部门引用 + 已分配角色。"""
@@ -291,11 +308,11 @@ class UserApplicationService:
         await self.event_bus.publish(UserChanged(id=EventId.new(), user_id=user.id))
         return await self._build_my_profile(user)
 
-    @requires_permission('iam:user:create')
+    @requires_permission('iam:user:admin_create')
     async def create_user_by_admin(self, data: CreateUserIn, current_user: CurrentUser,
                                    request_meta: RequestMeta | None = None) -> tuple[User, str | None]:
         # 建用户与授权是两种能力：带初始角色时要求独立的 assign 权限
-        if data.role_ids and not current_user.has_permission('iam:user_role:assign'):
+        if data.role_ids and not current_user.has_permission('iam:user_role:admin_assign'):
             raise PermissionDeniedException('缺少分配角色的权限')
 
         # 用户唯一性检验
@@ -361,7 +378,7 @@ class UserApplicationService:
             await self.event_bus.publish(UserRolesChanged(id=EventId.new(), user_id=user.id))
         return user, temporary_password
 
-    @requires_permission('iam:user:update')
+    @requires_permission('iam:user:admin_update')
     async def update_user(self, data: UpdateUserIn, current_user: CurrentUser,
                           request_meta: RequestMeta | None = None) -> User:
         user = await self._load_accessible(data.id, current_user)
@@ -425,7 +442,7 @@ class UserApplicationService:
             },
         )
 
-    @requires_permission('iam:user:update')
+    @requires_permission('iam:user:admin_update')
     async def set_user_status(self, user_id: UserId, status: StatusEnum,
                               current_user: CurrentUser, request_meta: RequestMeta | None = None) -> None:
         """统一启用/停用入口——与 `update_user` 共用加载/鉴权/状态变更逻辑。"""
@@ -447,7 +464,7 @@ class UserApplicationService:
             )
         await self.event_bus.publish(UserChanged(id=EventId.new(), user_id=user_id))
 
-    @requires_permission('iam:user:update')
+    @requires_permission('iam:user:admin_update')
     async def reset_user_password(self, user_id: UserId, new_password: str | None,
                                   current_user: CurrentUser,
                                   request_meta: RequestMeta | None = None) -> str | None:
@@ -482,7 +499,7 @@ class UserApplicationService:
         await self.current_user_repo.evict(user.id)
         return temporary_password
 
-    @requires_permission('iam:user:delete')
+    @requires_permission('iam:user:admin_delete')
     async def delete_user(self, user_id: UserId, current_user: CurrentUser,
                           request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
@@ -503,10 +520,10 @@ class UserApplicationService:
             )
         await self.event_bus.publish(UserChanged(id=EventId.new(), user_id=user_id))
 
-    @requires_permission('iam:user:delete')
+    @requires_permission('iam:user:admin_restore')
     async def restore_user(self, user_id: UserId, current_user: CurrentUser,
                            request_meta: RequestMeta | None = None) -> None:
-        """从回收站恢复（复用 `delete` 权限码）。"""
+        """从回收站恢复（独立 `admin_restore` 权限码）。"""
         async with self.in_transaction():
             user = await self._load_any(user_id)
             if not user.is_deleted:
@@ -529,7 +546,7 @@ class UserApplicationService:
             )
         await self.event_bus.publish(UserChanged(id=EventId.new(), user_id=user_id))
 
-    @requires_permission('iam:user:hard_delete')
+    @requires_permission('iam:user:admin_hard_delete')
     async def hard_delete_user(self, user_id: UserId, current_user: CurrentUser,
                                request_meta: RequestMeta | None = None) -> None:
         """彻底删除（物理）——只允许对已软删用户做；级联清悬空引用。"""

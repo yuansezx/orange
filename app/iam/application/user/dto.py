@@ -24,6 +24,20 @@ class GetUsersIn(BaseModel):
     sort_by: UserSortFieldEnum = UserSortFieldEnum.CREATED_AT
     order: SortOrderEnum = SortOrderEnum.DESC
 
+class GetUserDirectoryIn(BaseModel):
+    """用户目录检索：用户侧最小字段；只返回未删 ACTIVE。"""
+    page_size: int
+    page: int
+    keyword: str | None = None                          # 只匹配 username / nickname
+
+
+class UserDirectoryItemOut(BaseModel):
+    """用户目录项——给选择器的最小展示引用，不含审计 / 部门 / 状态。"""
+    id: UserId
+    username: str
+    nickname: str
+
+
 class CreateUserIn(BaseModel):
     username: str
     nickname: str | None = None

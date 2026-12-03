@@ -6,7 +6,7 @@ from tortoise.expressions import Q
 
 from app.core.utils.schemas import PageResult
 from app.iam.domain.current_user.entities import CurrentUser
-from app.iam.domain.shared.enums import DataScopeEnum, SortOrderEnum
+from app.iam.domain.shared.enums import DataScopeEnum, SortOrderEnum, StatusEnum
 from app.iam.domain.shared.value_objects import Email, Phone, UserId, DeptId, DataScopeSpec
 from app.iam.domain.user.entities import User
 from app.iam.domain.user.enums import UserSortFieldEnum, UserTypeEnum
@@ -221,3 +221,17 @@ class UserRepositoryTortoiseImpl(UserRepository):
             f'{prefix}{column}', f'{prefix}id',
         ).offset((page - 1) * page_size).limit(page_size)
         return PageResult(page=page, page_size=page_size, total=total, data=[to_domain(m) for m in rows])
+
+    async def search_directory(self, keyword: str | None, page_size: int,
+                               page: int) -> PageResult[User]:
+        """用户侧目录：未删 ACTIVE；keyword 只匹配 username / nickname；不接数据范围。"""
+        qs = UserModel.filter(
+            deleted_at__isnull=True, status=StatusEnum.ACTIVE)
+        if keyword:
+            qs = qs.filter(
+                Q(username__icontains=keyword) | Q(nickname__icontains=keyword))
+        total = await qs.count()
+        rows = await qs.order_by('username', 'id').offset(
+            (page - 1) * page_size).limit(page_size)
+        return PageResult(page=page, page_size=page_size, total=total,
+                          data=[to_domain(m) for m in rows])
