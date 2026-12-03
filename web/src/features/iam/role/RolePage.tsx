@@ -1,4 +1,4 @@
-import { App } from 'antd'
+import { App, Button, Space } from 'antd'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -29,14 +29,21 @@ interface DialogState {
  */
 export default function RolePage() {
   const [params, setParams] = useSearchParams()
-  const { create, update, remove, setStatus, restore, hardDelete } = useRoleMutations()
+  const {
+    create, update, remove, setStatus, restore, hardDelete,
+    batchRemove, batchRestore, batchHardDelete,
+  } = useRoleMutations()
   const { modal } = App.useApp()
   const { can } = usePermission()
+  const canDelete = can('iam:role:admin_delete')
+  const canRestore = can('iam:role:admin_restore')
+  const canHardDelete = can('iam:role:admin_hard_delete')
   const canReadMembers = can('iam:user_role:admin_read') && can('iam:user:admin_read')
   const canManageMembers = can('iam:user_role:admin_assign') && can('iam:user:admin_read')
   const canViewMembers = canReadMembers
   const [dialog, setDialog] = useState<DialogState>({ open: false, mode: 'create' })
   const [membersTarget, setMembersTarget] = useState<RoleListItem | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
 
   const page = Number(params.get('page') ?? '1') || 1
   const pageSize = Number(params.get('page_size') ?? '10') || 10
@@ -55,9 +62,13 @@ export default function RolePage() {
   }
   const { data, isLoading, error } = useRoles(query)
   const roles = data?.data ?? []
+  // 数据刷新后剔除已不在当前页的选择（如单行删除后），避免批量操作带上过期 id。
+  const activeSelectedIds = selectedIds.filter((id) => roles.some((role) => role.id === id))
 
   /** 改筛选/分页：patch 的键即 URL query 参数名；不带 page 的改动回到第 1 页。 */
   const updateQuery = (patch: Record<string, string | undefined>) => {
+    // 筛选 / 分页 / 回收站切换后清空选择，避免批量操作作用在不可见的行上。
+    setSelectedIds([])
     const next = new URLSearchParams(params)
     for (const [key, value] of Object.entries(patch)) {
       if (value) next.set(key, value)
@@ -131,6 +142,46 @@ export default function RolePage() {
       onOk: () => hardDelete.mutateAsync(role.id),
     })
 
+  const confirmBatchDelete = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量删除 ${activeSelectedIds.length} 个角色？`,
+      content: '角色将进入回收站，可恢复。',
+      okText: '删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await batchRemove.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
+  const confirmBatchRestore = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量恢复 ${activeSelectedIds.length} 个角色？`,
+      content: '恢复后保留删除前的状态。',
+      onOk: async () => {
+        await batchRestore.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
+  const confirmBatchHardDelete = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量彻底删除 ${activeSelectedIds.length} 个角色？`,
+      content: '此操作不可恢复。',
+      okText: '彻底删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await batchHardDelete.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
   const pending = create.isPending || update.isPending
 
   return (
@@ -142,6 +193,24 @@ export default function RolePage() {
         onRecycleModeChange={(next) => updateQuery({ deleted: next ? 'true' : undefined })}
         onCreate={openCreate}
       />
+      {activeSelectedIds.length > 0 && (
+        <Space style={{ marginBottom: 12 }}>
+          <span>已选 {activeSelectedIds.length} 个角色</span>
+          {recycleMode ? (
+            <>
+              {canRestore && (
+                <Button onClick={confirmBatchRestore}>批量恢复</Button>
+              )}
+              {canHardDelete && (
+                <Button danger onClick={confirmBatchHardDelete}>批量彻底删除</Button>
+              )}
+            </>
+          ) : (
+            canDelete && <Button danger onClick={confirmBatchDelete}>批量删除</Button>
+          )}
+          <Button type="link" onClick={() => setSelectedIds([])}>取消选择</Button>
+        </Space>
+      )}
       <Platform
         desktop={
           <RoleTable
@@ -151,6 +220,8 @@ export default function RolePage() {
             total={data?.total ?? 0}
             page={page}
             pageSize={pageSize}
+            selectedRowKeys={activeSelectedIds}
+            onSelectionChange={setSelectedIds}
             recycleMode={recycleMode}
             canViewMembers={!recycleMode && canViewMembers}
             onViewMembers={setMembersTarget}

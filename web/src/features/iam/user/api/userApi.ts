@@ -61,3 +61,18 @@ export function restoreUser(id: string): Promise<void> {
 export function hardDeleteUser(id: string): Promise<void> {
   return del<void>(`${BASE}/${id}/hard-delete`)
 }
+
+/** 批量软删。 */
+export function deleteUsers(ids: string[]): Promise<void> {
+  return del<void>(BASE, { data: { user_ids: ids } })
+}
+
+/** 批量恢复。 */
+export function restoreUsers(ids: string[]): Promise<void> {
+  return post<void>(`${BASE}/restore`, { user_ids: ids })
+}
+
+/** 批量彻底删除（物理）。 */
+export function hardDeleteUsers(ids: string[]): Promise<void> {
+  return del<void>(`${BASE}/hard-delete`, { data: { user_ids: ids } })
+}

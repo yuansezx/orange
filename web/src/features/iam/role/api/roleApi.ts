@@ -77,6 +77,21 @@ export function restoreRole(id: string): Promise<void> {
 }
 
 /** 回收站：彻底删除（物理，不可恢复）。 */
+/** 批量软删。 */
+export function deleteRoles(ids: string[]): Promise<void> {
+  return del<void>(BASE, { data: { role_ids: ids } })
+}
+
+/** 批量恢复。 */
+export function restoreRoles(ids: string[]): Promise<void> {
+  return post<void>(`${BASE}/restore`, { role_ids: ids })
+}
+
+/** 批量彻底删除（物理）。 */
+export function hardDeleteRoles(ids: string[]): Promise<void> {
+  return del<void>(`${BASE}/hard-delete`, { data: { role_ids: ids } })
+}
+
 export function hardDeleteRole(id: string): Promise<void> {
   return del<void>(`${BASE}/${id}/hard-delete`)
 }

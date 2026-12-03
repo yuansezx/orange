@@ -1,4 +1,4 @@
-import { App } from 'antd'
+import { App, Button, Space } from 'antd'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -51,12 +51,18 @@ export default function UserPage() {
     password: string
   } | null>(null)
   const [dialog, setDialog] = useState<DialogState>({ open: false, mode: 'create' })
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const { modal } = App.useApp()
   const { can, me } = usePermission()
   const canAssignRoles = can('iam:user_role:admin_assign')
   const canManageRoles = canAssignRoles && can('iam:role:admin_read')
-  const { create, update, remove, setStatus, restore, hardDelete, resetPassword } =
-    useUserMutations()
+  const canDelete = can('iam:user:admin_delete')
+  const canRestore = can('iam:user:admin_restore')
+  const canHardDelete = can('iam:user:admin_hard_delete')
+  const {
+    create, update, remove, setStatus, restore, hardDelete, resetPassword,
+    batchRemove, batchRestore, batchHardDelete,
+  } = useUserMutations()
 
   const page = Number(params.get('page') ?? '1') || 1
   const pageSize = Number(params.get('page_size') ?? '10') || 10
@@ -85,9 +91,13 @@ export default function UserPage() {
   }
   const { data, isLoading, error } = useUsers(query)
   const users = data?.data ?? []
+  // 数据刷新后剔除已不在当前页的选择（如单行删除后），避免批量操作带上过期 id。
+  const activeSelectedIds = selectedIds.filter((id) => users.some((user) => user.id === id))
 
   /** 改筛选/分页：patch 的键即 URL query 参数名；不带 page 的改动回到第 1 页。 */
   const updateQuery = (patch: Record<string, string | undefined>) => {
+    // 筛选 / 分页 / 回收站切换后清空选择，避免批量操作作用在不可见的行上。
+    setSelectedIds([])
     const next = new URLSearchParams(params)
     for (const [key, value] of Object.entries(patch)) {
       if (value) next.set(key, value)
@@ -174,6 +184,46 @@ export default function UserPage() {
       onOk: () => hardDelete.mutateAsync(user.id),
     })
 
+  const confirmBatchDelete = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量删除 ${activeSelectedIds.length} 个用户？`,
+      content: '用户将进入回收站，可恢复。',
+      okText: '删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await batchRemove.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
+  const confirmBatchRestore = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量恢复 ${activeSelectedIds.length} 个用户？`,
+      content: '恢复后保留删除前的状态。',
+      onOk: async () => {
+        await batchRestore.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
+  const confirmBatchHardDelete = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量彻底删除 ${activeSelectedIds.length} 个用户？`,
+      content: '此操作不可恢复。',
+      okText: '彻底删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await batchHardDelete.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
   const canResetPassword = can('iam:user:admin_update')
 
   const submitResetPassword = async (password?: string) => {
@@ -196,6 +246,24 @@ export default function UserPage() {
         onRecycleModeChange={(next) => updateQuery({ deleted: next ? 'true' : undefined })}
         onCreate={openCreate}
       />
+      {activeSelectedIds.length > 0 && (
+        <Space style={{ marginBottom: 12 }}>
+          <span>已选 {activeSelectedIds.length} 个用户</span>
+          {recycleMode ? (
+            <>
+              {canRestore && (
+                <Button onClick={confirmBatchRestore}>批量恢复</Button>
+              )}
+              {canHardDelete && (
+                <Button danger onClick={confirmBatchHardDelete}>批量彻底删除</Button>
+              )}
+            </>
+          ) : (
+            canDelete && <Button danger onClick={confirmBatchDelete}>批量删除</Button>
+          )}
+          <Button type="link" onClick={() => setSelectedIds([])}>取消选择</Button>
+        </Space>
+      )}
       <Platform
         desktop={
           <UserTable
@@ -205,6 +273,8 @@ export default function UserPage() {
             total={data?.total ?? 0}
             page={page}
             pageSize={pageSize}
+            selectedRowKeys={activeSelectedIds}
+            onSelectionChange={setSelectedIds}
             recycleMode={recycleMode}
             selfId={me?.user_id}
             canResetPassword={!recycleMode && canResetPassword}

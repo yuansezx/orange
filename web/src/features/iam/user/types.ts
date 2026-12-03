@@ -129,6 +129,8 @@ export interface UserTableProps extends UserListViewProps {
   total: number
   page: number
   pageSize: number
+  selectedRowKeys?: string[]
+  onSelectionChange?: (keys: string[]) => void
   statusPendingId?: string
   onStatusChange: (user: UserListItem, status: UserStatus) => void
   onPageChange: (page: number, pageSize: number) => void

@@ -25,6 +25,8 @@ interface Props {
   total: number
   page: number
   pageSize: number
+  selectedRowKeys?: string[]
+  onSelectionChange?: (keys: string[]) => void
   onPageChange: (page: number, pageSize: number) => void
   statusPendingId?: string
   onStatusChange: (role: RoleListItem, status: Status) => void
@@ -50,6 +52,8 @@ export function RoleTable({
   total,
   page,
   pageSize,
+  selectedRowKeys,
+  onSelectionChange,
   onPageChange,
   statusPendingId,
   onStatusChange,
@@ -192,6 +196,10 @@ export function RoleTable({
   return (
     <Table<RoleListItem>
       rowKey="id"
+      rowSelection={onSelectionChange ? {
+        selectedRowKeys,
+        onChange: (keys) => onSelectionChange(keys.map(String)),
+      } : undefined}
       loading={loading}
       columns={columns}
       dataSource={roles}
@@ -203,7 +211,13 @@ export function RoleTable({
         showTotal: (count) => `共 ${count} 条`,
         onChange: onPageChange,
       }}
-      onRow={(record) => ({ onClick: () => onView(record), style: { cursor: 'pointer' } })}
+      onRow={(record) => ({
+        onClick: (event) => {
+          if ((event.target as HTMLElement).closest('.ant-table-selection-column')) return
+          onView(record)
+        },
+        style: { cursor: 'pointer' },
+      })}
       onChange={(_, __, sorter, extra) => {
         if (extra.action !== 'sort') return
         const current = Array.isArray(sorter) ? sorter[0] : sorter
