@@ -128,6 +128,40 @@ class ResourceRepositoryTortoiseImpl(ResourceRepository):
             [m.id], include_deleted_permissions)).get(ResourceId(m.id), [])
         return to_domain(m, permissions)
 
+    async def get_by_ids(self, entity_ids: list[ResourceId], *,
+                         include_deleted: bool = False,
+                         include_deleted_permissions: bool = False) -> list[Resource]:
+        ids = [resource_id.value for resource_id in entity_ids]
+        if not ids:
+            return []
+        qs = ResourceModel.filter(id__in=ids)
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
+        models = await qs.order_by('module', 'code')
+        if not models:
+            return []
+        grouped = await _load_permissions(
+            [m.id for m in models], include_deleted_permissions)
+        return [to_domain(m, grouped.get(ResourceId(m.id), [])) for m in models]
+
+    async def get_by_permission_ids(self, permission_ids: list[PermissionId], *,
+                                    include_deleted: bool = False) -> list[Resource]:
+        ids = [permission_id.value for permission_id in permission_ids]
+        if not ids:
+            return []
+        qs = PermissionModel.filter(id__in=ids)
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
+        permission_models = await qs
+        if not permission_models:
+            return []
+        # 一次查回涉及的资源；聚合装配含已删权限，供服务层按 id 定位目标
+        return await self.get_by_ids(
+            list({ResourceId(m.resource_id) for m in permission_models}),
+            include_deleted=include_deleted,
+            include_deleted_permissions=True,
+        )
+
     async def get_by_module_and_code(self, module: str, code: str, *,
                                      include_deleted: bool = False,
                                      include_deleted_permissions: bool = False) -> Resource | None:

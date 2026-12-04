@@ -1,8 +1,10 @@
-import { App } from 'antd'
+import { App, Button, Tooltip } from 'antd'
 import { useMemo, useState } from 'react'
 
 import { Platform } from '@shared/platform'
 
+import { BatchActionBar } from '../components/BatchActionBar'
+import { TablePanel } from '../components/TablePanel'
 import { PermissionFormDialog } from './components/PermissionFormDialog'
 import { ResourceFormDrawer } from './components/ResourceFormDrawer'
 import { ResourceToolbar } from './components/ResourceToolbar'
@@ -45,6 +47,8 @@ export default function ResourcePage() {
   const [recycleMode, setRecycleMode] = useState(false)
   const [recycleKind, setRecycleKind] = useState<RecycleKind>('resources')
   const [keyword, setKeyword] = useState('')
+  const [selectedResourceIds, setSelectedResourceIds] = useState<string[]>([])
+  const [selectedPermissionIds, setSelectedPermissionIds] = useState<string[]>([])
   const [dialog, setDialog] = useState<ResourceDialogState>({ open: false, mode: 'create' })
   const [permissionDialog, setPermissionDialog] = useState<PermissionDialogState>({
     open: false,
@@ -52,7 +56,13 @@ export default function ResourcePage() {
   })
 
   // 回收站内资源展开后要能只读看到其全部权限（含随资源删的）
-  const { data: resources = [], isLoading, error } = useResources(recycleMode, recycleMode)
+  const {
+    data: resources = [],
+    isLoading,
+    error,
+    refetch,
+    isFetching,
+  } = useResources(recycleMode, recycleMode)
   const permissionsQuery = usePermissions(
     true,
     recycleMode && recycleKind === 'permissions',
@@ -85,9 +95,53 @@ export default function ResourcePage() {
     )
   }, [permissionsQuery.data, keyword])
 
+  // 对账软删留下的 SYSTEM 墓碑：代码已无声明，只等待清理（不受关键字筛选影响）
+  const systemResourceTombstoneIds = resources
+    .filter((resource) => resource.resource_type === 'system' && resource.deleted_at)
+    .map((resource) => resource.id)
+  const systemPermissionTombstoneIds = (permissionsQuery.data ?? [])
+    .filter((permission) => permission.permission_type === 'system' && permission.deleted_at)
+    .map((permission) => permission.id)
+
+  // 数据 / 筛选变化后剔除已不可见的选中项，避免批量操作作用在隐藏行上。
+  const activeResourceIds = selectedResourceIds.filter(
+    (id) => filteredResources.some((resource) => resource.id === id),
+  )
+  const activePermissionIds = selectedPermissionIds.filter(
+    (id) => filteredPermissions.some((permission) => permission.id === id),
+  )
+  // 资源列表里 SYSTEM 只读、不可选；回收站里 SYSTEM 墓碑可批量彻底删除。
+  const selectableResourceIds = filteredResources
+    .filter((resource) => recycleMode || resource.resource_type === 'custom')
+    .map((resource) => resource.id)
+  const permissionPageIds = filteredPermissions.map((permission) => permission.id)
+  const hasSystemResourceSelected = filteredResources.some(
+    (resource) => activeResourceIds.includes(resource.id) && resource.resource_type === 'system',
+  )
+  const hasSystemPermissionSelected = filteredPermissions.some(
+    (permission) =>
+      activePermissionIds.includes(permission.id) && permission.permission_type === 'system',
+  )
+
+  const clearSelection = () => {
+    setSelectedResourceIds([])
+    setSelectedPermissionIds([])
+  }
+
+  const handleKeywordChange = (value: string) => {
+    setKeyword(value)
+    clearSelection()
+  }
+
   const handleRecycleModeChange = (value: boolean) => {
     setRecycleMode(value)
+    clearSelection()
     if (value) setRecycleKind('resources')
+  }
+
+  const handleRecycleKindChange = (value: RecycleKind) => {
+    setRecycleKind(value)
+    clearSelection()
   }
 
   const openCreate = () => setDialog({ open: true, mode: 'create' })
@@ -225,6 +279,145 @@ export default function ResourcePage() {
     status: 'active' | 'disabled',
   ) => mutations.setPermStatus.mutate({ id: permission.id, status })
 
+  // 资源 / 权限列表不分页，全选可能超过后端单次上限（100）
+  const MAX_BATCH_SIZE = 100
+  const ensureBatchSize = (ids: string[]) => {
+    if (ids.length <= MAX_BATCH_SIZE) return true
+    modal.warning({
+      title: '超出单次上限',
+      content: `单次最多 ${MAX_BATCH_SIZE} 个，请分批操作。`,
+    })
+    return false
+  }
+
+  const confirmBatchDeleteResources = () => {
+    if (!activeResourceIds.length || !ensureBatchSize(activeResourceIds)) return
+    modal.confirm({
+      title: `批量删除 ${activeResourceIds.length} 个资源？`,
+      content: '其下仍存活的权限会一并软删，可在回收站恢复。',
+      okText: '删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await mutations.batchRemove.mutateAsync(activeResourceIds)
+        setSelectedResourceIds([])
+      },
+    })
+  }
+
+  const confirmBatchRestoreResources = () => {
+    if (!activeResourceIds.length || !ensureBatchSize(activeResourceIds)) return
+    if (hasSystemResourceSelected) {
+      modal.warning({
+        title: '无法批量恢复',
+        content: '选中的系统条目只能彻底删除，不能恢复。',
+      })
+      return
+    }
+    modal.confirm({
+      title: `批量恢复 ${activeResourceIds.length} 个资源？`,
+      content: '只恢复随资源一起被删的权限；此前单独删除的权限仍留在权限回收站。',
+      onOk: async () => {
+        await mutations.batchRestore.mutateAsync(activeResourceIds)
+        setSelectedResourceIds([])
+      },
+    })
+  }
+
+  const confirmBatchHardDeleteResources = () => {
+    if (!activeResourceIds.length || !ensureBatchSize(activeResourceIds)) return
+    modal.confirm({
+      title: `批量彻底删除 ${activeResourceIds.length} 个资源？`,
+      content: (
+        <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8 }}>
+          <li>会连其下所有权限（含此前单独删除的）一起物理删除。</li>
+          <li>会清理角色中的相关引用。</li>
+          <li>此操作不可恢复。</li>
+        </ul>
+      ),
+      okText: '彻底删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await mutations.batchHardDelete.mutateAsync(activeResourceIds)
+        setSelectedResourceIds([])
+      },
+    })
+  }
+
+  const confirmBatchRestorePermissions = () => {
+    if (!activePermissionIds.length || !ensureBatchSize(activePermissionIds)) return
+    if (hasSystemPermissionSelected) {
+      modal.warning({
+        title: '无法批量恢复',
+        content: '选中的系统条目只能彻底删除，不能恢复。',
+      })
+      return
+    }
+    modal.confirm({
+      title: `批量恢复 ${activePermissionIds.length} 个权限？`,
+      content: '恢复后角色中已有的权限引用会重新生效。',
+      onOk: async () => {
+        await mutations.batchRestorePerm.mutateAsync(activePermissionIds)
+        setSelectedPermissionIds([])
+      },
+    })
+  }
+
+  const confirmBatchHardDeletePermissions = () => {
+    if (!activePermissionIds.length || !ensureBatchSize(activePermissionIds)) return
+    modal.confirm({
+      title: `批量彻底删除 ${activePermissionIds.length} 个权限？`,
+      content: '会同时清理角色中的引用，此操作不可恢复。',
+      okText: '彻底删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await mutations.batchHardDeletePerm.mutateAsync(activePermissionIds)
+        setSelectedPermissionIds([])
+      },
+    })
+  }
+
+  const confirmCleanupSystemTombstones = () => {
+    if (recycleKind === 'permissions') {
+      if (!systemPermissionTombstoneIds.length) return
+      modal.confirm({
+        title: `清理 ${systemPermissionTombstoneIds.length} 个系统残留权限？`,
+        content: (
+          <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8 }}>
+            <li>这些权限已无代码声明、处于回收站，不受当前筛选影响。</li>
+            <li>会同时清理角色中的引用。</li>
+            <li>若代码之后重新声明，会创建新 id，原角色授权不会自动恢复。</li>
+            <li>此操作不可恢复。</li>
+          </ul>
+        ),
+        okText: '清理',
+        okButtonProps: { danger: true },
+        onOk: async () => {
+          await mutations.cleanupSystemPermissions.mutateAsync(systemPermissionTombstoneIds)
+          setSelectedPermissionIds([])
+        },
+      })
+      return
+    }
+    if (!systemResourceTombstoneIds.length) return
+    modal.confirm({
+      title: `清理 ${systemResourceTombstoneIds.length} 个系统残留资源？`,
+      content: (
+        <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8 }}>
+          <li>这些资源已无代码声明、处于回收站，不受当前筛选影响。</li>
+          <li>会连其下全部权限一起物理删除，并清理角色中的引用。</li>
+          <li>若代码之后重新声明，会创建新 id，原角色授权不会自动恢复。</li>
+          <li>此操作不可恢复。</li>
+        </ul>
+      ),
+      okText: '清理',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await mutations.cleanupSystemResources.mutateAsync(systemResourceTombstoneIds)
+        setSelectedResourceIds([])
+      },
+    })
+  }
+
   const sharedViewProps = {
     resources: filteredResources,
     loading: isLoading,
@@ -252,6 +445,15 @@ export default function ResourcePage() {
     onRestore: confirmRestoreDeletedPermission,
     onHardDelete: confirmHardDeleteDeletedPermission,
   }
+  // 桌面表格额外的多选属性（移动端卡片列表不接批量）
+  const resourceSelectionProps = {
+    selectedRowKeys: activeResourceIds,
+    onSelectionChange: setSelectedResourceIds,
+  }
+  const permissionSelectionProps = {
+    selectedRowKeys: activePermissionIds,
+    onSelectionChange: setSelectedPermissionIds,
+  }
 
   const pending = mutations.create.isPending || mutations.update.isPending
   const permissionPending = mutations.createPerm.isPending || mutations.updatePerm.isPending
@@ -263,19 +465,106 @@ export default function ResourcePage() {
         keyword={keyword}
         recycleMode={recycleMode}
         recycleKind={recycleKind}
-        onKeywordChange={setKeyword}
+        onKeywordChange={handleKeywordChange}
         onRecycleModeChange={handleRecycleModeChange}
-        onRecycleKindChange={setRecycleKind}
+        onRecycleKindChange={handleRecycleKindChange}
         onCreate={openCreate}
+        systemTombstoneCount={
+          recycleKind === 'permissions'
+            ? systemPermissionTombstoneIds.length
+            : systemResourceTombstoneIds.length
+        }
+        onCleanupSystemTombstones={confirmCleanupSystemTombstones}
+        cleanupPending={
+          mutations.cleanupSystemResources.isPending
+          || mutations.cleanupSystemPermissions.isPending
+        }
       />
       {showPermissionRecycle ? (
         <Platform
-          desktop={<DeletedPermissionTable {...deletedPermissionViewProps} />}
+          desktop={
+            <TablePanel>
+              <BatchActionBar
+                pageIds={permissionPageIds}
+                selectedIds={activePermissionIds}
+                onChange={setSelectedPermissionIds}
+                onRefresh={permissionsQuery.refetch}
+                refreshing={permissionsQuery.isFetching}
+              >
+                <Tooltip
+                  title={hasSystemPermissionSelected ? '系统条目只能彻底删除' : ''}
+                >
+                  <span>
+                    <Button
+                      disabled={!activePermissionIds.length || hasSystemPermissionSelected}
+                      onClick={confirmBatchRestorePermissions}
+                    >
+                      批量恢复
+                    </Button>
+                  </span>
+                </Tooltip>
+                <Button
+                  danger
+                  disabled={!activePermissionIds.length}
+                  onClick={confirmBatchHardDeletePermissions}
+                >
+                  批量彻底删除
+                </Button>
+              </BatchActionBar>
+              <DeletedPermissionTable
+                {...deletedPermissionViewProps}
+                {...permissionSelectionProps}
+              />
+            </TablePanel>
+          }
           mobile={<DeletedPermissionCardList {...deletedPermissionViewProps} />}
         />
       ) : (
         <Platform
-          desktop={<ResourceTable {...sharedViewProps} />}
+          desktop={
+            <TablePanel>
+              <BatchActionBar
+                pageIds={selectableResourceIds}
+                selectedIds={activeResourceIds}
+                onChange={setSelectedResourceIds}
+                onRefresh={refetch}
+                refreshing={isFetching}
+              >
+                {recycleMode ? (
+                  <>
+                    <Tooltip
+                      title={hasSystemResourceSelected ? '系统条目只能彻底删除' : ''}
+                    >
+                      <span>
+                        <Button
+                          disabled={!activeResourceIds.length || hasSystemResourceSelected}
+                          onClick={confirmBatchRestoreResources}
+                        >
+                          批量恢复
+                        </Button>
+                      </span>
+                    </Tooltip>
+                    <Button
+                      danger
+                      disabled={!activeResourceIds.length}
+                      onClick={confirmBatchHardDeleteResources}
+                    >
+                      批量彻底删除
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    danger
+                    disabled={!activeResourceIds.length}
+                    onClick={confirmBatchDeleteResources}
+                  >
+                    批量删除
+                  </Button>
+                )}
+              </BatchActionBar>
+              <ResourceTable {...sharedViewProps} {...resourceSelectionProps} />
+            </TablePanel>
+          }
           mobile={<ResourceCardList {...sharedViewProps} />}
         />
       )}

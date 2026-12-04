@@ -16,6 +16,8 @@ from app.iam.domain.shared.value_objects import PermissionId, ResourceId
 from app.iam.interface.dependences import get_resource_app_service
 from app.iam.interface.http.dependencies import get_current_user
 from app.iam.interface.http.resource.schemas import (
+    BatchPermissionIdsReq,
+    BatchResourceIdsReq,
     CatalogResp,
     CreatePermissionReq,
     CreateResourceReq,
@@ -69,6 +71,40 @@ async def create_resource(
     return ResourceResp(**resource.model_dump())
 
 
+@admin_resource_router.delete('', status_code=status.HTTP_204_NO_CONTENT,
+                        summary='批量删除资源（软删，级联权限）')
+async def delete_resources(
+    body: BatchResourceIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
+) -> None:
+    await resource_app_service.delete_resources(body.resource_ids, current_user, request_meta)
+
+
+@admin_resource_router.post('/restore', status_code=status.HTTP_204_NO_CONTENT,
+                      summary='批量恢复资源（含随资源删除的权限）')
+async def restore_resources(
+    body: BatchResourceIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
+) -> None:
+    await resource_app_service.restore_resources(body.resource_ids, current_user, request_meta)
+
+
+@admin_resource_router.delete('/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
+                        summary='批量彻底删除资源（物理，仅限已删）')
+async def hard_delete_resources(
+    body: BatchResourceIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
+) -> None:
+    await resource_app_service.hard_delete_resources(
+        body.resource_ids, current_user, request_meta)
+
+
 @admin_resource_router.put('/{resource_id}', status_code=status.HTTP_204_NO_CONTENT,
                      summary='更新资源')
 async def update_resource(
@@ -103,7 +139,8 @@ async def delete_resource(
     request_meta: RequestMeta = Depends(get_request_meta),
     resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
 ) -> None:
-    await resource_app_service.delete_resource(ResourceId(resource_id), current_user, request_meta)
+    await resource_app_service.delete_resources(
+        [ResourceId(resource_id)], current_user, request_meta)
 
 
 @admin_resource_router.post('/{resource_id}/restore', status_code=status.HTTP_204_NO_CONTENT,
@@ -114,7 +151,8 @@ async def restore_resource(
     request_meta: RequestMeta = Depends(get_request_meta),
     resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
 ) -> None:
-    await resource_app_service.restore_resource(ResourceId(resource_id), current_user, request_meta)
+    await resource_app_service.restore_resources(
+        [ResourceId(resource_id)], current_user, request_meta)
 
 
 @admin_resource_router.delete('/{resource_id}/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
@@ -125,8 +163,8 @@ async def hard_delete_resource(
     request_meta: RequestMeta = Depends(get_request_meta),
     resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
 ) -> None:
-    await resource_app_service.hard_delete_resource(
-        ResourceId(resource_id), current_user, request_meta)
+    await resource_app_service.hard_delete_resources(
+        [ResourceId(resource_id)], current_user, request_meta)
 
 
 # ---------------- 权限（聚合内实体） ----------------
@@ -180,6 +218,30 @@ async def set_permission_status(
         PermissionId(permission_id), body.status, current_user, request_meta)
 
 
+@admin_permission_router.post('/restore', status_code=status.HTTP_204_NO_CONTENT,
+                        summary='批量恢复权限')
+async def restore_permissions(
+    body: BatchPermissionIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
+) -> None:
+    await resource_app_service.restore_permissions(
+        body.permission_ids, current_user, request_meta)
+
+
+@admin_permission_router.delete('/hard-delete', status_code=status.HTTP_204_NO_CONTENT,
+                          summary='批量彻底删除权限（物理，仅限已删）')
+async def hard_delete_permissions(
+    body: BatchPermissionIdsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
+) -> None:
+    await resource_app_service.hard_delete_permissions(
+        body.permission_ids, current_user, request_meta)
+
+
 @admin_permission_router.delete('/{permission_id}', status_code=status.HTTP_204_NO_CONTENT,
                           summary='删除权限（软删）')
 async def delete_permission(
@@ -200,8 +262,8 @@ async def restore_permission(
     request_meta: RequestMeta = Depends(get_request_meta),
     resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
 ) -> None:
-    await resource_app_service.restore_permission(
-        PermissionId(permission_id), current_user, request_meta)
+    await resource_app_service.restore_permissions(
+        [PermissionId(permission_id)], current_user, request_meta)
 
 
 @admin_permission_router.delete('/{permission_id}/hard-delete',
@@ -213,5 +275,5 @@ async def hard_delete_permission(
     request_meta: RequestMeta = Depends(get_request_meta),
     resource_app_service: ResourceApplicationService = Depends(get_resource_app_service),
 ) -> None:
-    await resource_app_service.hard_delete_permission(
-        PermissionId(permission_id), current_user, request_meta)
+    await resource_app_service.hard_delete_permissions(
+        [PermissionId(permission_id)], current_user, request_meta)

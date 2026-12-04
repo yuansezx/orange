@@ -11,6 +11,10 @@ interface Props {
   onRecycleModeChange: (recycleMode: boolean) => void
   onRecycleKindChange: (kind: RecycleKind) => void
   onCreate: () => void
+  /** 当前回收站视图里的 SYSTEM 墓碑数（对账软删残留） */
+  systemTombstoneCount?: number
+  onCleanupSystemTombstones?: () => void
+  cleanupPending?: boolean
 }
 
 /** 资源工具栏：视图切换（正常 / 回收站·资源 / 回收站·权限）+ 关键字过滤 + 新建。 */
@@ -22,6 +26,9 @@ export function ResourceToolbar({
   onRecycleModeChange,
   onRecycleKindChange,
   onCreate,
+  systemTombstoneCount = 0,
+  onCleanupSystemTombstones,
+  cleanupPending = false,
 }: Props) {
   return (
     <Space style={{ display: 'flex', marginBottom: 16, flexWrap: 'wrap' }} size={12}>
@@ -43,6 +50,16 @@ export function ResourceToolbar({
         style={{ width: 240, maxWidth: '100%' }}
         onChange={(event) => onKeywordChange(event.target.value)}
       />
+      {recycleMode && onCleanupSystemTombstones && (
+        <Button
+          danger
+          disabled={!systemTombstoneCount}
+          loading={cleanupPending}
+          onClick={onCleanupSystemTombstones}
+        >
+          清理系统残留{systemTombstoneCount ? `（${systemTombstoneCount}）` : ''}
+        </Button>
+      )}
       {!recycleMode && (
         <Button type="primary" onClick={onCreate}>
           新建资源

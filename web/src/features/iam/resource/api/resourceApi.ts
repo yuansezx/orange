@@ -47,6 +47,21 @@ export function hardDeleteResource(id: string): Promise<void> {
   return del<void>(`${RESOURCES}/${id}/hard-delete`)
 }
 
+/** 批量软删资源（级联其下仍存活的权限）。 */
+export function deleteResources(ids: string[]): Promise<void> {
+  return del<void>(RESOURCES, { data: { resource_ids: ids } })
+}
+
+/** 批量恢复资源（只复活随资源一起删除的权限）。 */
+export function restoreResources(ids: string[]): Promise<void> {
+  return post<void>(`${RESOURCES}/restore`, { resource_ids: ids })
+}
+
+/** 批量彻底删除资源（物理，含其下全部权限）。 */
+export function hardDeleteResources(ids: string[]): Promise<void> {
+  return del<void>(`${RESOURCES}/hard-delete`, { data: { resource_ids: ids } })
+}
+
 export function createPermission(body: CreatePermissionReq): Promise<void> {
   return post<void>(PERMISSIONS, body)
 }
@@ -69,4 +84,14 @@ export function restorePermission(id: string): Promise<void> {
 
 export function hardDeletePermission(id: string): Promise<void> {
   return del<void>(`${PERMISSIONS}/${id}/hard-delete`)
+}
+
+/** 批量恢复权限（只允许父资源仍存活的已删权限）。 */
+export function restorePermissions(ids: string[]): Promise<void> {
+  return post<void>(`${PERMISSIONS}/restore`, { permission_ids: ids })
+}
+
+/** 批量彻底删除权限（物理）。 */
+export function hardDeletePermissions(ids: string[]): Promise<void> {
+  return del<void>(`${PERMISSIONS}/hard-delete`, { data: { permission_ids: ids } })
 }

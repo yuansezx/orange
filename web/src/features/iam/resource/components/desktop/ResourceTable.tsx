@@ -138,6 +138,8 @@ interface Props {
   recycleMode: boolean
   statusPendingId?: string
   permissionStatusPendingId?: string
+  selectedRowKeys?: string[]
+  onSelectionChange?: (ids: string[]) => void
   onEdit: (resource: Resource) => void
   onDelete: (resource: Resource) => void
   onRestore: (resource: Resource) => void
@@ -161,6 +163,8 @@ export function ResourceTable({
   recycleMode,
   statusPendingId,
   permissionStatusPendingId,
+  selectedRowKeys,
+  onSelectionChange,
   onEdit,
   onDelete,
   onRestore,
@@ -301,6 +305,15 @@ export function ResourceTable({
   return (
     <Table<Resource>
       rowKey="id"
+      rowSelection={onSelectionChange ? {
+        selectedRowKeys,
+        onChange: (keys) => onSelectionChange(keys.map(String)),
+        hideSelectAll: true,
+        // 资源列表里 SYSTEM 条目只读；回收站里 SYSTEM 墓碑仍可批量彻底删除
+        getCheckboxProps: (record) => ({
+          disabled: !recycleMode && record.resource_type === 'system',
+        }),
+      } : undefined}
       loading={loading}
       columns={columns}
       dataSource={resources}

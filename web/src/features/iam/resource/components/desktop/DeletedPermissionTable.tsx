@@ -11,6 +11,8 @@ interface Props {
   permissions: PermissionListItem[]
   loading: boolean
   error: Error | null
+  selectedRowKeys?: string[]
+  onSelectionChange?: (ids: string[]) => void
   onRestore: (permission: PermissionListItem) => void
   onHardDelete: (permission: PermissionListItem) => void
 }
@@ -20,6 +22,8 @@ export function DeletedPermissionTable({
   permissions,
   loading,
   error,
+  selectedRowKeys,
+  onSelectionChange,
   onRestore,
   onHardDelete,
 }: Props) {
@@ -113,6 +117,11 @@ export function DeletedPermissionTable({
   return (
     <Table<PermissionListItem>
       rowKey="id"
+      rowSelection={onSelectionChange ? {
+        selectedRowKeys,
+        onChange: (keys) => onSelectionChange(keys.map(String)),
+        hideSelectAll: true,
+      } : undefined}
       loading={loading}
       columns={columns}
       dataSource={permissions}
