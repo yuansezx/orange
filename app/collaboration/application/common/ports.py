@@ -139,6 +139,12 @@ class GroupAuthzPort(ABC):
         显式共享的 `viewer_user` / `viewer_group` 不在此处增删。"""
 
     @abstractmethod
+    async def sync_resource_shares(
+            self, *, module_code: str, resource_type: str, resource_id: UUID,
+            user_ids: set[UUID], group_ids: set[UUID]) -> None:
+        """按当前共享事实重写 `viewer_user` / `viewer_group` 边（幂等、可乱序）。"""
+
+    @abstractmethod
     async def remove_group_resource(self, *, module_code: str,
                                     resource_type: str,
                                     resource_id: UUID) -> None:

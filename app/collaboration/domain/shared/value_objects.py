@@ -19,3 +19,11 @@ class GroupRelationRequestId(BaseEntityId):
 
 class GroupResourceId(BaseEntityId):
     pass
+
+
+class GroupResourceShareId(BaseEntityId):
+    pass
+
+
+class GroupResourceTransferId(BaseEntityId):
+    pass

@@ -4,6 +4,9 @@ from loguru import logger
 from app.core import get_event_bus
 from app.core.infrastructure import persistence
 from app.collaboration.application.common.event_handlers import GROUP_AUTHZ_EVENTS
+from app.collaboration.domain.group_resource_transfer.events import (
+    GroupResourceTransferApproved,
+)
 from app.collaboration.interface.dependences import (
     get_group_authz,
     get_group_authz_projection_handler,
@@ -48,6 +51,10 @@ async def bootstrap() -> None:
     for event_type in GROUP_AUTHZ_EVENTS:
         bus.register_outbox(event_type, outbox_store)
         bus.subscribe(event_type, projection_handler)
+
+    # 转移通过事件只供资源模块消费（搬移自己的行后回调 upsert）；
+    # collaboration 侧没有投影订阅者，但必须登记 outbox 才能可靠投递。
+    bus.register_outbox(GroupResourceTransferApproved, outbox_store)
 
     logger.info(
         '已登记 collaboration 可靠事件 outbox（{} 个授权事件）',

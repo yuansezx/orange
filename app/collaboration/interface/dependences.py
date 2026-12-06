@@ -19,6 +19,7 @@ from app.collaboration.application.common.services import (
     GroupAccessService,
     GroupOwnerRefService,
     GroupRefService,
+    OperatorContextService,
     UserRefService,
 )
 from app.collaboration.application.group.services import GroupApplicationService
@@ -34,6 +35,12 @@ from app.collaboration.application.group_relation_request.services import (
 from app.collaboration.application.group_resource.services import (
     GroupResourceApplicationService,
 )
+from app.collaboration.application.group_resource_share.services import (
+    GroupResourceShareApplicationService,
+)
+from app.collaboration.application.group_resource_transfer.services import (
+    GroupResourceTransferApplicationService,
+)
 from app.collaboration.domain.group.repositories import GroupRepository
 from app.collaboration.domain.group.services import GroupOwnershipService
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
@@ -43,6 +50,12 @@ from app.collaboration.domain.group_relation_request.repositories import (
 )
 from app.collaboration.domain.group_resource.repositories import (
     GroupResourceRepository,
+)
+from app.collaboration.domain.group_resource_share.repositories import (
+    GroupResourceShareRepository,
+)
+from app.collaboration.domain.group_resource_transfer.repositories import (
+    GroupResourceTransferRepository,
 )
 from app.collaboration.infrastructure.settings import COLLABORATION_SETTINGS
 
@@ -71,6 +84,14 @@ def get_group_relation_request_repo() -> GroupRelationRequestRepository:
 
 def get_group_resource_repo() -> GroupResourceRepository:
     return _repos.GroupResourceRepositoryTortoiseImpl()
+
+
+def get_group_resource_share_repo() -> GroupResourceShareRepository:
+    return _repos.GroupResourceShareRepositoryTortoiseImpl()
+
+
+def get_group_resource_transfer_repo() -> GroupResourceTransferRepository:
+    return _repos.GroupResourceTransferRepositoryTortoiseImpl()
 
 
 def get_authentication() -> AuthenticationPort:
@@ -110,11 +131,16 @@ def get_group_authz_projection_handler() -> GroupAuthzProjectionHandler:
         get_group_member_repo(),
         get_group_relation_repo(),
         get_group_resource_repo(),
+        get_group_resource_share_repo(),
     )
 
 
 def get_user_refs() -> UserRefService:
     return UserRefService(get_user_directory())
+
+
+def get_operator_context_service() -> OperatorContextService:
+    return OperatorContextService(get_user_refs())
 
 
 def get_group_refs() -> GroupRefService:
@@ -143,6 +169,7 @@ def get_group_app_service() -> GroupApplicationService:
         member_repo=get_group_member_repo(),
         relation_repo=get_group_relation_repo(),
         request_repo=get_group_relation_request_repo(),
+        transfer_repo=get_group_resource_transfer_repo(),
         ownership_service=get_group_ownership_service(),
         access=get_group_access_service(),
         owner_refs=get_group_owner_refs(),
@@ -191,7 +218,37 @@ def get_group_resource_app_service() -> GroupResourceApplicationService:
     return GroupResourceApplicationService(
         in_transaction=get_in_transaction(),
         resource_repo=get_group_resource_repo(),
+        share_repo=get_group_resource_share_repo(),
+        transfer_repo=get_group_resource_transfer_repo(),
         access=get_group_access_service(),
         event_bus=get_event_bus(),
         user_refs=get_user_refs(),
+    )
+
+
+def get_group_resource_share_app_service() -> GroupResourceShareApplicationService:
+    return GroupResourceShareApplicationService(
+        in_transaction=get_in_transaction(),
+        resource_repo=get_group_resource_repo(),
+        share_repo=get_group_resource_share_repo(),
+        group_repo=get_group_repo(),
+        access=get_group_access_service(),
+        event_bus=get_event_bus(),
+        operator_context=get_operator_context_service(),
+        user_refs=get_user_refs(),
+        audit_log_writer=get_audit_log_writer(),
+    )
+
+
+def get_group_resource_transfer_app_service(
+) -> GroupResourceTransferApplicationService:
+    return GroupResourceTransferApplicationService(
+        in_transaction=get_in_transaction(),
+        resource_repo=get_group_resource_repo(),
+        transfer_repo=get_group_resource_transfer_repo(),
+        group_repo=get_group_repo(),
+        access=get_group_access_service(),
+        event_bus=get_event_bus(),
+        operator_context=get_operator_context_service(),
+        audit_log_writer=get_audit_log_writer(),
     )

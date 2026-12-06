@@ -383,6 +383,32 @@ class GroupAuthzAdapter(GroupAuthzPort):
 
         await self._write(builder.build())
 
+    async def sync_resource_shares(
+            self, *, module_code: str, resource_type: str, resource_id: UUID,
+            user_ids: set[UUID], group_ids: set[UUID]) -> None:
+        resource = ObjectReference(
+            object_type='resource',
+            object_id=_resource_object_id(module_code, resource_type, resource_id),
+        )
+        builder = _UpdateBuilder()
+
+        desired_users = {str(user_id) for user_id in user_ids}
+        desired_groups = {str(group_id) for group_id in group_ids}
+
+        for relationship in await self._read_relationships(resource, 'viewer_user'):
+            if relationship.subject.object.object_id not in desired_users:
+                builder.delete(resource, 'viewer_user', relationship.subject)
+        for user_id in desired_users:
+            builder.touch(resource, 'viewer_user', _user_subject(user_id))
+
+        for relationship in await self._read_relationships(resource, 'viewer_group'):
+            if relationship.subject.object.object_id not in desired_groups:
+                builder.delete(resource, 'viewer_group', relationship.subject)
+        for group_id in desired_groups:
+            builder.touch(resource, 'viewer_group', _group_subject(group_id))
+
+        await self._write(builder.build())
+
     async def remove_group_resource(self, *, module_code: str,
                                     resource_type: str,
                                     resource_id: UUID) -> None:

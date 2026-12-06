@@ -9,6 +9,8 @@ from .group_member import GroupMemberModel
 from .group_relation import GroupRelationModel
 from .group_relation_request import GroupRelationRequestModel
 from .group_resource import GroupResourceModel
+from .group_resource_share import GroupResourceShareModel
+from .group_resource_transfer import GroupResourceTransferModel
 
 __all__ = [
     'CollaborationEventOutboxModel',
@@ -17,4 +19,6 @@ __all__ = [
     'GroupRelationModel',
     'GroupRelationRequestModel',
     'GroupResourceModel',
+    'GroupResourceShareModel',
+    'GroupResourceTransferModel',
 ]

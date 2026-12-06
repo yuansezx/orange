@@ -21,6 +21,15 @@ from app.collaboration.domain.group_resource.events import (
 from app.collaboration.domain.group_resource.repositories import (
     GroupResourceRepository,
 )
+from app.collaboration.domain.group_resource_share.enums import (
+    ResourceShareTargetKindEnum,
+)
+from app.collaboration.domain.group_resource_share.events import (
+    GroupResourceShareChanged,
+)
+from app.collaboration.domain.group_resource_share.repositories import (
+    GroupResourceShareRepository,
+)
 from app.collaboration.domain.shared.value_objects import GroupId
 
 GROUP_AUTHZ_EVENTS: tuple[type[BaseEvent], ...] = (
@@ -29,6 +38,7 @@ GROUP_AUTHZ_EVENTS: tuple[type[BaseEvent], ...] = (
     GroupRelationChanged,
     GroupResourceChanged,
     GroupResourceRemoved,
+    GroupResourceShareChanged,
     GroupDissolved,
 )
 
@@ -39,12 +49,14 @@ class GroupAuthzProjectionHandler(EventHandler):
                  group_repo: GroupRepository,
                  member_repo: GroupMemberRepository,
                  relation_repo: GroupRelationRepository,
-                 resource_repo: GroupResourceRepository) -> None:
+                 resource_repo: GroupResourceRepository,
+                 share_repo: GroupResourceShareRepository) -> None:
         self._authz = authz
         self._group_repo = group_repo
         self._member_repo = member_repo
         self._relation_repo = relation_repo
         self._resource_repo = resource_repo
+        self._share_repo = share_repo
 
     async def handle(self, event: BaseEvent) -> None:
         if isinstance(event, GroupOwnerChanged):
@@ -57,6 +69,8 @@ class GroupAuthzProjectionHandler(EventHandler):
             await self._project_resource(event)
         elif isinstance(event, GroupResourceRemoved):
             await self._project_resource_removed(event)
+        elif isinstance(event, GroupResourceShareChanged):
+            await self._project_resource_shares(event)
         elif isinstance(event, GroupDissolved):
             await self._project_group_dissolved(event)
         else:
@@ -117,6 +131,26 @@ class GroupAuthzProjectionHandler(EventHandler):
             # 资源已被重新登记；后续 changed 事件会处理
             return
         await self._remove_resource(event)
+
+    async def _project_resource_shares(
+            self, event: GroupResourceShareChanged) -> None:
+        resource = await self._resource_repo.get_by_ref(
+            event.module_code, event.resource_type, event.resource_id,
+            include_deleted=True)
+        if resource is None or resource.is_deleted:
+            # 资源已移除：移除事件会清掉全部关系，迟到的共享事件不再复活
+            return
+        shares = await self._share_repo.get_by_resource(
+            event.module_code, event.resource_type, event.resource_id)
+        await self._authz.sync_resource_shares(
+            module_code=event.module_code,
+            resource_type=event.resource_type,
+            resource_id=event.resource_id,
+            user_ids={share.target_id for share in shares
+                      if share.target_kind is ResourceShareTargetKindEnum.USER},
+            group_ids={share.target_id for share in shares
+                       if share.target_kind is ResourceShareTargetKindEnum.GROUP},
+        )
 
     async def _project_group_dissolved(self, event: GroupDissolved) -> None:
         group = await self._group_repo.get(

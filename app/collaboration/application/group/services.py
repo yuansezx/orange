@@ -30,6 +30,12 @@ from app.collaboration.domain.group_relation.repositories import GroupRelationRe
 from app.collaboration.domain.group_relation_request.repositories import (
     GroupRelationRequestRepository,
 )
+from app.collaboration.domain.group_resource_transfer.enums import (
+    GroupResourceTransferStatusEnum,
+)
+from app.collaboration.domain.group_resource_transfer.repositories import (
+    GroupResourceTransferRepository,
+)
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
 
@@ -42,6 +48,7 @@ class GroupApplicationService:
                  member_repo: GroupMemberRepository,
                  relation_repo: GroupRelationRepository,
                  request_repo: GroupRelationRequestRepository,
+                 transfer_repo: GroupResourceTransferRepository,
                  ownership_service: GroupOwnershipService,
                  access: GroupAccessService,
                  owner_refs: GroupOwnerRefService,
@@ -52,6 +59,7 @@ class GroupApplicationService:
         self.member_repo = member_repo
         self.relation_repo = relation_repo
         self.request_repo = request_repo
+        self.transfer_repo = transfer_repo
         self.ownership_service = ownership_service
         self.access = access
         self.owner_refs = owner_refs
@@ -257,12 +265,28 @@ class GroupApplicationService:
                 request.cancel(operator)
                 await self.request_repo.update(request)
 
+            transfers = {
+                transfer.id: transfer
+                for transfer in [
+                    *await self.transfer_repo.get_by_source_groups(
+                        [group.id],
+                        status=GroupResourceTransferStatusEnum.PENDING),
+                    *await self.transfer_repo.get_by_target_groups(
+                        [group.id],
+                        status=GroupResourceTransferStatusEnum.PENDING),
+                ]
+            }
+            for transfer in transfers.values():
+                transfer.invalidate('组已解散', operator)
+                await self.transfer_repo.update(transfer)
+
             await self._audit(
                 group, 'dissolve', f'解散协作组 {group.name}', current_user, request_meta,
                 detail={
                     'members': len(members),
                     'relations': len(relations),
                     'requests': len(requests),
+                    'transfers': len(transfers),
                 })
 
             # 模块级联清理 + 引擎投影都订阅该事件；与解散同事务写入 outbox（at-least-once）

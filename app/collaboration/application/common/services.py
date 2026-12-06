@@ -9,9 +9,11 @@ from uuid import UUID
 from loguru import logger
 
 from app.collaboration.application.common.dto import (
+    AuthContext,
     CurrentUser,
     GroupOwnerOut,
     GroupRefOut,
+    OperatorIn,
     UserRefOut,
 )
 from app.collaboration.application.common.enums import UserTypeEnum
@@ -43,6 +45,28 @@ class UserRefService:
             logger.exception('解析用户展示信息失败，降级为不含引用信息')
             return {}
         return {user.id: user for user in users}
+
+
+class OperatorContextService:
+    """模块经 Python API 调用时，把裸操作人上下文补成 `CurrentUser`（审计 / 超管旁路用）。"""
+
+    def __init__(self, user_refs: UserRefService) -> None:
+        self.user_refs = user_refs
+
+    async def build(self, operator: OperatorIn) -> CurrentUser:
+        refs = await self.user_refs.build([operator.user_id])
+        ref = refs.get(operator.user_id)
+        auth = (AuthContext(method=operator.auth_method,
+                            api_key_id=operator.api_key_id)
+                if operator.auth_method is not None else None)
+        return CurrentUser(
+            user_id=operator.user_id,
+            username=ref.username if ref else '',
+            nickname=ref.nickname if ref else '',
+            user_type=(UserTypeEnum.SUPER_ADMIN if operator.is_super_admin
+                       else UserTypeEnum.ADMIN_CREATED),
+            auth=auth,
+        )
 
 
 class GroupRefService:

@@ -17,6 +17,14 @@ class AuthContext(BaseModel):
     api_key_id: UUID | None = None
 
 
+class OperatorIn(BaseModel):
+    """跨模块调用时的操作人上下文（裸值；模块从自己的认证结果映射）。"""
+    user_id: UUID
+    is_super_admin: bool = False
+    auth_method: AuthMethodEnum | None = None
+    api_key_id: UUID | None = None
+
+
 class CurrentUser(BaseModel):
     """认证后的当前用户（由 iam 的 token → 用户能力映射而来）。
 

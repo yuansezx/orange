@@ -30,6 +30,15 @@ from app.collaboration.domain.group_resource.events import (
     GroupResourceRemoved,
 )
 from app.collaboration.domain.group_resource.repositories import GroupResourceRepository
+from app.collaboration.domain.group_resource_share.repositories import (
+    GroupResourceShareRepository,
+)
+from app.collaboration.domain.group_resource_transfer.enums import (
+    GroupResourceTransferStatusEnum,
+)
+from app.collaboration.domain.group_resource_transfer.repositories import (
+    GroupResourceTransferRepository,
+)
 from app.collaboration.domain.shared.value_objects import GroupId
 
 
@@ -37,11 +46,15 @@ class GroupResourceApplicationService:
 
     def __init__(self, *, in_transaction: InTransactionType,
                  resource_repo: GroupResourceRepository,
+                 share_repo: GroupResourceShareRepository,
+                 transfer_repo: GroupResourceTransferRepository,
                  access: GroupAccessService,
                  event_bus: EventBus,
                  user_refs: UserRefService) -> None:
         self.in_transaction = in_transaction
         self.resource_repo = resource_repo
+        self.share_repo = share_repo
+        self.transfer_repo = transfer_repo
         self.access = access
         self.event_bus = event_bus
         self.user_refs = user_refs
@@ -74,6 +87,10 @@ class GroupResourceApplicationService:
                     resource_created_at=data.resource_created_at,
                     created_by=data.created_by,
                 ))
+            if (previous_group_id is not None
+                    and previous_group_id != resource.group_id.value):
+                await self._invalidate_pending_transfers(
+                    resource, '资源归属已变更', data.created_by)
             await self.event_bus.publish(GroupResourceChanged(
                 module_code=resource.module_code,
                 resource_type=resource.resource_type,
@@ -93,6 +110,9 @@ class GroupResourceApplicationService:
             if existing is not None:
                 existing.remove(data.operator_id)
                 await self.resource_repo.update(existing)
+                await self._revoke_shares(existing, data.operator_id)
+                await self._invalidate_pending_transfers(
+                    existing, '资源已移除', data.operator_id)
             await self.event_bus.publish(GroupResourceRemoved(
                 module_code=data.module_code,
                 resource_type=data.resource_type,
@@ -143,3 +163,25 @@ class GroupResourceApplicationService:
             total=sum(item.count for item in modules),
             modules=modules,
         )
+
+    # ---------------- 内部：资源生命周期级联 ----------------
+
+    async def _revoke_shares(self, resource: GroupResource,
+                             operator_id) -> None:
+        """资源移除时撤销全部共享（不自动复活；重新共享需显式操作）。"""
+        shares = await self.share_repo.get_by_resource(
+            resource.module_code, resource.resource_type, resource.resource_id)
+        for share in shares:
+            share.revoke(operator_id)
+            await self.share_repo.update(share)
+
+    async def _invalidate_pending_transfers(
+            self, resource: GroupResource, reason: str,
+            operator_id) -> None:
+        """资源移除 / 归属变更时，作废仍在等待的转移请求。"""
+        requests = await self.transfer_repo.get_by_resource(
+            resource.module_code, resource.resource_type, resource.resource_id,
+            status=GroupResourceTransferStatusEnum.PENDING)
+        for request in requests:
+            request.invalidate(reason, operator_id)
+            await self.transfer_repo.update(request)
