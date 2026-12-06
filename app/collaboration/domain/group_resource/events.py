@@ -10,7 +10,7 @@ from app.collaboration.domain.shared.enums import GroupVisibilityEnum
 
 
 class GroupResourceChanged(BaseEvent):
-    """资源登记 / 改名 / 转移 / 可见性变更的事实。
+    """资源登记 / 转移 / 可见性变更的事实。
 
     visibility 暂不在薄索引里，事件携带；`revision` 是写后索引行的
     `updated_at / created_at`，订阅者用它与当前行比较，防止旧可见性回退。

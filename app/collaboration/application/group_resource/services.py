@@ -4,7 +4,7 @@
   一次调用同时写薄索引与引擎关系（visibility 只进引擎，索引不存）。
 - 读：组内治理视图（manager/owner）分页列出，用于组详情「资源一览」与解散前判断。
 
-平台不反向调用业务模块；索引只有引用 + 展示快照，权威记录仍在模块。
+平台不反向调用业务模块；索引只有类型化引用，权威记录仍在模块。
 """
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
@@ -18,6 +18,8 @@ from app.collaboration.application.common.services import (
 from app.collaboration.application.group_resource.dto import (
     GetGroupResourcesIn,
     GroupResourceOut,
+    GroupResourceSummaryItem,
+    GroupResourceSummaryOut,
     RemoveGroupResourceIn,
     UpsertGroupResourceIn,
 )
@@ -49,8 +51,8 @@ class GroupResourceApplicationService:
     async def upsert_resource(self, data: UpsertGroupResourceIn) -> GroupResourceOut:
         """按 `(module_code, resource_type, resource_id)` 幂等 upsert。
 
-        资源改名 / 转移组 / 恢复后再次调用即可同步展示快照与引擎关系；
-        visibility 只写引擎，不进薄索引作为授权存储。
+        资源转移组 / 恢复 / 修改 visibility 后再次调用即可同步引擎关系；
+        索引只存类型化引用，visibility 只写引擎，不进薄索引。
         """
         async with self.in_transaction():
             await self.access.load(data.group_id)
@@ -61,8 +63,7 @@ class GroupResourceApplicationService:
             previous_created_by = existing.created_by if existing is not None else None
             if existing is not None:
                 existing.sync(
-                    group_id=data.group_id, name=data.name,
-                    operator_id=data.created_by)
+                    group_id=data.group_id, operator_id=data.created_by)
                 resource = await self.resource_repo.update(existing)
             else:
                 resource = await self.resource_repo.create(GroupResource.create(
@@ -70,7 +71,6 @@ class GroupResourceApplicationService:
                     module_code=data.module_code,
                     resource_type=data.resource_type,
                     resource_id=data.resource_id,
-                    name=data.name,
                     resource_created_at=data.resource_created_at,
                     created_by=data.created_by,
                 ))
@@ -111,7 +111,7 @@ class GroupResourceApplicationService:
             current_user, group.id, GroupCapabilityEnum.RESOURCE_MANAGE_ANY)
         page = await self.resource_repo.search_by_group(
             group.id, page=data.page, page_size=data.page_size,
-            module_code=data.module_code, keyword=data.keyword)
+            module_code=data.module_code)
         resources = page.data or []
         creators = await self.user_refs.build(
             {resource.created_by for resource in resources})
@@ -124,4 +124,22 @@ class GroupResourceApplicationService:
                     resource, creator=creators.get(resource.created_by))
                 for resource in resources
             ],
+        )
+
+    @requires_permission('collaboration:group:read')
+    async def get_group_resource_summary(self, group_id: GroupId,
+                                         current_user: CurrentUser
+                                         ) -> GroupResourceSummaryOut:
+        """组资源按模块计数：collaboration 不持有内容，前端只展示汇总。"""
+        group = await self.access.load(group_id)
+        await self.access.require(
+            current_user, group.id, GroupCapabilityEnum.RESOURCE_MANAGE_ANY)
+        counts = await self.resource_repo.count_by_module(group.id)
+        modules = [
+            GroupResourceSummaryItem(module_code=module_code, count=count)
+            for module_code, count in sorted(counts.items())
+        ]
+        return GroupResourceSummaryOut(
+            total=sum(item.count for item in modules),
+            modules=modules,
         )

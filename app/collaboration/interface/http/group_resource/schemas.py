@@ -2,6 +2,7 @@
 from app.collaboration.application.group_resource.dto import (
     GetGroupResourcesIn,
     GroupResourceOut,
+    GroupResourceSummaryOut,
 )
 
 
@@ -11,3 +12,7 @@ class GetGroupResourcesReq(GetGroupResourcesIn):
 
 class GroupResourceResp(GroupResourceOut):
     """组资源引用响应。"""
+
+
+class GroupResourceSummaryResp(GroupResourceSummaryOut):
+    """组资源按模块统计响应。"""

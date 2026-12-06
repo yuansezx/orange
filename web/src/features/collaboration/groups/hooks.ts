@@ -10,7 +10,6 @@ import { ApiError } from '@shared/api'
 
 import * as api from './api'
 import type {
-  GetGroupResourcesQuery,
   GetGroupsQuery,
   RelationSide,
   RequestView,
@@ -57,10 +56,10 @@ export function useMembers(groupId?: string) {
   })
 }
 
-export function useGroupResources(groupId: string, query: GetGroupResourcesQuery) {
+export function useGroupResourceSummary(groupId: string) {
   return useQuery({
-    queryKey: ['collab', 'group-resources', groupId, query],
-    queryFn: () => api.listGroupResources(groupId, query),
+    queryKey: ['collab', 'group-resource-summary', groupId],
+    queryFn: () => api.getGroupResourceSummary(groupId),
     retry: retryAuthorizationLag,
     retryDelay: authorizationLagRetryDelay,
   })

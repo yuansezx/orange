@@ -7,14 +7,13 @@ import type {
   ChangeMaterialBody,
   CreateGroupBody,
   CreateRequestBody,
-  GetGroupResourcesQuery,
   GetGroupsQuery,
   Group,
   GroupMember,
   GroupMemberList,
   GroupRelation,
   GroupRelationRequest,
-  GroupResource,
+  GroupResourceSummary,
   IamUserItem,
   RelationSide,
   RequestView,
@@ -63,11 +62,10 @@ export function getMembers(groupId: string): Promise<GroupMemberList> {
   return get<GroupMemberList>(`${groupUrl(groupId)}/members`)
 }
 
-export function listGroupResources(
+export function getGroupResourceSummary(
   groupId: string,
-  query: GetGroupResourcesQuery,
-): Promise<PageResult<GroupResource>> {
-  return get<PageResult<GroupResource>>(`${groupUrl(groupId)}/resources`, query)
+): Promise<GroupResourceSummary> {
+  return get<GroupResourceSummary>(`${groupUrl(groupId)}/resources/summary`)
 }
 
 export function addMember(groupId: string, body: AddMemberBody): Promise<GroupMember> {

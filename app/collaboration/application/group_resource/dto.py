@@ -15,7 +15,6 @@ class UpsertGroupResourceIn(BaseModel):
     module_code: str
     resource_type: str
     resource_id: UUID
-    name: str
     created_by: UUID
     resource_created_at: datetime
     # 用户侧可见性只进引擎；薄索引不存
@@ -32,7 +31,6 @@ class RemoveGroupResourceIn(BaseModel):
 
 class GetGroupResourcesIn(BaseModel):
     module_code: str | None = None
-    keyword: str | None = None
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=100)
 
@@ -43,7 +41,6 @@ class GroupResourceOut(BaseModel):
     module_code: str
     resource_type: str
     resource_id: UUID
-    name: str
     creator: UserRefOut | None = None
     resource_created_at: datetime
     created_at: datetime
@@ -58,9 +55,18 @@ class GroupResourceOut(BaseModel):
             module_code=resource.module_code,
             resource_type=resource.resource_type,
             resource_id=resource.resource_id,
-            name=resource.name,
             creator=creator,
             resource_created_at=resource.resource_created_at,
             created_at=resource.created_at,
             updated_at=resource.updated_at,
         )
+
+
+class GroupResourceSummaryItem(BaseModel):
+    module_code: str
+    count: int
+
+
+class GroupResourceSummaryOut(BaseModel):
+    total: int
+    modules: list[GroupResourceSummaryItem]

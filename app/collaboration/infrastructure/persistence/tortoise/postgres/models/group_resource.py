@@ -12,7 +12,6 @@ class GroupResourceModel(AuditableModel):
     module_code = fields.CharField(max_length=64)
     resource_type = fields.CharField(max_length=64)
     resource_id = fields.UUIDField()
-    name = fields.CharField(max_length=255)
     resource_created_at = fields.DatetimeField()
 
     class Meta:

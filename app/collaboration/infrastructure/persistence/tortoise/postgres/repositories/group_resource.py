@@ -1,6 +1,8 @@
 """GroupResource 索引仓储的 tortoise 实现。"""
 from uuid import UUID
 
+from tortoise.functions import Count
+
 from app.core.utils.schemas import PageResult
 from app.collaboration.domain.group_resource.entities import GroupResource
 from app.collaboration.domain.group_resource.repositories import GroupResourceRepository
@@ -17,7 +19,6 @@ def to_domain(m: GroupResourceModel) -> GroupResource:
         module_code=m.module_code,
         resource_type=m.resource_type,
         resource_id=m.resource_id,
-        name=m.name,
         resource_created_at=m.resource_created_at,
         created_at=m.created_at,
         created_by=m.created_by,
@@ -35,7 +36,6 @@ def to_model_fields(resource: GroupResource) -> dict:
         module_code=resource.module_code,
         resource_type=resource.resource_type,
         resource_id=resource.resource_id,
-        name=resource.name,
         resource_created_at=resource.resource_created_at,
         created_at=resource.created_at,
         created_by=resource.created_by,
@@ -92,14 +92,11 @@ class GroupResourceRepositoryTortoiseImpl(GroupResourceRepository):
         return to_domain(model) if model else None
 
     async def search_by_group(self, group_id: GroupId, *, page: int, page_size: int,
-                              module_code: str | None = None,
-                              keyword: str | None = None) -> PageResult[GroupResource]:
+                              module_code: str | None = None) -> PageResult[GroupResource]:
         qs = GroupResourceModel.filter(
             group_id=group_id.value, deleted_at__isnull=True)
         if module_code:
             qs = qs.filter(module_code=module_code)
-        if keyword:
-            qs = qs.filter(name__icontains=keyword)
 
         total = await qs.count()
         models = await qs.order_by('-resource_created_at', '-id') \
@@ -110,3 +107,10 @@ class GroupResourceRepositoryTortoiseImpl(GroupResourceRepository):
             total=total,
             data=[to_domain(m) for m in models],
         )
+
+    async def count_by_module(self, group_id: GroupId) -> dict[str, int]:
+        rows = await GroupResourceModel.filter(
+            group_id=group_id.value, deleted_at__isnull=True,
+        ).group_by('module_code').annotate(count=Count('id')) \
+            .values('module_code', 'count')
+        return {row['module_code']: row['count'] for row in rows}

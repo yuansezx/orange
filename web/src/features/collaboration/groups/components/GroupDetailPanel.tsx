@@ -32,7 +32,7 @@ import {
   GROUP_STATUS_COLOR,
   GROUP_STATUS_LABEL,
 } from '../constants'
-import { useCollabMutation, useGroupResources, useMembers } from '../hooks'
+import { useCollabMutation, useGroupResourceSummary, useMembers } from '../hooks'
 import type { Group, GroupMember, TransferOwnerBody } from '../types'
 import { GroupSelect } from './GroupSelect'
 import { MemberPanel } from './MemberPanel'
@@ -427,8 +427,8 @@ function DissolveModal({
   const [form] = Form.useForm<{ name: string }>()
   const value = Form.useWatch('name', form)
   // 有存活资源时用「输入组名」摩擦；无资源一次确认即可。未知（加载中）按有资源处理。
-  const { data: resourcePage } = useGroupResources(group.id, { page: 1, page_size: 1 })
-  const resourceTotal = resourcePage?.total
+  const { data: resourceSummary } = useGroupResourceSummary(group.id)
+  const resourceTotal = resourceSummary?.total
   const hasResources = (resourceTotal ?? 0) > 0
   const needsTyping = resourceTotal === undefined || hasResources
   const alertMessage = resourceTotal === undefined

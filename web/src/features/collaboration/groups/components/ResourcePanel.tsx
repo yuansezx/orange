@@ -1,94 +1,51 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import dayjs from 'dayjs'
-import { Alert, Empty, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Empty, Space, Table, Typography } from 'antd'
 import type { TableProps } from 'antd'
 
-import { getResourceRoute } from '@shared/navigation'
-import { userChoiceLabel } from '@shared/ui'
-
-import { useGroupResources } from '../hooks'
-import type { Group, GroupResource } from '../types'
+import { useGroupResourceSummary } from '../hooks'
+import type { Group, GroupResourceSummaryItem } from '../types'
 
 interface Props {
   group: Group
 }
 
 /**
- * 组内资源一览（治理视图）：平台只存 `(module, type, id)` 引用，
- * 名称可点跳转由各模块注册的详情路由决定。
+ * 组内资源汇总：collaboration 只持有类型化引用，不存名称等内容；
+ * 具体资源与操作入口都在各业务模块内。
  */
 export function ResourcePanel({ group }: Props) {
-  const navigate = useNavigate()
-  const [page, setPage] = useState(1)
-  const pageSize = 20
-  const { data, isLoading, error } = useGroupResources(group.id, {
-    page,
-    page_size: pageSize,
-  })
+  const { data, isLoading, error } = useGroupResourceSummary(group.id)
 
   if (error) {
     return <Alert type="error" showIcon message={error.message} />
   }
 
-  const columns: TableProps<GroupResource>['columns'] = [
+  const columns: TableProps<GroupResourceSummaryItem>['columns'] = [
     {
-      title: '名称',
-      dataIndex: 'name',
-      render: (name: string, record) => {
-        const route = getResourceRoute(record.module_code, record.resource_type)?.route
-        return route
-          ? <Typography.Link onClick={() => navigate(route(record.resource_id))}>{name}</Typography.Link>
-          : name
-      },
+      title: '模块',
+      dataIndex: 'module_code',
     },
     {
-      title: '类型',
-      key: 'type',
-      render: (_, record) => {
-        const label = getResourceRoute(record.module_code, record.resource_type)?.label
-          ?? record.resource_type
-        return (
-          <Space size={4} wrap>
-            <Tag>{record.module_code}</Tag>
-            <Tag>{label}</Tag>
-          </Space>
-        )
-      },
-    },
-    {
-      title: '创建人',
-      key: 'creator',
-      render: (_, record) => (record.creator
-        ? userChoiceLabel(record.creator.username, record.creator.nickname)
-        : '—'),
-    },
-    {
-      title: '创建时间',
-      dataIndex: 'resource_created_at',
-      render: (value: string) => dayjs(value).format('YYYY-MM-DD HH:mm'),
+      title: '资源数',
+      dataIndex: 'count',
     },
   ]
 
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
       <Typography.Text type="secondary">
-        汇总各业务模块归入本组的资源；点名称跳到对应模块详情。
+        汇总各业务模块归入本组的资源数量；具体资源在对应模块内管理。
       </Typography.Text>
-      <Table<GroupResource>
-        rowKey="id"
+      <Typography.Text>
+        共 <Typography.Text strong>{data?.total ?? 0}</Typography.Text> 个资源
+      </Typography.Text>
+      <Table<GroupResourceSummaryItem>
+        rowKey="module_code"
         size="small"
         loading={isLoading}
         columns={columns}
-        dataSource={data?.data ?? []}
+        dataSource={data?.modules ?? []}
+        pagination={false}
         locale={{ emptyText: <Empty description="暂无资源（业务模块接入后会出现在这里）" /> }}
-        pagination={{
-          current: page,
-          pageSize,
-          total: data?.total ?? 0,
-          showSizeChanger: false,
-          onChange: setPage,
-        }}
       />
     </Space>
   )

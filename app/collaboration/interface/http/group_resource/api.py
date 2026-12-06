@@ -16,9 +16,25 @@ from app.collaboration.interface.http.dependencies import get_current_user
 from app.collaboration.interface.http.group_resource.schemas import (
     GetGroupResourcesReq,
     GroupResourceResp,
+    GroupResourceSummaryResp,
 )
 
 group_resource_router = APIRouter(prefix='/groups', tags=['协作组资源'])
+
+
+@group_resource_router.get(
+    '/{group_id}/resources/summary', response_model=GroupResourceSummaryResp,
+    summary='组内资源按模块统计',
+)
+async def get_group_resource_summary(
+    group_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    app_service: GroupResourceApplicationService = Depends(
+        get_group_resource_app_service),
+) -> GroupResourceSummaryResp:
+    data = await app_service.get_group_resource_summary(
+        GroupId(group_id), current_user)
+    return GroupResourceSummaryResp(**data.model_dump())
 
 
 @group_resource_router.get(

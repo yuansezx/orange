@@ -16,13 +16,12 @@ from app.collaboration.interface.python.group_resource.schemas import (
 
 
 async def upsert_group_resource(req: UpsertGroupResourceReq) -> None:
-    """创建 / 更新资源引用；改名、转移组、恢复都走这里。"""
+    """创建 / 更新资源引用；转移组、恢复、visibility 变更都走这里。"""
     await get_group_resource_app_service().upsert_resource(UpsertGroupResourceIn(
         group_id=GroupId(req.group_id),
         module_code=req.module_code,
         resource_type=req.resource_type,
         resource_id=req.resource_id,
-        name=req.name,
         created_by=req.created_by,
         resource_created_at=req.resource_created_at,
         visibility=req.visibility,

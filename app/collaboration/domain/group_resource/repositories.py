@@ -20,7 +20,11 @@ class GroupResourceRepository(BaseRepository[GroupResourceId, GroupResource]):
 
     @abstractmethod
     async def search_by_group(self, group_id: GroupId, *, page: int, page_size: int,
-                              module_code: str | None = None,
-                              keyword: str | None = None) -> PageResult[GroupResource]:
+                              module_code: str | None = None) -> PageResult[GroupResource]:
         """组内资源分页列表；默认只返回未删，按资源创建时间倒序。"""
+        ...
+
+    @abstractmethod
+    async def count_by_module(self, group_id: GroupId) -> dict[str, int]:
+        """按模块统计组内未删资源数量（展示用，不参与授权）。"""
         ...

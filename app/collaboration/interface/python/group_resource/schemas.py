@@ -8,12 +8,11 @@ from app.collaboration.domain.shared.enums import GroupVisibilityEnum
 
 
 class UpsertGroupResourceReq(BaseModel):
-    """资源创建 / 改名 / 转移后同步索引与引擎关系；按 `(module_code, resource_type, resource_id)` 幂等。"""
+    """资源创建 / 转移 / 恢复 / visibility 变更后同步索引与引擎关系；按 `(module_code, resource_type, resource_id)` 幂等。"""
     group_id: UUID
     module_code: str
     resource_type: str
     resource_id: UUID
-    name: str
     created_by: UUID
     resource_created_at: datetime
     visibility: GroupVisibilityEnum = GroupVisibilityEnum.SELF

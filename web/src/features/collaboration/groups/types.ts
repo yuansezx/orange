@@ -104,24 +104,14 @@ export interface GroupRelationRequest {
   deleted_at: string | null
 }
 
-export interface GroupResource {
-  id: string
-  group_id: string
+export interface GroupResourceSummaryItem {
   module_code: string
-  resource_type: string
-  resource_id: string
-  name: string
-  creator: UserRef | null
-  resource_created_at: string
-  created_at: string
-  updated_at: string | null
+  count: number
 }
 
-export interface GetGroupResourcesQuery {
-  module_code?: string
-  keyword?: string
-  page?: number
-  page_size?: number
+export interface GroupResourceSummary {
+  total: number
+  modules: GroupResourceSummaryItem[]
 }
 
 export interface GetGroupsQuery {
