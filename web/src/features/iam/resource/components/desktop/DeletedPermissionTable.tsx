@@ -125,6 +125,7 @@ export function DeletedPermissionTable({
       loading={loading}
       columns={columns}
       dataSource={permissions}
+      scroll={{ x: 'max-content' }}
       pagination={false}
     />
   )

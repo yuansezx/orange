@@ -125,6 +125,7 @@ function PermissionTable({
         pagination={false}
         columns={columns}
         dataSource={resource.permissions}
+        scroll={{ x: 'max-content' }}
         locale={{ emptyText: '暂无权限' }}
       />
     </div>
@@ -317,6 +318,7 @@ export function ResourceTable({
       loading={loading}
       columns={columns}
       dataSource={resources}
+      scroll={{ x: 'max-content' }}
       pagination={false}
       expandable={{
         expandedRowRender: (record) => (

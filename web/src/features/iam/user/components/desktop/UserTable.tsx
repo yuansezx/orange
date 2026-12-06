@@ -195,6 +195,7 @@ export function UserTable({
       loading={loading}
       columns={columns}
       dataSource={users}
+      scroll={{ x: 'max-content' }}
       onRow={(record) => ({
         onClick: (event) => {
           if ((event.target as HTMLElement).closest('.ant-table-selection-column')) return

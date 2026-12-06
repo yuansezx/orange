@@ -1,7 +1,6 @@
 # 用户侧内容可见性（推荐模式）
 
 > 状态：**推荐模式**，不是平台强制抽象。枚举取值、默认值、共享关系由各模块自持；平台只提供 iam 原语与边界约束。
-> 参考实现：`orange-tools` 仓的 `tools` 模块。
 
 ## 1. 三个正交维度
 
@@ -142,29 +141,7 @@ get_dept_refs(dept_ids)   # id / name
 - 页面大小 10–100 时，额外开销可以忽略；
 - 如果某个视图不需要创建人/部门，就不要调用引用 API。
 
-## 8. 参考实现（tools）
-
-后端：
-
-- `app/tools/domain/task/enums.py`：`TaskVisibilityEnum`
-- `app/tools/domain/task/services.py`：`TaskAccessService.can_view / can_edit / can_govern`
-- `app/tools/infrastructure/persistence/tortoise/postgres/repositories/task.py`：
-  `_visible_filter` / `get_all_visible` / `count_visible`
-- `app/tools/application/task/services.py`：`get_page` 的 `shared_only` 过滤与 owner/dept 装配
-- `app/tools/application/task_management/services.py`：管理侧 `data_scope` + `admin_*`（tools 当前仍为 `manage_*`，待迁移）
-- `app/tools/infrastructure/adapters/directory_adapter.py`：iam 批量引用防腐层
-
-前端：
-
-- `web/src/features/tools/tasks/TaskListPage.tsx`：我的 / 部门与公开、列表状态
-- `web/src/features/tools/components/desktop/TaskTable.tsx`
-- `web/src/features/tools/components/mobile/TaskCardList.tsx`
-- `web/src/features/tools/manage/TaskManageListPage.tsx`
-- `web/src/features/tools/manage/TaskManageDetailPage.tsx`
-
-注意：tools 的默认值、`shared_only` 语义、部门快照策略都是参考选择，不是平台强制规定。
-
-## 9. 反模式
+## 8. 反模式
 
 - 把 `data_scope` 和 `visibility` 做 OR 合并；
 - 复用 `DataScopeEnum` 表达内容可见性；
@@ -174,7 +151,7 @@ get_dept_refs(dept_ids)   # id / name
 - 把 `visibility` 放进 `core` 或 `iam`，强迫所有模块用同一套业务语义；
 - 管理侧隐式绕过 `visibility` 却不审计。
 
-## 10. 可扩展方向
+## 9. 可扩展方向
 
 - `group` / 显式共享关系 / 审批流；
 - 可见性变更后的读取缓存失效策略；

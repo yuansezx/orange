@@ -3,8 +3,8 @@ import { useState } from 'react'
 
 import { useMe } from '@features/auth'
 import { Platform } from '@shared/platform'
+import { BatchActionBar } from '@shared/ui'
 
-import { BatchActionBar } from '../components/BatchActionBar'
 import { RecycleModeSwitch } from '../components/RecycleModeSwitch'
 import { ApiKeyFormDrawer } from './components/ApiKeyFormDrawer'
 import { ApiKeyTokenModal } from './components/ApiKeyTokenModal'

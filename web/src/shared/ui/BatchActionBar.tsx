@@ -1,7 +1,7 @@
 import { Button, Checkbox } from 'antd'
 import type { ReactNode } from 'react'
 
-import { IconRefresh } from '@shared/ui'
+import { IconRefresh } from './icons'
 
 interface Props {
   /** 当前页可选择的 id；全选只作用于当前页。 */

@@ -2,9 +2,8 @@ import { App, Button, Tooltip } from 'antd'
 import { useMemo, useState } from 'react'
 
 import { Platform } from '@shared/platform'
+import { BatchActionBar, TablePanel } from '@shared/ui'
 
-import { BatchActionBar } from '../components/BatchActionBar'
-import { TablePanel } from '../components/TablePanel'
 import { PermissionFormDialog } from './components/PermissionFormDialog'
 import { ResourceFormDrawer } from './components/ResourceFormDrawer'
 import { ResourceToolbar } from './components/ResourceToolbar'

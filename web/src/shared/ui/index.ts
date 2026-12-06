@@ -1,6 +1,8 @@
 export { PageLoading } from './PageLoading'
 export { BrandLogo } from './BrandLogo'
 export { UserAvatar } from './UserAvatar'
+export { BatchActionBar } from './BatchActionBar'
+export { TablePanel } from './TablePanel'
 export { DetailDrawer } from './DetailDrawer'
 export { userChoiceLabel, userRefLabel } from './userLabel'
 export {

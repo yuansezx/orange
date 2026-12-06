@@ -204,6 +204,7 @@ export function RoleTable({
       loading={loading}
       columns={columns}
       dataSource={roles}
+      scroll={{ x: 'max-content' }}
       pagination={{
         current: page,
         pageSize,
