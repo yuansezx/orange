@@ -275,6 +275,10 @@ def get_api_key_auth_service() -> ApiKeyAuthenticationService:
     )
 
 
+# 用户侧 API Key 回收站展示期限（天）；后续接在线配置，先由组合根注入常量
+API_KEY_SELF_RECYCLE_RETENTION_DAYS = 30
+
+
 def get_api_key_app_service() -> ApiKeyApplicationService:
     return ApiKeyApplicationService(
         api_key_repo=get_api_key_repo(),
@@ -282,6 +286,7 @@ def get_api_key_app_service() -> ApiKeyApplicationService:
         resource_repo=get_resource_repo(),
         audit_log_writer=get_audit_log_writer(),
         in_transaction=get_in_transaction(),
+        self_recycle_retention_days=API_KEY_SELF_RECYCLE_RETENTION_DAYS,
     )
 
 

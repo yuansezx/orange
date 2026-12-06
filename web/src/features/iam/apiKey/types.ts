@@ -5,6 +5,9 @@ import type { PermissionSurface, Status } from '../types'
 /** API Key 的数据范围（后端只接受 ALL / SELF / CUSTOM）。 */
 export type ApiKeyDataScope = 'all' | 'self' | 'custom'
 
+/** 派生状态：吊销 > 过期 > 停用 > 有效；「已失效」= 已吊销或已过期。 */
+export type ApiKeyState = 'active' | 'disabled' | 'expired' | 'revoked'
+
 /** 有效期编辑模式：default = 交给后端默认 90 天（仅创建）。 */
 export type ExpiryMode = 'default' | 'custom' | 'never'
 
@@ -17,10 +20,13 @@ export interface ApiKey {
   data_scope_kind: ApiKeyDataScope
   data_scope_dept_ids: string[]
   status: Status
+  state: ApiKeyState
   expires_at: string | null
+  revoked_at: string | null
   last_used_at: string | null
   created_at: string
   updated_at: string | null
+  deleted_at: string | null
 }
 
 /** 对齐后端 `ApiKeyCreatedResp`：明文 token 只出现一次。 */
@@ -75,8 +81,13 @@ export interface UpdateApiKeyReq {
 
 export interface GetAdminApiKeysQuery {
   user_id?: string
-  status?: Status
+  state?: ApiKeyState
   deleted?: boolean
+}
+
+/** 用户侧回收站展示策略（后端注入，后续接在线配置）。 */
+export interface RecyclePolicy {
+  retention_days: number
 }
 
 /** 表单值：提交前再翻译成 Create/Update 请求。 */

@@ -111,7 +111,16 @@ IAM_RESOURCE_DECLARATIONS: list[RegisterResourceIn] = [
                 action='admin_update', name='管控 API Key（启停）',
                 surface=PermissionSurfaceEnum.ADMIN),
             RegisterPermissionIn(
-                action='admin_delete', name='吊销 API Key',
+                action='admin_revoke', name='吊销 API Key',
+                surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionIn(
+                action='admin_delete', name='删除 API Key（软删，进回收站）',
+                surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionIn(
+                action='admin_restore', name='恢复 API Key',
+                surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionIn(
+                action='admin_hard_delete', name='彻底删除 API Key',
                 surface=PermissionSurfaceEnum.ADMIN),
         ],
     ),

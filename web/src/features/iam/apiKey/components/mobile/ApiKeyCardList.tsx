@@ -1,11 +1,15 @@
 import { ActionSheet, ErrorBlock, List, Tag } from 'antd-mobile'
 import { useState } from 'react'
 
-import { STATUS_LABELS } from '../../../constants'
 import type { Status } from '../../../types'
-import { API_KEY_DATA_SCOPE_LABELS } from '../../constants'
+import {
+  API_KEY_DATA_SCOPE_LABELS,
+  API_KEY_STATE_COLORS,
+  API_KEY_STATE_LABELS,
+  isInvalidState,
+} from '../../constants'
 import type { ApiKey, ApiKeyRow } from '../../types'
-import { formatDate, formatTime, isExpired } from '../../utils'
+import { formatDate, formatTime } from '../../utils'
 
 interface Props {
   keys: ApiKeyRow[]
@@ -14,10 +18,16 @@ interface Props {
   admin?: boolean
   recycleMode?: boolean
   canUpdate: boolean
+  canRevoke: boolean
   canDelete: boolean
+  canRestore?: boolean
+  canHardDelete?: boolean
   onEdit?: (key: ApiKeyRow) => void
   onToggle: (key: ApiKeyRow, status: Status) => void
   onRevoke: (key: ApiKeyRow) => void
+  onDelete: (key: ApiKeyRow) => void
+  onRestore?: (key: ApiKeyRow) => void
+  onHardDelete?: (key: ApiKeyRow) => void
 }
 
 function dataScopeText(key: ApiKey) {
@@ -35,10 +45,16 @@ export function ApiKeyCardList({
   admin = false,
   recycleMode = false,
   canUpdate,
+  canRevoke,
   canDelete,
+  canRestore = false,
+  canHardDelete = false,
   onEdit,
   onToggle,
   onRevoke,
+  onDelete,
+  onRestore,
+  onHardDelete,
 }: Props) {
   const [active, setActive] = useState<ApiKeyRow | null>(null)
 
@@ -46,13 +62,60 @@ export function ApiKeyCardList({
     return <ErrorBlock status="default" title="加载失败" description={error.message} />
   }
 
+  const activeInvalid = active ? isInvalidState(active.state) : false
+  const actions = recycleMode
+    ? [
+        ...(canRestore && onRestore
+          ? [{ key: 'restore', text: '恢复', description: '恢复后若原本有效，凭据重新可用' }]
+          : []),
+        ...(canHardDelete && onHardDelete
+          ? [{
+              key: 'hardDelete',
+              text: '彻底删除',
+              danger: true,
+              description: '物理删除，不可恢复',
+            }]
+          : []),
+      ]
+    : [
+        ...(onEdit && !activeInvalid ? [{ key: 'edit', text: '编辑' }] : []),
+        {
+          key: 'toggle',
+          text: active?.status === 'active' ? '停用' : '启用',
+          disabled: activeInvalid || !canUpdate,
+          description: activeInvalid ? '已失效，不可启停' : undefined,
+        },
+        {
+          key: 'revoke',
+          text: '吊销',
+          danger: true,
+          disabled: activeInvalid || !canRevoke,
+          description: activeInvalid ? '已失效，不可吊销' : '凭据立即失效，记录保留',
+        },
+        {
+          key: 'delete',
+          text: '删除',
+          danger: true,
+          disabled: !canDelete,
+          description: canDelete ? '进入回收站，可恢复' : '无删除权限',
+        },
+        ...(canHardDelete && onHardDelete
+          ? [{
+              key: 'hardDelete',
+              text: '彻底删除',
+              danger: true,
+              description: '任意状态直接物理删除，不可恢复',
+            }]
+          : []),
+      ]
+
   return (
     <>
       <List>
         {keys.map((key) => (
           <List.Item
             key={key.id}
-            onClick={() => (recycleMode ? undefined : setActive(key))}
+            onClick={() => setActive(key)}
             description={
               <div>
                 <div style={{ fontFamily: 'monospace' }}>{key.token_masked}</div>
@@ -62,18 +125,17 @@ export function ApiKeyCardList({
                 </div>
                 <div>
                   过期 {key.expires_at ? formatTime(key.expires_at) : '永久'}
-                  {isExpired(key) ? '（已过期）' : ''} · 最近使用 {formatDate(key.last_used_at)}
+                  {' · '}最近使用 {formatDate(key.last_used_at)}
                 </div>
+                {recycleMode && key.deleted_at && (
+                  <div>删除于 {formatTime(key.deleted_at)}</div>
+                )}
               </div>
             }
             extra={
-              recycleMode ? (
-                <Tag color="danger">已吊销</Tag>
-              ) : (
-                <Tag color={key.status === 'active' ? 'success' : 'default'}>
-                  {STATUS_LABELS[key.status]}
-                </Tag>
-              )
+              <Tag color={API_KEY_STATE_COLORS[key.state]}>
+                {API_KEY_STATE_LABELS[key.state]}
+              </Tag>
             }
           >
             {key.name}
@@ -87,22 +149,7 @@ export function ApiKeyCardList({
         visible={active !== null}
         cancelText="取消"
         onClose={() => setActive(null)}
-        actions={[
-          ...(onEdit ? [{ key: 'edit', text: '编辑' }] : []),
-          {
-            key: 'toggle',
-            text: active?.status === 'active' ? '停用' : '启用',
-            disabled: !canUpdate,
-            description: canUpdate ? undefined : '无启停权限',
-          },
-          {
-            key: 'revoke',
-            text: '吊销',
-            danger: true,
-            disabled: !canDelete,
-            description: canDelete ? '吊销后无法恢复' : '无吊销权限',
-          },
-        ]}
+        actions={actions}
         onAction={(action) => {
           if (!active) return
           const target = active
@@ -111,6 +158,9 @@ export function ApiKeyCardList({
           else if (action.key === 'toggle') {
             onToggle(target, target.status === 'active' ? 'disabled' : 'active')
           } else if (action.key === 'revoke') onRevoke(target)
+          else if (action.key === 'delete') onDelete(target)
+          else if (action.key === 'restore') onRestore?.(target)
+          else if (action.key === 'hardDelete') onHardDelete?.(target)
         }}
       />
     </>

@@ -8,7 +8,10 @@ from pydantic import field_validator, model_validator
 
 from app.core.domain.entities import AuditableEntity
 from app.core.utils.secret_hash import verify_secret
+from app.iam.domain.api_key.enums import ApiKeyStateEnum
 from app.iam.domain.api_key.exceptions import (
+    ApiKeyExpiredException,
+    ApiKeyRevokedException,
     InvalidApiKeyDataScopeException,
     InvalidApiKeyExpiryException,
     InvalidApiKeyNameException,
@@ -33,7 +36,10 @@ class ApiKey(AuditableEntity[UserId]):
     - `scopes` 是用户在自有权限内勾选的子集；生效权限 = 用户当前权限 ∩ scopes。
     - `data_scope_*` 是数据范围限制；生效范围 = 用户数据范围与此限制取更严格者。
     - `token_hash` 存整串 token 的 SHA-256，明文只在创建时展示一次；`token_masked` 只是展示用掩码，不是明文、不可认证。
-    - `status` 只表启停；`deleted_at` 表吊销（软删）。**不提供恢复**——已吊销的凭据不应复活。
+    - `status` 只表启停；`revoked_at` 表手动吊销（凭据失效、记录保留）。
+    - **失效与删除正交**：失效 = 过期或吊销，记录仍在；删除走 `deleted_at` 软删
+      （用户侧不可见、无回收站；管理侧回收站可见、可恢复），物理删行由管理侧单独执行。
+    - 过期与吊销都是**终态**：已过期 / 已吊销的 key 不可修改、不可重新启用。
     - `last_used_at` 是使用痕迹（节流写），不属于管理变更，不盖 `updated_at/updated_by`。
     """
 
@@ -44,9 +50,11 @@ class ApiKey(AuditableEntity[UserId]):
     token_masked: str                                 # 展示用掩码（如 orange_ak_••••a1b2）；非明文、不可认证，明文不落库
     scopes: frozenset[str]                            # 勾选的权限码子集；生效权限 = 用户当前权限 ∩ scopes
     data_scope_kind: DataScopeEnum                    # 数据范围限制：ALL＝不限制 / SELF / CUSTOM
-    status: StatusEnum                                # 启停（ACTIVE/DISABLED）；与吊销 deleted_at 正交
+    status: StatusEnum                                # 启停（ACTIVE/DISABLED）；与吊销正交
     data_scope_dept_ids: frozenset[DeptId] = frozenset()  # 仅 CUSTOM 使用：允许访问的部门集合
     expires_at: datetime | None = None                # 过期时间（带时区）；None＝不限期
+    revoked_at: datetime | None = None                # 吊销时间；非空即终态
+    revoked_by: UserId | None = None                  # 吊销操作人
     last_used_at: datetime | None = None              # 最近使用时间（节流写）；None＝从未使用
 
     @staticmethod
@@ -125,7 +133,13 @@ class ApiKey(AuditableEntity[UserId]):
             raise InvalidApiKeyExpiryException('expires_at 必须带时区')
         return value
 
-    # ---------------- 认证 ----------------
+    @staticmethod
+    def ensure_expiry_in_future(value: datetime | None, now: datetime) -> None:
+        """创建 / 改期时校验；不能手动把过期时间设到现在或过去（过期只能自然发生）。"""
+        if value is not None and value <= now:
+            raise InvalidApiKeyExpiryException('expires_at 必须晚于当前时间')
+
+    # ---------------- 状态 / 认证 ----------------
 
     def verify_token(self, token: str) -> bool:
         """恒定时间校验整串 token（含前缀）。"""
@@ -134,9 +148,34 @@ class ApiKey(AuditableEntity[UserId]):
     def is_expired(self, now: datetime) -> bool:
         return self.expires_at is not None and self.expires_at <= now
 
+    @property
+    def is_revoked(self) -> bool:
+        return self.revoked_at is not None
+
+    def state(self, now: datetime) -> ApiKeyStateEnum:
+        """展示 / 筛选状态：吊销 > 过期 > 停用 > 有效。"""
+        if self.is_revoked:
+            return ApiKeyStateEnum.REVOKED
+        if self.is_expired(now):
+            return ApiKeyStateEnum.EXPIRED
+        if self.status is StatusEnum.DISABLED:
+            return ApiKeyStateEnum.DISABLED
+        return ApiKeyStateEnum.ACTIVE
+
+    def ensure_modifiable(self, now: datetime) -> None:
+        """已过期 / 已吊销是终态：不可编辑、启停、吊销，只能彻底删除。"""
+        if self.is_revoked:
+            raise ApiKeyRevokedException('API Key 已吊销，不可修改')
+        if self.is_expired(now):
+            raise ApiKeyExpiredException('API Key 已过期，不可修改')
+
     def can_authenticate(self, now: datetime) -> bool:
-        """是否可作为凭据使用：未吊销、已启用、未过期。所属用户的状态由应用层判定。"""
+        """是否可作为凭据使用：未删除、未吊销、已启用、未过期。
+
+        所属用户的状态由应用层判定。
+        """
         return (not self.is_deleted
+                and not self.is_revoked
                 and self.status is StatusEnum.ACTIVE
                 and not self.is_expired(now))
 
@@ -156,6 +195,7 @@ class ApiKey(AuditableEntity[UserId]):
         self._stamp(operator_id)
 
     def change_expiry(self, expires_at: datetime | None, operator_id: UserId) -> None:
+        self.ensure_expiry_in_future(expires_at, datetime.now(UTC))
         self.expires_at = self._normalize_expires_at(expires_at)
         self._stamp(operator_id)
 
@@ -167,10 +207,22 @@ class ApiKey(AuditableEntity[UserId]):
         """记录最近使用时间（节流写）；不属于管理变更，不盖 updated 审计。"""
         self.last_used_at = used_at
 
+    def revoke(self, operator_id: UserId) -> None:
+        """吊销：终态，只写 revoked_at/by，不动 status（停用状态得以保留）。"""
+        self.revoked_by = operator_id
+        self.revoked_at = datetime.now(UTC)
+        self._stamp(operator_id)
+
     def delete(self, operator_id: UserId) -> None:
-        """吊销：软删除，只写 deleted_at/by，不动 status（停用状态得以保留）。"""
+        """软删除：只写 deleted_at/by；用户侧不可见，管理侧回收站可恢复。"""
         self.deleted_by = operator_id
         self.deleted_at = datetime.now(UTC)
+        self._stamp(operator_id)
+
+    def restore(self, operator_id: UserId) -> None:
+        """恢复软删记录（不清吊销 / 状态 / 过期时间）。"""
+        self.deleted_at = None
+        self.deleted_by = None
         self._stamp(operator_id)
 
     def _stamp(self, operator_id: UserId) -> None:

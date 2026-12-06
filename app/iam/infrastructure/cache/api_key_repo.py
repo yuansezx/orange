@@ -14,8 +14,8 @@ from redis.asyncio import Redis
 
 from app.core.exceptions import PersistenceException
 from app.iam.domain.api_key.entities import ApiKey
+from app.iam.domain.api_key.enums import ApiKeyStateEnum
 from app.iam.domain.api_key.repositories import ApiKeyRepository
-from app.iam.domain.shared.enums import StatusEnum
 from app.iam.domain.shared.value_objects import ApiKeyId, UserId
 
 API_KEY_CACHE_TTL_SECONDS = 3600
@@ -35,7 +35,7 @@ class ApiKeyRepositoryWithRedisCacheImpl(ApiKeyRepository):
 
     async def get_by_token_hash(self, token_hash: str, *,
                                 include_deleted: bool = False) -> ApiKey | None:
-        if include_deleted:  # 回收站/唯一性场景不走缓存
+        if include_deleted:  # 唯一性 / 管理场景不走缓存
             return await self.inner.get_by_token_hash(token_hash, include_deleted=True)
 
         cache_key = self._key(token_hash)
@@ -90,8 +90,7 @@ class ApiKeyRepositoryWithRedisCacheImpl(ApiKeyRepository):
         return deleted
 
     async def hard_delete_by_user(self, user_id: UserId) -> int:
-        keys = await self.inner.get_all(user_id=user_id, deleted=False)
-        keys += await self.inner.get_all(user_id=user_id, deleted=True)
+        keys = await self.inner.get_all(user_id=user_id)  # 含已吊销，统一淘汰缓存
         deleted = await self.inner.hard_delete_by_user(user_id)
         for key in keys:
             await self._evict(key)
@@ -103,9 +102,16 @@ class ApiKeyRepositoryWithRedisCacheImpl(ApiKeyRepository):
                   include_deleted: bool = False) -> ApiKey | None:
         return await self.inner.get(entity_id, include_deleted=include_deleted)
 
-    async def get_all(self, user_id: UserId | None = None, status: StatusEnum | None = None,
-                      deleted: bool = False) -> list[ApiKey]:
-        return await self.inner.get_all(user_id=user_id, status=status, deleted=deleted)
+    async def get_by_ids(self, entity_ids: list[ApiKeyId], *,
+                         include_deleted: bool = False) -> list[ApiKey]:
+        return await self.inner.get_by_ids(entity_ids, include_deleted=include_deleted)
+
+    async def get_all(self, user_id: UserId | None = None,
+                      state: ApiKeyStateEnum | None = None,
+                      deleted: bool = False,
+                      deleted_after: datetime | None = None) -> list[ApiKey]:
+        return await self.inner.get_all(
+            user_id=user_id, state=state, deleted=deleted, deleted_after=deleted_after)
 
     async def update_last_used(self, api_key_id: ApiKeyId, used_at: datetime) -> None:
         # 不碰缓存：last_used 只影响节流频率，旧值无害

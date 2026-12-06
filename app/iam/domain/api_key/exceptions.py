@@ -27,6 +27,24 @@ class InvalidApiKeyDataScopeException(IAMBusinessBaseException):
 
 
 class InvalidApiKeyExpiryException(IAMBusinessBaseException):
-    """过期时间不合法（必须带时区）。"""
+    """过期时间不合法（必须带时区、必须晚于当前时间）。"""
     code = 'IAM_API_KEY_EXPIRY_INVALID'
     kind = ErrorKindEnum.VALIDATION
+
+
+class ApiKeyExpiredException(IAMBusinessBaseException):
+    """API Key 已过期：终态，不可修改 / 重新启用 / 吊销，只能彻底删除。"""
+    code = 'IAM_API_KEY_EXPIRED'
+    kind = ErrorKindEnum.CONFLICT
+
+
+class ApiKeyRevokedException(IAMBusinessBaseException):
+    """API Key 已吊销：终态，不可修改 / 重新启用，只能删除。"""
+    code = 'IAM_API_KEY_REVOKED'
+    kind = ErrorKindEnum.CONFLICT
+
+
+class ApiKeyNotDeletedException(IAMBusinessBaseException):
+    """对象未处于已删除状态：恢复 / 彻底删除的前提不成立。"""
+    code = 'IAM_API_KEY_NOT_DELETED'
+    kind = ErrorKindEnum.CONFLICT
