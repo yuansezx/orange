@@ -11,3 +11,9 @@ class CollaborationPermissionDeniedException(CollaborationBusinessBaseException)
 class CollaborationUnauthenticatedException(CollaborationBusinessBaseException):
     code = 'COLLABORATION_UNAUTHENTICATED'
     kind = ErrorKindEnum.UNAUTHENTICATED
+
+
+class CollaborationSessionRequiredException(CollaborationBusinessBaseException):
+    """该操作仅限交互式会话（管理侧敏感动作不接受 API Key）。"""
+    code = 'COLLABORATION_SESSION_REQUIRED'
+    kind = ErrorKindEnum.FORBIDDEN

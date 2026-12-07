@@ -27,3 +27,16 @@ class GroupDissolved(BaseEvent):
     id: EventId = Field(default_factory=EventId.new)
     group_id: UUID
     operator_id: UUID
+
+
+class GroupRestored(BaseEvent):
+    """组从回收站恢复的事实。
+
+    at-least-once：引擎投影需要按当前 DB 事实重建 owner / 成员 / 参与关系；
+    模块可据此决定是否复活自己的资源（只复活随组删的那批由模块判定）。
+    跨模块只传裸 UUID（group_id / operator_id），事件类型与值对象不跨模块。
+    """
+    delivery: ClassVar[EventDeliveryEnum] = EventDeliveryEnum.AT_LEAST_ONCE
+    id: EventId = Field(default_factory=EventId.new)
+    group_id: UUID
+    operator_id: UUID

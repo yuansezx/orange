@@ -1,14 +1,16 @@
 """协作组 HTTP schema。"""
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.collaboration.application.group.dto import (
     CreateGroupIn,
+    GetAdminGroupsIn,
     GetGroupsIn,
     GroupOut,
 )
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum
+from app.collaboration.domain.shared.value_objects import GroupId
 
 
 class CreateGroupReq(CreateGroupIn):
@@ -28,6 +30,14 @@ class TransferGroupOwnerReq(BaseModel):
 
 class GetGroupsReq(GetGroupsIn):
     """我可见的协作组列表查询。"""
+
+
+class GetAdminGroupsReq(GetAdminGroupsIn):
+    """管理侧协作组列表查询（含回收站）。"""
+
+
+class RestoreGroupsReq(BaseModel):
+    group_ids: list[GroupId] = Field(min_length=1, max_length=100)
 
 
 class GroupResp(GroupOut):

@@ -5,7 +5,10 @@ from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
 from app.core.utils.schemas import PageResult
-from app.collaboration.application.common.decorators import requires_permission
+from app.collaboration.application.common.decorators import (
+    requires_permission,
+    requires_session,
+)
 from app.collaboration.application.common.dto import CurrentUser, GroupOwnerOut
 from app.collaboration.application.common.ports import AuditLogWriterPort
 from app.collaboration.application.common.services import (
@@ -14,15 +17,28 @@ from app.collaboration.application.common.services import (
 )
 from app.collaboration.application.group.dto import (
     CreateGroupIn,
+    GetAdminGroupsIn,
     GetGroupsIn,
     GroupOut,
     TransferGroupOwnerIn,
     UpdateGroupIn,
 )
+from app.collaboration.application.group.exceptions import (
+    GroupBatchLimitExceededException,
+    GroupNotDeletedException,
+    GroupNotFoundException,
+)
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
-from app.collaboration.domain.group.events import GroupDissolved, GroupOwnerChanged
-from app.collaboration.domain.group.exceptions import InvalidGroupNameException
+from app.collaboration.domain.group.events import (
+    GroupDissolved,
+    GroupOwnerChanged,
+    GroupRestored,
+)
+from app.collaboration.domain.group.exceptions import (
+    GroupOwnerTargetNotFoundException,
+    InvalidGroupNameException,
+)
 from app.collaboration.domain.group.repositories import GroupRepository, SearchGroup
 from app.collaboration.domain.group.services import GroupOwnershipService
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
@@ -38,6 +54,8 @@ from app.collaboration.domain.group_resource_transfer.repositories import (
 )
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
+
+GROUP_BATCH_LIMIT = 100
 
 
 class GroupApplicationService:
@@ -108,6 +126,46 @@ class GroupApplicationService:
             owner=await self.owner_refs.build(group),
             my_role=await self.access.resolve_role(current_user, group.id),
         )
+
+    # ---------------- 管理侧读（含回收站） ----------------
+
+    @requires_permission('collaboration:group:admin_read')
+    @requires_session
+    async def get_admin_groups(self, data: GetAdminGroupsIn,
+                               current_user: CurrentUser) -> PageResult[GroupOut]:
+        """管理侧组列表：不限可见范围；`deleted=True` 只看回收站。"""
+        result = await self.group_repo.search(
+            SearchGroup(
+                keyword=data.keyword,
+                status=data.status,
+                owner_kind=data.owner_kind,
+                owner_id=data.owner_id,
+                group_ids=None,
+                deleted=data.deleted,
+                sort_by=data.sort_by,
+                order=data.order,
+            ),
+            data.page_size, data.page)
+        groups = result.data or []
+        owners = await self.owner_refs.build_many(groups)
+        return PageResult(
+            page=result.page,
+            page_size=result.page_size,
+            total=result.total,
+            data=[
+                GroupOut.from_domain(group, owner=owners[group.id])
+                for group in groups
+            ],
+        )
+
+    @requires_permission('collaboration:group:admin_read')
+    @requires_session
+    async def get_admin_group(self, group_id: GroupId,
+                              current_user: CurrentUser) -> GroupOut:
+        group = await self.group_repo.get(group_id, include_deleted=True)
+        if group is None:
+            raise GroupNotFoundException('组不存在')
+        return GroupOut.from_domain(group, owner=await self.owner_refs.build(group))
 
     # ---------------- 写 ----------------
 
@@ -293,7 +351,127 @@ class GroupApplicationService:
             await self.event_bus.publish(GroupDissolved(
                 group_id=group.id.value, operator_id=operator))
 
+    # 管理侧只认功能码 + 会话：group 无 dept 归属，不叠 dept data_scope
+    # （避免为了管组在 dept 侧意外拿到 ALL）。
+    @requires_permission('collaboration:group:admin_restore')
+    @requires_session
+    async def restore_groups(self, group_ids: list[GroupId],
+                             current_user: CurrentUser,
+                             request_meta: RequestMeta | None = None) -> None:
+        """管理侧批量恢复（单条传 `[id]`）：复活组行 + 随解散级联软删的成员 / 关系。
+
+        只复活 `deleted_at >= 组.deleted_at` 的行（解散时级联删除的那批）；
+        此前被单独移除的成员 / 关系保留删除状态，请求与转移终态不回滚。
+        参与关系的对端组若仍处于删除态则暂不复活，避免把权限投到已解散的组。
+        """
+        ids = list({group_id.value: group_id for group_id in group_ids}.values())
+        if len(ids) > GROUP_BATCH_LIMIT:
+            raise GroupBatchLimitExceededException(
+                f'单次最多恢复 {GROUP_BATCH_LIMIT} 个组')
+
+        async with self.in_transaction():
+            groups = await self.group_repo.get_by_ids(ids, include_deleted=True)
+            by_id = {group.id.value: group for group in groups}
+            missing = [group_id for group_id in ids
+                       if group_id.value not in by_id]
+            if missing:
+                joined = ', '.join(str(group_id.value) for group_id in missing)
+                raise GroupNotFoundException(f'组不存在：{joined}')
+            groups = [by_id[group_id.value] for group_id in ids]
+
+            for group in groups:
+                if not group.is_deleted:
+                    raise GroupNotDeletedException(
+                        f'组未被解散，无需恢复：{group.name}')
+
+            # 先恢复组行；两阶段处理让 owner 校验与级联判定能看到本批其他组已复活
+            dissolved_at = {group.id: group.deleted_at for group in groups}
+            for group in groups:
+                group.restore(current_user.user_id)
+                await self.group_repo.update(group)
+
+            for group in groups:
+                if (group.owner_kind is GroupOwnerKindEnum.GROUP
+                        and await self.group_repo.get(
+                            GroupId(group.owner_id)) is None):
+                    raise GroupOwnerTargetNotFoundException(
+                        'owner 组已删除，请先恢复 owner 组')
+
+            restored_members = 0
+            restored_relations = 0
+            for group in groups:
+                deleted_at = dissolved_at[group.id]
+                if deleted_at is None:
+                    continue
+                members = await self.member_repo.get_by_group_id(
+                    group.id, include_deleted=True)
+                for member in members:
+                    if (member.is_deleted and member.deleted_at is not None
+                            and member.deleted_at >= deleted_at):
+                        member.restore(current_user.user_id)
+                        await self.member_repo.update(member)
+                        restored_members += 1
+
+                relations = {
+                    relation.id: relation
+                    for relation in [
+                        *await self.relation_repo.get_by_source(
+                            group.id, include_deleted=True),
+                        *await self.relation_repo.get_by_target(
+                            group.id, include_deleted=True),
+                    ]
+                }
+                for relation in relations.values():
+                    if not (relation.is_deleted
+                            and relation.deleted_at is not None
+                            and relation.deleted_at >= deleted_at):
+                        continue
+                    other_group_id = (
+                        relation.target_group_id
+                        if relation.source_group_id == group.id
+                        else relation.source_group_id)
+                    if await self.group_repo.get(other_group_id) is None:
+                        continue
+                    relation.restore(current_user.user_id)
+                    await self.relation_repo.update(relation)
+                    restored_relations += 1
+
+            await self._audit_batch_groups(
+                groups, 'restore', current_user, request_meta,
+                detail={
+                    'restored_members': restored_members,
+                    'restored_relations': restored_relations,
+                })
+
+            # 引擎投影按当前 DB 事实重放 owner / 成员 / 关系；模块可自行复活资源
+            for group in groups:
+                await self.event_bus.publish(GroupRestored(
+                    group_id=group.id.value, operator_id=current_user.user_id))
+
     # ---------------- 内部 ----------------
+
+    async def _audit_batch_groups(self, groups: list[Group], action: str,
+                                  current_user: CurrentUser,
+                                  request_meta: RequestMeta | None,
+                                  detail: dict[str, Any] | None = None) -> None:
+        single = len(groups) == 1
+        label = {'restore': '恢复'}.get(action, action)
+        await self.audit_log_writer.write(
+            resource='group',
+            action=action,
+            summary=(f'{label}协作组 {groups[0].name}' if single
+                     else f'批量{label}协作组 {len(groups)} 个'),
+            current_user=current_user,
+            request_meta=request_meta,
+            target_type='group',
+            target_id=str(groups[0].id.value) if single else None,
+            target_name=groups[0].name if single else None,
+            detail={
+                'group_ids': [str(group.id.value) for group in groups],
+                'count': len(groups),
+                **(detail or {}),
+            },
+        )
 
     async def _audit(self, group: Group, action: str, summary: str,
                      current_user: CurrentUser, request_meta: RequestMeta | None,

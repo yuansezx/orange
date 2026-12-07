@@ -60,6 +60,12 @@ class GroupMember(AuditableEntity[UUID]):
         self.deleted_by = operator_id
         self._stamp(operator_id)
 
+    def restore(self, operator_id: UUID) -> None:
+        """恢复随组解散一起软删的成员；保留原角色。"""
+        self.deleted_at = None
+        self.deleted_by = None
+        self._stamp(operator_id)
+
     def _set_role(self, role: GroupRoleEnum) -> None:
         if role is GroupRoleEnum.OWNER:
             raise InvalidGroupMemberRoleException('owner 不能作为直接成员角色授予')

@@ -8,7 +8,11 @@
 from app.core.domain.event_bus import EventHandler
 from app.core.domain.events import BaseEvent
 from app.collaboration.application.common.ports import GroupAuthzPort
-from app.collaboration.domain.group.events import GroupDissolved, GroupOwnerChanged
+from app.collaboration.domain.group.events import (
+    GroupDissolved,
+    GroupOwnerChanged,
+    GroupRestored,
+)
 from app.collaboration.domain.group.repositories import GroupRepository
 from app.collaboration.domain.group_member.events import GroupMemberChanged
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
@@ -40,6 +44,7 @@ GROUP_AUTHZ_EVENTS: tuple[type[BaseEvent], ...] = (
     GroupResourceRemoved,
     GroupResourceShareChanged,
     GroupDissolved,
+    GroupRestored,
 )
 
 
@@ -73,6 +78,8 @@ class GroupAuthzProjectionHandler(EventHandler):
             await self._project_resource_shares(event)
         elif isinstance(event, GroupDissolved):
             await self._project_group_dissolved(event)
+        elif isinstance(event, GroupRestored):
+            await self._project_group_restored(event)
         else:
             raise RuntimeError(
                 f'未知的 collaboration 授权事件：{type(event).__qualname__}')
@@ -158,6 +165,43 @@ class GroupAuthzProjectionHandler(EventHandler):
         if group is not None and not group.is_deleted:
             return
         await self._authz.delete_group(event.group_id)
+
+    async def _project_group_restored(self, event: GroupRestored) -> None:
+        """按当前 DB 事实重放该组的关系。
+
+        解散时引擎删的是「组作为 resource / subject」的边，即 owner、成员、参与关系；
+        资源归属与共享边不随解散删除，故这里不重放资源（由资源自身事件收敛）。
+        已删成员 / 关系一律写成 None，顺带清掉迟到事件留下的旧边。
+        """
+        group = await self._group_repo.get(
+            GroupId(event.group_id), include_deleted=True)
+        if group is None or group.is_deleted:
+            return
+        await self._authz.set_group_owner(
+            group.id.value, group.owner_kind, group.owner_id)
+
+        members = await self._member_repo.get_by_group_id(
+            group.id, include_deleted=True)
+        for member in members:
+            role = None if member.is_deleted else member.role
+            await self._authz.set_group_member(
+                group.id.value, member.user_id, role)
+
+        relations = {
+            relation.id: relation
+            for relation in [
+                *await self._relation_repo.get_by_source(
+                    group.id, include_deleted=True),
+                *await self._relation_repo.get_by_target(
+                    group.id, include_deleted=True),
+            ]
+        }
+        for relation in relations.values():
+            role = None if relation.is_deleted else relation.role
+            await self._authz.set_group_relation(
+                relation.source_group_id.value,
+                relation.target_group_id.value,
+                role)
 
     async def _remove_resource(self, event: BaseEvent) -> None:
         await self._authz.remove_group_resource(

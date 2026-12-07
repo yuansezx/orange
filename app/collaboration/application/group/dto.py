@@ -42,6 +42,19 @@ class GetGroupsIn(BaseModel):
     order: SortOrderEnum = SortOrderEnum.DESC
 
 
+class GetAdminGroupsIn(BaseModel):
+    """管理侧组列表：不限可见范围；`deleted=True` 看回收站。"""
+    keyword: str | None = None
+    status: GroupStatusEnum | None = None
+    owner_kind: GroupOwnerKindEnum | None = None
+    owner_id: UUID | None = None
+    deleted: bool = False
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=20, ge=1, le=100)
+    sort_by: GroupSortFieldEnum = GroupSortFieldEnum.CREATED_AT
+    order: SortOrderEnum = SortOrderEnum.DESC
+
+
 class GroupOut(BaseModel):
     id: GroupId
     name: str

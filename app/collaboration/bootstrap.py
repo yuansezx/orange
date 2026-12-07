@@ -12,6 +12,7 @@ from app.collaboration.interface.dependences import (
     get_group_authz_projection_handler,
 )
 from app.iam.interface.python import (
+    PermissionSurfaceEnum,
     RegisterPermissionReq,
     RegisterResourceReq,
     register_module_resources,
@@ -27,6 +28,12 @@ COLLABORATION_RESOURCE_DECLARATIONS: list[RegisterResourceReq] = [
         permissions=[
             RegisterPermissionReq(action='create', name='创建协作组'),
             RegisterPermissionReq(action='read', name='使用协作容器'),
+            RegisterPermissionReq(
+                action='admin_read', name='查看协作组（管理侧）',
+                surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionReq(
+                action='admin_restore', name='恢复已解散协作组',
+                surface=PermissionSurfaceEnum.ADMIN),
         ],
     ),
 ]

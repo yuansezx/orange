@@ -10,7 +10,7 @@ from app.core import get_event_bus
 from app.core.domain.event_bus import EventHandler
 from app.core.domain.events import BaseEvent
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
-from app.collaboration.domain.group.events import GroupDissolved
+from app.collaboration.domain.group.events import GroupDissolved, GroupRestored
 from app.collaboration.domain.group_resource.enums import ResourcePermissionEnum
 from app.collaboration.domain.shared.enums import GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
@@ -144,3 +144,29 @@ def register_group_dissolved_listener(callback: GroupDissolvedCallback) -> None:
     回调是系统维护路径，**不检查操作人的模块功能权限**；授权在解散命令处已校验。
     """
     get_event_bus().subscribe(GroupDissolved, _GroupDissolvedCallbackHandler(callback))
+
+
+# ---------------- 生命周期事件订阅（组恢复） ----------------
+
+GroupRestoredCallback = Callable[[UUID, UUID], Awaitable[None]]
+
+
+class _GroupRestoredCallbackHandler(EventHandler):
+    """把事件适配成 `(group_id, operator_id)` 裸 UUID 回调。"""
+
+    def __init__(self, callback: GroupRestoredCallback) -> None:
+        self._callback = callback
+
+    async def handle(self, event: BaseEvent) -> None:
+        # 总线按事件类型订阅，这里只会收到 GroupRestored
+        restored = cast(GroupRestored, event)
+        await self._callback(restored.group_id, restored.operator_id)
+
+
+def register_group_restored_listener(callback: GroupRestoredCallback) -> None:
+    """订阅「组被恢复」事实，供模块按自己的保留期决定是否复活本组资源。
+
+    投递为 at-least-once（relay），回调须幂等；参数为裸 UUID，事件类型不跨模块。
+    恢复只保证组行与随解散级联软删的成员 / 关系；模块资源是否复活由模块判定。
+    """
+    get_event_bus().subscribe(GroupRestored, _GroupRestoredCallbackHandler(callback))

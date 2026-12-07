@@ -62,6 +62,12 @@ class GroupRelation(AuditableEntity[UUID]):
         self.deleted_by = operator_id
         self._stamp(operator_id)
 
+    def restore(self, operator_id: UUID) -> None:
+        """恢复随组解散一起软删的参与关系；保留原角色上限。"""
+        self.deleted_at = None
+        self.deleted_by = None
+        self._stamp(operator_id)
+
     def _stamp(self, operator_id: UUID) -> None:
         self.updated_by = operator_id
         self.updated_at = _now()
