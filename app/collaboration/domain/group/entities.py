@@ -51,7 +51,7 @@ class Group(AuditableEntity[UUID]):
     def _check_owner_not_self(self):
         """group 不能 owner 自己（owner 图必须是 DAG 的最小局部校验）。"""
         if self.owner_kind is GroupOwnerKindEnum.GROUP and self.owner_id == self.id.value:
-            raise GroupOwnerCycleException('group 不能 owner 自己')
+            raise GroupOwnerCycleException('组不能以自己为群主')
         return self
 
     @classmethod
@@ -117,7 +117,7 @@ class Group(AuditableEntity[UUID]):
         """
         self._ensure_not_deleted()
         if owner_kind is GroupOwnerKindEnum.GROUP and owner_id == self.id.value:
-            raise GroupOwnerCycleException('group 不能 owner 自己')
+            raise GroupOwnerCycleException('组不能以自己为群主')
         self.owner_kind = owner_kind
         self.owner_id = owner_id
         self._stamp(operator_id)

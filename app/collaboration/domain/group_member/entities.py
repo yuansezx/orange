@@ -28,7 +28,7 @@ class GroupMember(AuditableEntity[UUID]):
     @model_validator(mode='after')
     def _check_role(self):
         if self.role is GroupRoleEnum.OWNER:
-            raise InvalidGroupMemberRoleException('owner 不能作为直接成员角色授予')
+            raise InvalidGroupMemberRoleException('群主不能作为直接成员角色授予')
         return self
 
     @classmethod
@@ -68,7 +68,7 @@ class GroupMember(AuditableEntity[UUID]):
 
     def _set_role(self, role: GroupRoleEnum) -> None:
         if role is GroupRoleEnum.OWNER:
-            raise InvalidGroupMemberRoleException('owner 不能作为直接成员角色授予')
+            raise InvalidGroupMemberRoleException('群主不能作为直接成员角色授予')
         self.role = role
 
     def _stamp(self, operator_id: UUID) -> None:

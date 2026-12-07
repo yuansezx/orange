@@ -1,11 +1,12 @@
 import { Empty, Select } from 'antd'
-import { useMemo } from 'react'
+import { Suspense, useMemo } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { usePermission } from '@features/auth'
 import { matchNavLink } from '@shared/navigation'
 import { Platform } from '@shared/platform'
 import { WorkspaceContextPanel, WorkspaceContextPanelProvider } from '@shared/shell'
+import { PageLoading } from '@shared/ui'
 import { layoutTokens } from '@shared/theme/layout'
 import { resolveWorkspacePalette } from '@shared/theme/tokens'
 import { WorkspaceThemeProvider } from '@shared/theme/WorkspaceTheme'
@@ -56,7 +57,9 @@ export function WorkspaceLayout({ workspace }: Props) {
     return (
       <WorkspaceThemeProvider palette={palette}>
         <WorkspaceContextPanelProvider>
-          <CustomLayout workspace={filtered} />
+          <Suspense fallback={<PageLoading />}>
+            <CustomLayout workspace={filtered} />
+          </Suspense>
         </WorkspaceContextPanelProvider>
       </WorkspaceThemeProvider>
     )

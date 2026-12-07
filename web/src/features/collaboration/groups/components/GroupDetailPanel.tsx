@@ -174,9 +174,7 @@ export function GroupDetailPanel({ group, groups, tab, onTabChange, onDissolved 
 }
 
 function GroupOverview({ group }: { group: Group }) {
-  const owner = group.owner.kind === 'group'
-    ? `组：${group.owner.name ?? group.owner.id}`
-    : group.owner.name ?? group.owner.id
+  const ownerName = group.owner.name ?? group.owner.id
 
   return (
     <Descriptions
@@ -190,15 +188,13 @@ function GroupOverview({ group }: { group: Group }) {
         },
         {
           key: 'owner',
-          label: '所有者',
-          children: (
+          label: '群主',
+          children: group.owner.kind === 'group' ? (
             <Space size={6}>
-              <Tag color={group.owner.kind === 'group' ? 'purple' : 'blue'}>
-                {group.owner.kind === 'group' ? '协作组' : '用户'}
-              </Tag>
-              {owner}
+              <Tag color="purple">组</Tag>
+              {ownerName}
             </Space>
-          ),
+          ) : ownerName,
         },
         {
           key: 'role',
@@ -308,7 +304,7 @@ function TransferOwnerButton({
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button size="small" onClick={() => setOpen(true)}>转让所有者</Button>
+      <Button size="small" onClick={() => setOpen(true)}>转让群主</Button>
       <TransferOwnerModal
         group={group}
         groups={groups}
@@ -337,7 +333,7 @@ function TransferOwnerModal({
   const kind = Form.useWatch('owner_kind', form)
   const transfer = useCollabMutation(
     (values: TransferOwnerBody) => api.transferOwner(group.id, values),
-    { successMessage: '所有者已转让', onSuccess: onClose },
+    { successMessage: '群主已转让', onSuccess: onClose },
   )
 
   useEffect(() => {
@@ -354,7 +350,7 @@ function TransferOwnerModal({
   return (
     <Modal
       open={open}
-      title="转让所有者"
+      title="转让群主"
       okText="转让"
       confirmLoading={transfer.isPending}
       onOk={() => form.submit()}
@@ -375,7 +371,7 @@ function TransferOwnerModal({
         }}
         onFinish={(values) => transfer.mutate(values)}
       >
-        <Form.Item name="owner_kind" label="新所有者类型" rules={[{ required: true }]}>
+        <Form.Item name="owner_kind" label="新群主类型" rules={[{ required: true }]}>
           <Select options={[
             { value: 'user', label: '用户' },
             { value: 'group', label: '协作组' },

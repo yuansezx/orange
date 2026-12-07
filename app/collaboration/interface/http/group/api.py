@@ -103,7 +103,7 @@ async def unarchive_group(
 
 
 @group_router.post('/{group_id}/transfer-owner', response_model=GroupResp,
-                   summary='转让协作组 owner')
+                   summary='转让协作组群主')
 async def transfer_group_owner(
     group_id: UUID,
     body: TransferGroupOwnerReq,

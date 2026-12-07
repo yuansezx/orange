@@ -38,7 +38,7 @@ web/src/
   - **个人中心**：系统级 `/account`，设置菜单由各 feature 的 `settings` 聚合，路径 `/account/{feature}/{path}`。
   - 菜单项不带 `permission` = 永远可见；过滤只是 UX，后端 403 兜底。
 - **管理侧 / admin 的语义**：`admin_*` 是管理侧 API / 权限的**统一前缀**（所有模块）；用户侧动作不加前缀（`read` / `search`）。前端放在哪里与之**正交**：**平台模块的管理页默认贡献到 `ADMIN_WORKSPACE`（`admin` 通道）**；非平台模块按自己的门面决定。`ADMIN_WORKSPACE`（`@shared/navigation`）是后台管理的唯一定义；monitor 是 `admin` 通道范例，iam（2026-12-03 起）、collaboration（2026-12-07 起）也已切为标准 `admin` 通道。
-- **Workspace 的定义与布局**：没有中央注册表。每个 feature 在 `index.ts` 声明 `workspace: WorkspaceRef`（平台级 workspace 用 `ADMIN_WORKSPACE` 常量），`app/routes.ts` 按 `key` 聚合并合并 `theme`/`layout`（首个 feature 定 icon，**后台管理固定用平台管理图标**，`layout` 以最后声明为准）。默认用 `app/layout/WorkspaceLayout`（侧栏 + 内容 + context panel）；自定义结构在 `WorkspaceRef.layout` 提供组件并自行渲染 `<Outlet />`，系统壳与 `WorkspaceThemeProvider` 仍在外层。
+- **Workspace 的定义与布局**：没有中央注册表。每个 feature 在 `index.ts` 声明 `workspace: WorkspaceRef`（平台级 workspace 用 `ADMIN_WORKSPACE` 常量），`app/routes.ts` 按 `key` 聚合并合并 `theme`/`layout`（首个 feature 定 icon，**后台管理固定用平台管理图标**，`layout` 以最后声明为准）。默认用 `app/layout/WorkspaceLayout`（侧栏 + 内容 + context panel）；自定义结构在 `WorkspaceRef.layout` 提供组件并自行渲染 `<Outlet />`，系统壳与 `WorkspaceThemeProvider` 仍在外层。自定义布局可 lazy 加载（壳会包 `Suspense`）；需要详情右栏时自行渲染 `<WorkspaceContextPanel />`。
 - **workspace 可见性**：没有 workspace 级权限；`filterWorkspacesByPermission` 按菜单项 `permission` 推导，至少一个可见菜单才显示 workspace（超管旁路）。workspace 是聚合入口，不是权限边界。
 - **非平台模块目录链接**：`web/src/features/*` 下的目录链接由 `vite.config.ts` 的 `modulePathPlugin` 自动发现；解析到仓外真实路径的模块 id 会改写回宿主链接路径，保证模块内裸依赖（antd / dayjs…）从 `web/node_modules` 解析，dev 与 build 一致。`ORANGE_MODULE_ROOTS` 仅作 dev server `fs.allow` 兜底。
 - **features 对齐后端模块**：模块型切片与后端模块**同名同边界**（`iam` / `monitor`…），**不按"iam 的某张表"平铺**（否则 iam 专属的共享件无处安放）；控制台级切片（`auth`）例外。例：`features/iam/user`。

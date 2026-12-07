@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import {
-  App,
   Button,
   Card,
   Empty,
-  Form,
   Input,
   List,
-  Modal,
   Pagination,
   Space,
   Tag,
@@ -17,15 +14,14 @@ import {
 
 import { IconPlus, IconUsers } from '@shared/ui'
 
-import * as api from '../api'
 import {
   GROUP_ROLE_COLOR,
   GROUP_ROLE_LABEL,
   GROUP_STATUS_COLOR,
   GROUP_STATUS_LABEL,
 } from '../constants'
-import { useCollabMutation } from '../hooks'
-import type { CreateGroupBody, Group } from '../types'
+import type { Group } from '../types'
+import { CreateGroupModal } from './CreateGroupModal'
 
 interface Props {
   groups: Group[]
@@ -118,7 +114,7 @@ export function GroupListPanel({
                       </Tag>
                     )}
                     <Typography.Text type="secondary">
-                      所有者：{group.owner.name ?? group.owner.id}
+                      群主：{group.owner.name ?? group.owner.id}
                     </Typography.Text>
                   </Space>
                 )}
@@ -152,57 +148,3 @@ export function GroupListPanel({
   )
 }
 
-function CreateGroupModal({
-  open,
-  onClose,
-  onCreated,
-}: {
-  open: boolean
-  onClose: () => void
-  onCreated: (group: Group) => void
-}) {
-  const [form] = Form.useForm<CreateGroupBody>()
-  const { message } = App.useApp()
-  const create = useCollabMutation(api.createGroup, {
-    successMessage: '协作组已创建',
-    onSuccess: (group) => {
-      form.resetFields()
-      onCreated(group)
-    },
-  })
-
-  return (
-    <Modal
-      open={open}
-      title="新建协作组"
-      okText="创建"
-      confirmLoading={create.isPending}
-      onOk={() => form.submit()}
-      onCancel={onClose}
-      destroyOnClose
-    >
-      <Form
-        form={form}
-        layout="vertical"
-        onFinish={(values) => {
-          if (!values.name?.trim()) {
-            message.warning('请填写组名')
-            return
-          }
-          create.mutate({ name: values.name.trim(), description: values.description?.trim() || null })
-        }}
-      >
-        <Form.Item
-          name="name"
-          label="组名"
-          rules={[{ required: true, message: '请填写组名' }]}
-        >
-          <Input maxLength={64} placeholder="例如：设计组 / 项目 A" />
-        </Form.Item>
-        <Form.Item name="description" label="描述">
-          <Input.TextArea rows={3} maxLength={500} showCount placeholder="可选" />
-        </Form.Item>
-      </Form>
-    </Modal>
-  )
-}

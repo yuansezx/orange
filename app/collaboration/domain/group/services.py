@@ -31,7 +31,7 @@ class GroupOwnershipService:
         if owner_kind is not GroupOwnerKindEnum.GROUP:
             return
         if await self.group_repo.get(GroupId(owner_id)) is None:
-            raise GroupOwnerTargetNotFoundException('owner 目标 group 不存在或已删除')
+            raise GroupOwnerTargetNotFoundException('群主目标组不存在或已删除')
 
     async def ensure_can_transfer_owner(self, group: Group,
                                         owner_kind: GroupOwnerKindEnum,
@@ -43,10 +43,10 @@ class GroupOwnershipService:
         if owner_kind is GroupOwnerKindEnum.USER:
             member = await self.member_repo.get_by_group_and_user(group.id, owner_id)
             if member is None:
-                raise GroupOwnerTargetNotMemberException('转让 owner 的目标用户必须是该组直接成员')
+                raise GroupOwnerTargetNotMemberException('转让群主的目标用户必须是该组直接成员')
             if member.role is GroupRoleEnum.GUEST:
                 raise GroupOwnerTargetNotMemberException(
-                    '转让 owner 的目标用户必须是 member 及以上')
+                    '转让群主的目标用户必须是成员及以上')
             return
         await self._ensure_no_owner_cycle(group.id, GroupId(owner_id))
 
@@ -54,7 +54,7 @@ class GroupOwnershipService:
         """解散前置：不能仍 owner 着其他组（必须先转让）。"""
         owned = await self.group_repo.get_owned_by_groups([group.id])
         if owned:
-            raise GroupHasOwnedGroupsException('该组仍 owner 着其他组，请先转让')
+            raise GroupHasOwnedGroupsException('该组仍是其他组的群主，请先转让')
 
     async def _ensure_no_owner_cycle(self, group_id: GroupId,
                                      new_owner_id: GroupId) -> None:
@@ -63,9 +63,9 @@ class GroupOwnershipService:
         visited: set[GroupId] = set()
         while cursor is not None:
             if cursor == group_id:
-                raise GroupOwnerCycleException('owner 图不能成环')
+                raise GroupOwnerCycleException('群主归属不能成环')
             if cursor in visited:
-                raise GroupOwnerCycleException('owner 图已存在环，请先修复')
+                raise GroupOwnerCycleException('群主归属已存在环，请先修复')
             visited.add(cursor)
             owner = await self.group_repo.get(cursor)
             if owner is None or owner.owner_kind is not GroupOwnerKindEnum.GROUP:

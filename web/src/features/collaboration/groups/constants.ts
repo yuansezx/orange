@@ -10,7 +10,7 @@ import type {
 } from './types'
 
 export const GROUP_ROLE_LABEL: Record<GroupRole, string> = {
-  owner: '所有者',
+  owner: '群主',
   manager: '管理员',
   member: '成员',
   guest: '访客',

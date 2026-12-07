@@ -84,7 +84,7 @@ class GroupMemberApplicationService:
                 else GroupCapabilityEnum.GROUP_MANAGE_MEMBERS,
             )
             if group.is_owned_by_user(data.user_id):
-                raise GroupMemberIsOwnerException('owner 已隐式在组内，不能重复添加为成员')
+                raise GroupMemberIsOwnerException('群主已隐式在组内，不能重复添加为成员')
 
             existing = await self.member_repo.get_by_group_and_user(
                 group.id, data.user_id, include_deleted=True)
@@ -120,7 +120,7 @@ class GroupMemberApplicationService:
         async with self.in_transaction():
             group = await self.access.load(group_id)
             if group.is_owned_by_user(data.user_id):
-                raise GroupMemberIsOwnerException('owner 的角色不能通过成员变更修改')
+                raise GroupMemberIsOwnerException('群主的角色不能通过成员变更修改')
             member = await self.member_repo.get_by_group_and_user(group.id, data.user_id)
             if member is None:
                 raise GroupMemberNotFoundException('成员不存在')
@@ -154,7 +154,7 @@ class GroupMemberApplicationService:
         async with self.in_transaction():
             group = await self.access.load(group_id)
             if group.is_owned_by_user(user_id):
-                raise GroupMemberIsOwnerException('owner 不能被移除，请先转让 owner')
+                raise GroupMemberIsOwnerException('群主不能被移除，请先转让群主')
             member = await self.member_repo.get_by_group_and_user(group.id, user_id)
             if member is None:
                 raise GroupMemberNotFoundException('成员不存在')
@@ -179,7 +179,7 @@ class GroupMemberApplicationService:
         async with self.in_transaction():
             group = await self.access.load(group_id)
             if group.is_owned_by_user(current_user.user_id):
-                raise GroupOwnerMustTransferException('owner 需先转让才能退出组')
+                raise GroupOwnerMustTransferException('群主需先转让才能退出组')
             member = await self.member_repo.get_by_group_and_user(
                 group.id, current_user.user_id)
             if member is None:

@@ -80,13 +80,11 @@ export function AdminGroupTable({
       render: (value: string | null) => value || '-',
     },
     {
-      title: 'Owner',
+      title: '群主',
       key: 'owner',
       render: (_, record) => (
         <Space size={4}>
-          <Tag color={record.owner.kind === 'user' ? 'blue' : 'purple'}>
-            {record.owner.kind === 'user' ? '用户' : '组'}
-          </Tag>
+          {record.owner.kind === 'group' && <Tag color="purple">组</Tag>}
           <span>{record.owner.name ?? record.owner.id}</span>
         </Space>
       ),

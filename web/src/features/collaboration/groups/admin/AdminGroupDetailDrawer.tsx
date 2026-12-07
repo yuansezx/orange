@@ -80,11 +80,9 @@ export function AdminGroupDetailDrawer({
             </Descriptions.Item>
             <Descriptions.Item label="组名">{data.name}</Descriptions.Item>
             <Descriptions.Item label="描述">{data.description || '-'}</Descriptions.Item>
-            <Descriptions.Item label="Owner">
+            <Descriptions.Item label="群主">
               <Space size={4}>
-                <Tag color={data.owner.kind === 'user' ? 'blue' : 'purple'}>
-                  {data.owner.kind === 'user' ? '用户' : '组'}
-                </Tag>
+                {data.owner.kind === 'group' && <Tag color="purple">组</Tag>}
                 <span>{data.owner.name ?? data.owner.id}</span>
               </Space>
             </Descriptions.Item>

@@ -50,6 +50,12 @@ export interface GroupRef {
   name: string
 }
 
+/** 自定义 workspace 布局经 Outlet context 传给页面的当前页组列表与基础路径。 */
+export interface CollabWorkspaceContext {
+  groups: Group[]
+  basePath: string
+}
+
 export interface GroupMember {
   id: string
   group_id: string

@@ -280,7 +280,7 @@ class GroupApplicationService:
             await self.group_repo.update(group)
             await self.event_bus.publish(GroupOwnerChanged(group_id=group.id.value))
             await self._audit(
-                group, 'transfer_owner', f'转让协作组 {group.name} 的 owner',
+                group, 'transfer_owner', f'转让协作组 {group.name} 的群主',
                 current_user, request_meta,
                 detail={
                     'before': before,
@@ -397,7 +397,7 @@ class GroupApplicationService:
                         and await self.group_repo.get(
                             GroupId(group.owner_id)) is None):
                     raise GroupOwnerTargetNotFoundException(
-                        'owner 组已删除，请先恢复 owner 组')
+                        '群主所在的组已删除，请先恢复该组')
 
             restored_members = 0
             restored_relations = 0
@@ -595,7 +595,7 @@ class GroupApplicationService:
         if dangling:
             names = '、'.join(group.name for group in dangling[:5])
             raise GroupHasOwnedGroupsException(
-                f'仍有组以这些组为 owner，请先处理：{names}')
+                f'仍有组以这些组为群主，请先处理：{names}')
 
     @staticmethod
     def _group_snapshot(group: Group) -> dict[str, Any]:
