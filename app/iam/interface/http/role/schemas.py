@@ -24,7 +24,7 @@ from app.iam.domain.shared.value_objects import DeptId, PermissionId, RoleId, Us
 
 class BatchRoleIdsReq(BaseModel):
     """批量角色操作入参（软删 / 恢复 / 彻底删除共用）。"""
-    role_ids: list[RoleId] = Field(min_length=1, max_length=100)
+    role_ids: list[RoleId] = Field(min_length=1)
 
 
 class GetRolesReq(GetRolesIn):

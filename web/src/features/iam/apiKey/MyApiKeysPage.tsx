@@ -20,8 +20,6 @@ interface DialogState {
   key?: ApiKey
 }
 
-const MAX_BATCH_SIZE = 100
-
 /**
  * 个人中心 · API 密钥。
  * 正常视图：创建 / 编辑 / 启停 / 吊销 / 软删；回收站：恢复（软删记录）。
@@ -74,15 +72,6 @@ export default function MyApiKeysPage() {
     }
   }
 
-  const ensureBatchSize = (ids: string[]) => {
-    if (ids.length <= MAX_BATCH_SIZE) return true
-    modal.warning({
-      title: '超出单次上限',
-      content: `单次最多 ${MAX_BATCH_SIZE} 个，请分批操作。`,
-    })
-    return false
-  }
-
   const confirmRevoke = (key: ApiKey) =>
     modal.confirm({
       title: `吊销 API Key「${key.name}」？`,
@@ -119,7 +108,7 @@ export default function MyApiKeysPage() {
     })
 
   const confirmBatchRevoke = () => {
-    if (!activeSelectedIds.length || !ensureBatchSize(activeSelectedIds)) return
+    if (!activeSelectedIds.length) return
     modal.confirm({
       title: `批量吊销 ${activeSelectedIds.length} 个 API Key？`,
       content: '选中项必须全部未失效；凭据立即失效、记录保留，吊销不可恢复。',
@@ -133,7 +122,7 @@ export default function MyApiKeysPage() {
   }
 
   const confirmBatchDelete = () => {
-    if (!activeSelectedIds.length || !ensureBatchSize(activeSelectedIds)) return
+    if (!activeSelectedIds.length) return
     modal.confirm({
       title: `批量删除 ${activeSelectedIds.length} 个 API Key？`,
       content: '进入回收站，期间不可用；可在回收站恢复。',
@@ -147,7 +136,7 @@ export default function MyApiKeysPage() {
   }
 
   const confirmBatchRestore = () => {
-    if (!activeSelectedIds.length || !ensureBatchSize(activeSelectedIds)) return
+    if (!activeSelectedIds.length) return
     modal.confirm({
       title: `批量恢复 ${activeSelectedIds.length} 个 API Key？`,
       content: '原本有效的 key 恢复后凭据重新可用。',

@@ -278,19 +278,8 @@ export default function ResourcePage() {
     status: 'active' | 'disabled',
   ) => mutations.setPermStatus.mutate({ id: permission.id, status })
 
-  // 资源 / 权限列表不分页，全选可能超过后端单次上限（100）
-  const MAX_BATCH_SIZE = 100
-  const ensureBatchSize = (ids: string[]) => {
-    if (ids.length <= MAX_BATCH_SIZE) return true
-    modal.warning({
-      title: '超出单次上限',
-      content: `单次最多 ${MAX_BATCH_SIZE} 个，请分批操作。`,
-    })
-    return false
-  }
-
   const confirmBatchDeleteResources = () => {
-    if (!activeResourceIds.length || !ensureBatchSize(activeResourceIds)) return
+    if (!activeResourceIds.length) return
     modal.confirm({
       title: `批量删除 ${activeResourceIds.length} 个资源？`,
       content: '其下仍存活的权限会一并软删，可在回收站恢复。',
@@ -304,7 +293,7 @@ export default function ResourcePage() {
   }
 
   const confirmBatchRestoreResources = () => {
-    if (!activeResourceIds.length || !ensureBatchSize(activeResourceIds)) return
+    if (!activeResourceIds.length) return
     if (hasSystemResourceSelected) {
       modal.warning({
         title: '无法批量恢复',
@@ -323,7 +312,7 @@ export default function ResourcePage() {
   }
 
   const confirmBatchHardDeleteResources = () => {
-    if (!activeResourceIds.length || !ensureBatchSize(activeResourceIds)) return
+    if (!activeResourceIds.length) return
     modal.confirm({
       title: `批量彻底删除 ${activeResourceIds.length} 个资源？`,
       content: (
@@ -343,7 +332,7 @@ export default function ResourcePage() {
   }
 
   const confirmBatchRestorePermissions = () => {
-    if (!activePermissionIds.length || !ensureBatchSize(activePermissionIds)) return
+    if (!activePermissionIds.length) return
     if (hasSystemPermissionSelected) {
       modal.warning({
         title: '无法批量恢复',
@@ -362,7 +351,7 @@ export default function ResourcePage() {
   }
 
   const confirmBatchHardDeletePermissions = () => {
-    if (!activePermissionIds.length || !ensureBatchSize(activePermissionIds)) return
+    if (!activePermissionIds.length) return
     modal.confirm({
       title: `批量彻底删除 ${activePermissionIds.length} 个权限？`,
       content: '会同时清理角色中的引用，此操作不可恢复。',

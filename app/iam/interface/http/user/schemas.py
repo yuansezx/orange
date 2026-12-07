@@ -51,7 +51,7 @@ class GetUsersReq(GetUsersIn):
 
 class BatchUserIdsReq(BaseModel):
     """批量用户操作入参（软删 / 恢复 / 彻底删除共用）。"""
-    user_ids: list[UserId] = Field(min_length=1, max_length=100)
+    user_ids: list[UserId] = Field(min_length=1)
 
 
 class GetUserDirectoryReq(GetUserDirectoryIn):

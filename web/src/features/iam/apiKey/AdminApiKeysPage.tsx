@@ -15,8 +15,6 @@ import { useApiKeyMutations } from './hooks/useApiKeyMutations'
 import { useAdminApiKeys } from './hooks/useApiKeys'
 import type { ApiKeyRow, ApiKeyState } from './types'
 
-const MAX_BATCH_SIZE = 100
-
 /**
  * 后台 · API 密钥管理。
  * 正常视图：启停 / 吊销 / 软删；回收站：恢复 / 彻底删除。
@@ -62,15 +60,6 @@ export default function AdminApiKeysPage() {
       else next.delete(key)
     }
     setParams(next, { replace: true })
-  }
-
-  const ensureBatchSize = (ids: string[]) => {
-    if (ids.length <= MAX_BATCH_SIZE) return true
-    modal.warning({
-      title: '超出单次上限',
-      content: `单次最多 ${MAX_BATCH_SIZE} 个，请分批操作。`,
-    })
-    return false
   }
 
   const confirmRevoke = (key: ApiKeyRow) =>
@@ -128,7 +117,7 @@ export default function AdminApiKeysPage() {
     })
 
   const confirmBatchRevoke = () => {
-    if (!activeSelectedIds.length || !ensureBatchSize(activeSelectedIds)) return
+    if (!activeSelectedIds.length) return
     modal.confirm({
       title: `批量吊销 ${activeSelectedIds.length} 个 API Key？`,
       content: '选中项必须全部未失效；凭据立即失效、记录保留，吊销不可恢复。',
@@ -142,7 +131,7 @@ export default function AdminApiKeysPage() {
   }
 
   const confirmBatchDelete = () => {
-    if (!activeSelectedIds.length || !ensureBatchSize(activeSelectedIds)) return
+    if (!activeSelectedIds.length) return
     modal.confirm({
       title: `批量删除 ${activeSelectedIds.length} 个 API Key？`,
       content: '进入管理侧回收站，期间不可用；可在回收站恢复。',
@@ -156,7 +145,7 @@ export default function AdminApiKeysPage() {
   }
 
   const confirmBatchRestore = () => {
-    if (!activeSelectedIds.length || !ensureBatchSize(activeSelectedIds)) return
+    if (!activeSelectedIds.length) return
     modal.confirm({
       title: `批量恢复 ${activeSelectedIds.length} 个 API Key？`,
       content: '只恢复软删记录；原本有效的 key 恢复后凭据重新可用。',
@@ -168,7 +157,7 @@ export default function AdminApiKeysPage() {
   }
 
   const confirmBatchHardDelete = () => {
-    if (!activeSelectedIds.length || !ensureBatchSize(activeSelectedIds)) return
+    if (!activeSelectedIds.length) return
     modal.confirm({
       title: `批量彻底删除 ${activeSelectedIds.length} 个 API Key？`,
       content: '任意状态直接物理删除，不可恢复；审计快照保留（不含 token_hash）。',

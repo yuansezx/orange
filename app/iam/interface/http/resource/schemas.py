@@ -31,12 +31,12 @@ class CreatePermissionReq(CreatePermissionIn):
 
 class BatchResourceIdsReq(BaseModel):
     """批量资源操作入参（软删 / 恢复 / 彻底删除共用）。"""
-    resource_ids: list[ResourceId] = Field(min_length=1, max_length=100)
+    resource_ids: list[ResourceId] = Field(min_length=1)
 
 
 class BatchPermissionIdsReq(BaseModel):
     """批量权限操作入参（恢复 / 彻底删除共用）。"""
-    permission_ids: list[PermissionId] = Field(min_length=1, max_length=100)
+    permission_ids: list[PermissionId] = Field(min_length=1)
 
 
 class UpdatePermissionReq(BaseModel):

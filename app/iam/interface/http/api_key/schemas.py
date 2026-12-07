@@ -28,7 +28,7 @@ class GetApiKeysReq(GetApiKeysIn):
 
 class BatchApiKeyIdsReq(BaseModel):
     """批量 API Key 操作入参（吊销 / 彻底删除共用）。"""
-    api_key_ids: list[ApiKeyId] = Field(min_length=1, max_length=100)
+    api_key_ids: list[ApiKeyId] = Field(min_length=1)
 
 
 class ApiKeyResp(ApiKeyOut):
