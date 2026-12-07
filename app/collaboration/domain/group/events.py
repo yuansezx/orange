@@ -40,3 +40,15 @@ class GroupRestored(BaseEvent):
     id: EventId = Field(default_factory=EventId.new)
     group_id: UUID
     operator_id: UUID
+
+
+class GroupHardDeleted(BaseEvent):
+    """组被彻底删除的事实（物理删除，仅管理侧）。
+
+    at-least-once：引擎投影需要清理该组遗留的全部关系；DB 行已不存在，
+    投影只做幂等的 `delete_group`。模块资源不随组硬删，当前只供自身投影消费。
+    """
+    delivery: ClassVar[EventDeliveryEnum] = EventDeliveryEnum.AT_LEAST_ONCE
+    id: EventId = Field(default_factory=EventId.new)
+    group_id: UUID
+    operator_id: UUID

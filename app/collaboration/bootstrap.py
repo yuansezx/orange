@@ -34,6 +34,9 @@ COLLABORATION_RESOURCE_DECLARATIONS: list[RegisterResourceReq] = [
             RegisterPermissionReq(
                 action='admin_restore', name='恢复已解散协作组',
                 surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionReq(
+                action='admin_hard_delete', name='彻底删除已解散协作组',
+                surface=PermissionSurfaceEnum.ADMIN),
         ],
     ),
 ]

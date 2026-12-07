@@ -133,8 +133,11 @@ class GroupResourceTransferRepositoryTortoiseImpl(GroupResourceTransferRepositor
             self, group_ids: list[GroupId] | None, *,
             module_code: str | None = None,
             status: GroupResourceTransferStatusEnum | None = None,
+            include_deleted: bool = False,
     ) -> list[GroupResourceTransfer]:
-        qs = GroupResourceTransferModel.filter(deleted_at__isnull=True)
+        qs = GroupResourceTransferModel.all()
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
         qs = _filter_groups(qs, 'source_group_id', group_ids)
         if module_code:
             qs = qs.filter(module_code=module_code)
@@ -147,8 +150,11 @@ class GroupResourceTransferRepositoryTortoiseImpl(GroupResourceTransferRepositor
             self, group_ids: list[GroupId] | None, *,
             module_code: str | None = None,
             status: GroupResourceTransferStatusEnum | None = None,
+            include_deleted: bool = False,
     ) -> list[GroupResourceTransfer]:
-        qs = GroupResourceTransferModel.filter(deleted_at__isnull=True)
+        qs = GroupResourceTransferModel.all()
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
         qs = _filter_groups(qs, 'target_group_id', group_ids)
         if module_code:
             qs = qs.filter(module_code=module_code)

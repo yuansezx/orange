@@ -10,6 +10,7 @@ from app.core.domain.events import BaseEvent
 from app.collaboration.application.common.ports import GroupAuthzPort
 from app.collaboration.domain.group.events import (
     GroupDissolved,
+    GroupHardDeleted,
     GroupOwnerChanged,
     GroupRestored,
 )
@@ -45,6 +46,7 @@ GROUP_AUTHZ_EVENTS: tuple[type[BaseEvent], ...] = (
     GroupResourceShareChanged,
     GroupDissolved,
     GroupRestored,
+    GroupHardDeleted,
 )
 
 
@@ -80,6 +82,8 @@ class GroupAuthzProjectionHandler(EventHandler):
             await self._project_group_dissolved(event)
         elif isinstance(event, GroupRestored):
             await self._project_group_restored(event)
+        elif isinstance(event, GroupHardDeleted):
+            await self._project_group_hard_deleted(event)
         else:
             raise RuntimeError(
                 f'未知的 collaboration 授权事件：{type(event).__qualname__}')
@@ -202,6 +206,11 @@ class GroupAuthzProjectionHandler(EventHandler):
                 relation.source_group_id.value,
                 relation.target_group_id.value,
                 role)
+
+    async def _project_group_hard_deleted(
+            self, event: GroupHardDeleted) -> None:
+        """组行已物理删除：只做幂等的引擎清理，不再读 DB。"""
+        await self._authz.delete_group(event.group_id)
 
     async def _remove_resource(self, event: BaseEvent) -> None:
         await self._authz.remove_group_resource(

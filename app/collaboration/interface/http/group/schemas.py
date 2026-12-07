@@ -37,7 +37,11 @@ class GetAdminGroupsReq(GetAdminGroupsIn):
 
 
 class RestoreGroupsReq(BaseModel):
-    group_ids: list[GroupId] = Field(min_length=1, max_length=100)
+    group_ids: list[GroupId] = Field(min_length=1)
+
+
+class HardDeleteGroupsReq(BaseModel):
+    group_ids: list[GroupId] = Field(min_length=1)
 
 
 class GroupResp(GroupOut):

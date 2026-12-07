@@ -170,6 +170,8 @@ def get_group_app_service() -> GroupApplicationService:
         relation_repo=get_group_relation_repo(),
         request_repo=get_group_relation_request_repo(),
         transfer_repo=get_group_resource_transfer_repo(),
+        resource_repo=get_group_resource_repo(),
+        share_repo=get_group_resource_share_repo(),
         ownership_service=get_group_ownership_service(),
         access=get_group_access_service(),
         owner_refs=get_group_owner_refs(),

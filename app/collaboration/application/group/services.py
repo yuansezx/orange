@@ -1,9 +1,12 @@
-"""组用例：建组 / 查询 / 改名 / 归档 / 转让 / 解散。"""
+"""组用例：建组 / 查询 / 改名 / 归档 / 转让 / 解散 / 恢复 / 彻底删除。"""
 from typing import Any
+
+from loguru import logger
 
 from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
+from app.core.exceptions import BusinessBaseException
 from app.core.utils.schemas import PageResult
 from app.collaboration.application.common.decorators import (
     requires_permission,
@@ -24,7 +27,6 @@ from app.collaboration.application.group.dto import (
     UpdateGroupIn,
 )
 from app.collaboration.application.group.exceptions import (
-    GroupBatchLimitExceededException,
     GroupNotDeletedException,
     GroupNotFoundException,
 )
@@ -32,10 +34,12 @@ from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
 from app.collaboration.domain.group.events import (
     GroupDissolved,
+    GroupHardDeleted,
     GroupOwnerChanged,
     GroupRestored,
 )
 from app.collaboration.domain.group.exceptions import (
+    GroupHasOwnedGroupsException,
     GroupOwnerTargetNotFoundException,
     InvalidGroupNameException,
 )
@@ -46,6 +50,12 @@ from app.collaboration.domain.group_relation.repositories import GroupRelationRe
 from app.collaboration.domain.group_relation_request.repositories import (
     GroupRelationRequestRepository,
 )
+from app.collaboration.domain.group_resource.repositories import (
+    GroupResourceRepository,
+)
+from app.collaboration.domain.group_resource_share.repositories import (
+    GroupResourceShareRepository,
+)
 from app.collaboration.domain.group_resource_transfer.enums import (
     GroupResourceTransferStatusEnum,
 )
@@ -54,8 +64,6 @@ from app.collaboration.domain.group_resource_transfer.repositories import (
 )
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
-
-GROUP_BATCH_LIMIT = 100
 
 
 class GroupApplicationService:
@@ -67,6 +75,8 @@ class GroupApplicationService:
                  relation_repo: GroupRelationRepository,
                  request_repo: GroupRelationRequestRepository,
                  transfer_repo: GroupResourceTransferRepository,
+                 resource_repo: GroupResourceRepository,
+                 share_repo: GroupResourceShareRepository,
                  ownership_service: GroupOwnershipService,
                  access: GroupAccessService,
                  owner_refs: GroupOwnerRefService,
@@ -78,6 +88,8 @@ class GroupApplicationService:
         self.relation_repo = relation_repo
         self.request_repo = request_repo
         self.transfer_repo = transfer_repo
+        self.resource_repo = resource_repo
+        self.share_repo = share_repo
         self.ownership_service = ownership_service
         self.access = access
         self.owner_refs = owner_refs
@@ -365,19 +377,9 @@ class GroupApplicationService:
         参与关系的对端组若仍处于删除态则暂不复活，避免把权限投到已解散的组。
         """
         ids = list({group_id.value: group_id for group_id in group_ids}.values())
-        if len(ids) > GROUP_BATCH_LIMIT:
-            raise GroupBatchLimitExceededException(
-                f'单次最多恢复 {GROUP_BATCH_LIMIT} 个组')
 
         async with self.in_transaction():
-            groups = await self.group_repo.get_by_ids(ids, include_deleted=True)
-            by_id = {group.id.value: group for group in groups}
-            missing = [group_id for group_id in ids
-                       if group_id.value not in by_id]
-            if missing:
-                joined = ', '.join(str(group_id.value) for group_id in missing)
-                raise GroupNotFoundException(f'组不存在：{joined}')
-            groups = [by_id[group_id.value] for group_id in ids]
+            groups = await self._load_groups(ids, include_deleted=True)
 
             for group in groups:
                 if not group.is_deleted:
@@ -448,7 +450,218 @@ class GroupApplicationService:
                 await self.event_bus.publish(GroupRestored(
                     group_id=group.id.value, operator_id=current_user.user_id))
 
+    @requires_permission('collaboration:group:admin_hard_delete')
+    @requires_session
+    async def hard_delete_groups(self, group_ids: list[GroupId],
+                                 current_user: CurrentUser,
+                                 request_meta: RequestMeta | None = None) -> None:
+        """管理侧批量彻底删除（单条传 `[id]`）：仅限已解散组，单事务 all-or-nothing。
+
+        级联硬删组成员 / 参与关系 / 请求 / 转移 / 资源索引 / 共享行；
+        **模块自己的资源不硬删**（归模块保留期与治理）。
+        逐对象写完整快照审计；失败写 1 条批次级失败审计（回滚后另开事务）。
+        """
+        ids = list({group_id.value: group_id for group_id in group_ids}.values())
+
+        failed_id: GroupId | None = None
+        try:
+            async with self.in_transaction():
+                groups = await self._load_groups(ids, include_deleted=True)
+                for group in groups:
+                    if not group.is_deleted:
+                        raise GroupNotDeletedException(
+                            f'只能彻底删除已解散的组：{group.name}')
+                await self._ensure_hard_deletable(groups)
+
+                member_ids: set = set()
+                relation_ids: set = set()
+                request_ids: set = set()
+                transfer_ids: set = set()
+                resource_ids: set = set()
+                share_ids: set = set()
+                snapshots: list[tuple[Group, dict[str, Any]]] = []
+
+                for group in groups:
+                    failed_id = group.id
+                    members = await self.member_repo.get_by_group_id(
+                        group.id, include_deleted=True)
+                    relations = {
+                        relation.id: relation
+                        for relation in [
+                            *await self.relation_repo.get_by_source(
+                                group.id, include_deleted=True),
+                            *await self.relation_repo.get_by_target(
+                                group.id, include_deleted=True),
+                        ]
+                    }
+                    requests = {
+                        request.id: request
+                        for request in [
+                            *await self.request_repo.get_by_source(
+                                group.id, include_deleted=True),
+                            *await self.request_repo.get_by_target(
+                                group.id, include_deleted=True),
+                        ]
+                    }
+                    transfers = {
+                        transfer.id: transfer
+                        for transfer in [
+                            *await self.transfer_repo.get_by_source_groups(
+                                [group.id], include_deleted=True),
+                            *await self.transfer_repo.get_by_target_groups(
+                                [group.id], include_deleted=True),
+                        ]
+                    }
+                    resources = await self.resource_repo.get_by_group_id(
+                        group.id, include_deleted=True)
+                    shares = {
+                        share.id: share
+                        for share in await self.share_repo.get_by_target_group(
+                            group.id, include_deleted=True)
+                    }
+                    for resource in resources:
+                        for share in await self.share_repo.get_by_resource(
+                                resource.module_code, resource.resource_type,
+                                resource.resource_id, include_deleted=True):
+                            shares[share.id] = share
+
+                    member_ids.update(member.id for member in members)
+                    relation_ids.update(relations)
+                    request_ids.update(requests)
+                    transfer_ids.update(transfers)
+                    resource_ids.update(resource.id for resource in resources)
+                    share_ids.update(shares)
+
+                    snapshots.append((group, {
+                        'group': self._group_snapshot(group),
+                        'member_ids': [str(member.id.value) for member in members],
+                        'relation_ids': [str(relation_id.value)
+                                         for relation_id in relations],
+                        'request_ids': [str(request_id.value)
+                                        for request_id in requests],
+                        'transfer_ids': [str(transfer_id.value)
+                                         for transfer_id in transfers],
+                        'resource_ids': [str(resource.id.value)
+                                         for resource in resources],
+                        'share_ids': [str(share_id.value) for share_id in shares],
+                    }))
+
+                if member_ids:
+                    await self.member_repo.hard_delete(list(member_ids))
+                if relation_ids:
+                    await self.relation_repo.hard_delete(list(relation_ids))
+                if request_ids:
+                    await self.request_repo.hard_delete(list(request_ids))
+                if transfer_ids:
+                    await self.transfer_repo.hard_delete(list(transfer_ids))
+                if resource_ids:
+                    await self.resource_repo.hard_delete(list(resource_ids))
+                if share_ids:
+                    await self.share_repo.hard_delete(list(share_ids))
+                await self.group_repo.hard_delete([group.id for group in groups])
+
+                for group, snapshot in snapshots:
+                    await self._audit_hard_delete(
+                        group, snapshot, current_user, request_meta)
+
+                # 引擎投影只做幂等的 delete_group，与删除同事务写 outbox
+                for group in groups:
+                    await self.event_bus.publish(GroupHardDeleted(
+                        group_id=group.id.value, operator_id=current_user.user_id))
+        except BusinessBaseException as exc:
+            await self._write_batch_failure_audit(
+                'hard_delete', ids, current_user, request_meta, exc, failed_id)
+            raise
+
     # ---------------- 内部 ----------------
+
+    async def _load_groups(self, ids: list[GroupId], *,
+                           include_deleted: bool) -> list[Group]:
+        groups = await self.group_repo.get_by_ids(ids, include_deleted=include_deleted)
+        by_id = {group.id.value: group for group in groups}
+        missing = [group_id for group_id in ids
+                   if group_id.value not in by_id]
+        if missing:
+            joined = ', '.join(str(group_id.value) for group_id in missing)
+            raise GroupNotFoundException(f'组不存在：{joined}')
+        return [by_id[group_id.value] for group_id in ids]
+
+    async def _ensure_hard_deletable(self, groups: list[Group]) -> None:
+        """仍有组（含已删）以它们为 owner 时拒绝，避免硬删后留下悬空 owner。"""
+        group_ids = {group.id for group in groups}
+        owned = await self.group_repo.get_owned_by_groups(
+            [group.id for group in groups], include_deleted=True)
+        dangling = [group for group in owned if group.id not in group_ids]
+        if dangling:
+            names = '、'.join(group.name for group in dangling[:5])
+            raise GroupHasOwnedGroupsException(
+                f'仍有组以这些组为 owner，请先处理：{names}')
+
+    @staticmethod
+    def _group_snapshot(group: Group) -> dict[str, Any]:
+        return {
+            'id': str(group.id.value),
+            'name': group.name,
+            'description': group.description,
+            'owner_kind': group.owner_kind.value,
+            'owner_id': str(group.owner_id),
+            'status': group.status.value,
+            'created_at': group.created_at.isoformat(),
+            'created_by': str(group.created_by),
+            'updated_at': (group.updated_at.isoformat()
+                           if group.updated_at else None),
+            'updated_by': (str(group.updated_by)
+                           if group.updated_by else None),
+            'deleted_at': (group.deleted_at.isoformat()
+                           if group.deleted_at else None),
+            'deleted_by': (str(group.deleted_by)
+                           if group.deleted_by else None),
+        }
+
+    async def _audit_hard_delete(self, group: Group, snapshot: dict[str, Any],
+                                 current_user: CurrentUser,
+                                 request_meta: RequestMeta | None) -> None:
+        await self.audit_log_writer.write(
+            resource='group',
+            action='hard_delete',
+            summary=f'彻底删除协作组 {group.name}',
+            current_user=current_user,
+            request_meta=request_meta,
+            target_type='group',
+            target_id=str(group.id.value),
+            target_name=group.name,
+            detail=snapshot,
+        )
+
+    async def _write_batch_failure_audit(
+            self, action: str, ids: list[GroupId], current_user: CurrentUser,
+            request_meta: RequestMeta | None, exc: BusinessBaseException,
+            failed_id: GroupId | None) -> None:
+        single = len(ids) == 1
+        try:
+            async with self.in_transaction():
+                await self.audit_log_writer.write(
+                    resource='group',
+                    action=action,
+                    summary=('彻底删除协作组失败' if single
+                             else f'批量彻底删除协作组失败（请求 {len(ids)} 个）'),
+                    current_user=current_user,
+                    request_meta=request_meta,
+                    target_type='group',
+                    target_id=str(ids[0].value) if single else None,
+                    detail={
+                        'requested_ids': [str(group_id.value)
+                                          for group_id in ids],
+                        'count': len(ids),
+                        'failed_id': (str(failed_id.value)
+                                      if failed_id else None),
+                    },
+                    success=False,
+                    error_code=exc.code,
+                    error_message=str(exc),
+                )
+        except Exception:
+            logger.opt(exception=True).warning('批量组操作失败审计写入失败')
 
     async def _audit_batch_groups(self, groups: list[Group], action: str,
                                   current_user: CurrentUser,

@@ -106,33 +106,41 @@ class GroupRelationRequestRepositoryTortoiseImpl(GroupRelationRequestRepository)
 
     async def get_by_pair(self, source_group_id: GroupId,
                           target_group_id: GroupId, *,
-                          active_only: bool = False
+                          active_only: bool = False,
+                          include_deleted: bool = False
                           ) -> list[GroupRelationRequest]:
         qs = GroupRelationRequestModel.filter(
             source_group_id=source_group_id.value,
             target_group_id=target_group_id.value,
-            deleted_at__isnull=True,
         )
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
         if active_only:
             qs = qs.filter(status__in=_ACTIVE_STATUSES)
         models = await qs.order_by('-created_at')
         return [to_domain(m) for m in models]
 
     async def get_by_source(self, source_group_id: GroupId, *,
-                            active_only: bool = False
+                            active_only: bool = False,
+                            include_deleted: bool = False
                             ) -> list[GroupRelationRequest]:
         qs = GroupRelationRequestModel.filter(
-            source_group_id=source_group_id.value, deleted_at__isnull=True)
+            source_group_id=source_group_id.value)
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
         if active_only:
             qs = qs.filter(status__in=_ACTIVE_STATUSES)
         models = await qs.order_by('-created_at')
         return [to_domain(m) for m in models]
 
     async def get_by_target(self, target_group_id: GroupId, *,
-                            active_only: bool = False
+                            active_only: bool = False,
+                            include_deleted: bool = False
                             ) -> list[GroupRelationRequest]:
         qs = GroupRelationRequestModel.filter(
-            target_group_id=target_group_id.value, deleted_at__isnull=True)
+            target_group_id=target_group_id.value)
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
         if active_only:
             qs = qs.filter(status__in=_ACTIVE_STATUSES)
         models = await qs.order_by('-created_at')

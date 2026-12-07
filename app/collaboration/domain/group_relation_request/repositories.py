@@ -18,18 +18,24 @@ class GroupRelationRequestRepository(BaseRepository[GroupRelationRequestId, Grou
     @abstractmethod
     async def get_by_pair(self, source_group_id: GroupId,
                           target_group_id: GroupId, *,
-                          active_only: bool = False) -> list[GroupRelationRequest]:
+                          active_only: bool = False,
+                          include_deleted: bool = False
+                          ) -> list[GroupRelationRequest]:
         """按有序组对取请求（审批通过后批量失效同组对其他活跃请求用）。"""
         ...
 
     @abstractmethod
     async def get_by_source(self, source_group_id: GroupId, *,
-                            active_only: bool = False) -> list[GroupRelationRequest]:
+                            active_only: bool = False,
+                            include_deleted: bool = False
+                            ) -> list[GroupRelationRequest]:
         """source 侧的请求列表（`active_only` = pending / returned，供待办查询）。"""
         ...
 
     @abstractmethod
     async def get_by_target(self, target_group_id: GroupId, *,
-                            active_only: bool = False) -> list[GroupRelationRequest]:
+                            active_only: bool = False,
+                            include_deleted: bool = False
+                            ) -> list[GroupRelationRequest]:
         """target 侧的请求列表（`active_only` = pending / returned，供待办查询）。"""
         ...

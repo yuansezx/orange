@@ -78,6 +78,13 @@ class GroupResourceRepositoryTortoiseImpl(GroupResourceRepository):
                else [entity_ids.value])
         return await GroupResourceModel.filter(id__in=ids).delete()
 
+    async def get_by_group_id(self, group_id: GroupId, *,
+                              include_deleted: bool = False) -> list[GroupResource]:
+        qs = GroupResourceModel.filter(group_id=group_id.value)
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
+        return [to_domain(m) for m in await qs]
+
     async def get_by_ref(self, module_code: str, resource_type: str,
                          resource_id: UUID, *,
                          include_deleted: bool = False) -> GroupResource | None:

@@ -18,6 +18,7 @@ from app.collaboration.interface.http.group.schemas import (
     GetAdminGroupsReq,
     GetGroupsReq,
     GroupResp,
+    HardDeleteGroupsReq,
     RestoreGroupsReq,
     TransferGroupOwnerReq,
     UpdateGroupReq,
@@ -179,3 +180,16 @@ async def restore_group(
     app_service: GroupApplicationService = Depends(get_group_app_service),
 ) -> None:
     await app_service.restore_groups([GroupId(group_id)], current_user, request_meta)
+
+
+@admin_group_router.delete('/hard-delete',
+                           status_code=status.HTTP_204_NO_CONTENT,
+                           summary='批量彻底删除协作组（物理，仅限已解散）')
+async def hard_delete_groups(
+    body: HardDeleteGroupsReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    app_service: GroupApplicationService = Depends(get_group_app_service),
+) -> None:
+    await app_service.hard_delete_groups(
+        body.group_ids, current_user, request_meta)

@@ -6,7 +6,10 @@ from app.collaboration.domain.group_resource_share.entities import GroupResource
 from app.collaboration.domain.group_resource_share.enums import (
     ResourceShareTargetKindEnum,
 )
-from app.collaboration.domain.shared.value_objects import GroupResourceShareId
+from app.collaboration.domain.shared.value_objects import (
+    GroupId,
+    GroupResourceShareId,
+)
 
 
 class GroupResourceShareRepository(
@@ -25,4 +28,11 @@ class GroupResourceShareRepository(
             self, module_code: str, resource_type: str, resource_id: UUID, *,
             include_deleted: bool = False) -> list[GroupResourceShare]:
         """某资源的共享列表；默认只返回未撤销。"""
+        ...
+
+    @abstractmethod
+    async def get_by_target_group(
+            self, group_id: GroupId, *,
+            include_deleted: bool = False) -> list[GroupResourceShare]:
+        """共享给某组的全部行（彻底删除级联用；含已撤销）。"""
         ...

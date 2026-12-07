@@ -17,9 +17,3 @@ class GroupNotDeletedException(CollaborationBusinessBaseException):
     """组未被解散，无需恢复。"""
     code = 'COLLABORATION_GROUP_NOT_DELETED'
     kind = ErrorKindEnum.CONFLICT
-
-
-class GroupBatchLimitExceededException(CollaborationBusinessBaseException):
-    """单次批量操作超过上限。"""
-    code = 'COLLABORATION_GROUP_BATCH_LIMIT_EXCEEDED'
-    kind = ErrorKindEnum.VALIDATION

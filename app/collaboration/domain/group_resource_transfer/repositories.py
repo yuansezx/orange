@@ -32,6 +32,7 @@ class GroupResourceTransferRepository(
             self, group_ids: list[GroupId] | None, *,
             module_code: str | None = None,
             status: GroupResourceTransferStatusEnum | None = None,
+            include_deleted: bool = False,
     ) -> list[GroupResourceTransfer]: ...
 
     @abstractmethod
@@ -39,4 +40,5 @@ class GroupResourceTransferRepository(
             self, group_ids: list[GroupId] | None, *,
             module_code: str | None = None,
             status: GroupResourceTransferStatusEnum | None = None,
+            include_deleted: bool = False,
     ) -> list[GroupResourceTransfer]: ...

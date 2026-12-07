@@ -11,7 +11,10 @@ from app.collaboration.domain.group_resource_share.enums import (
 from app.collaboration.domain.group_resource_share.repositories import (
     GroupResourceShareRepository,
 )
-from app.collaboration.domain.shared.value_objects import GroupResourceShareId
+from app.collaboration.domain.shared.value_objects import (
+    GroupId,
+    GroupResourceShareId,
+)
 from app.collaboration.infrastructure.persistence.tortoise.postgres.models import (
     GroupResourceShareModel,
 )
@@ -103,6 +106,17 @@ class GroupResourceShareRepositoryTortoiseImpl(GroupResourceShareRepository):
             qs = qs.filter(deleted_at__isnull=True)
         model = await qs.first()
         return to_domain(model) if model else None
+
+    async def get_by_target_group(
+            self, group_id: GroupId, *,
+            include_deleted: bool = False) -> list[GroupResourceShare]:
+        qs = GroupResourceShareModel.filter(
+            target_kind=ResourceShareTargetKindEnum.GROUP,
+            target_id=group_id.value,
+        )
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
+        return [to_domain(m) for m in await qs]
 
     async def get_by_resource(
             self, module_code: str, resource_type: str, resource_id: UUID, *,

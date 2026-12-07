@@ -19,6 +19,12 @@ class GroupResourceRepository(BaseRepository[GroupResourceId, GroupResource]):
                          include_deleted: bool = False) -> GroupResource | None: ...
 
     @abstractmethod
+    async def get_by_group_id(self, group_id: GroupId, *,
+                              include_deleted: bool = False) -> list[GroupResource]:
+        """组内全部资源索引（彻底删除级联用；含已软删行）。"""
+        ...
+
+    @abstractmethod
     async def search_by_group(self, group_id: GroupId, *, page: int, page_size: int,
                               module_code: str | None = None) -> PageResult[GroupResource]:
         """组内资源分页列表；默认只返回未删，按资源创建时间倒序。"""
