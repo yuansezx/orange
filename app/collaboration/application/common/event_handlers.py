@@ -209,8 +209,8 @@ class GroupAuthzProjectionHandler(EventHandler):
 
     async def _project_group_hard_deleted(
             self, event: GroupHardDeleted) -> None:
-        """组行已物理删除：只做幂等的引擎清理，不再读 DB。"""
-        await self._authz.delete_group(event.group_id)
+        """组行已物理删除：幂等清理该组在引擎中的全部引用（含 resource 边）。"""
+        await self._authz.delete_group(event.group_id, purge_resources=True)
 
     async def _remove_resource(self, event: BaseEvent) -> None:
         await self._authz.remove_group_resource(

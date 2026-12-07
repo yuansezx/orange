@@ -151,5 +151,11 @@ class GroupAuthzPort(ABC):
         """删除资源的全部引擎关系（幂等）。"""
 
     @abstractmethod
-    async def delete_group(self, group_id: UUID) -> None:
-        """解散：删除该组作为 resource 与 subject 的全部关系。"""
+    async def delete_group(self, group_id: UUID, *,
+                           purge_resources: bool = False) -> None:
+        """删除该组作为 group resource / group subject 的全部关系。
+
+        `purge_resources=True`（仅硬删）：同时删除 `resource` 对象上以该组为
+        subject 的边（owner_group / visible_to_* / viewer_group），保证硬删后
+        引擎中不再存在该组的任何引用；解散保持默认 `False`，以便恢复后资源关系可复活。
+        """

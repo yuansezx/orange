@@ -50,6 +50,7 @@ from app.collaboration.domain.group_relation.repositories import GroupRelationRe
 from app.collaboration.domain.group_relation_request.repositories import (
     GroupRelationRequestRepository,
 )
+from app.collaboration.domain.group_resource.events import GroupResourceRemoved
 from app.collaboration.domain.group_resource.repositories import (
     GroupResourceRepository,
 )
@@ -479,6 +480,7 @@ class GroupApplicationService:
                 transfer_ids: set = set()
                 resource_ids: set = set()
                 share_ids: set = set()
+                resources_to_purge: dict = {}
                 snapshots: list[tuple[Group, dict[str, Any]]] = []
 
                 for group in groups:
@@ -530,6 +532,8 @@ class GroupApplicationService:
                     request_ids.update(requests)
                     transfer_ids.update(transfers)
                     resource_ids.update(resource.id for resource in resources)
+                    resources_to_purge.update(
+                        {resource.id: resource for resource in resources})
                     share_ids.update(shares)
 
                     snapshots.append((group, {
@@ -564,7 +568,16 @@ class GroupApplicationService:
                     await self._audit_hard_delete(
                         group, snapshot, current_user, request_meta)
 
-                # 引擎投影只做幂等的 delete_group，与删除同事务写 outbox
+                # 组自有资源：逐个清掉 resource 对象上的全部引擎关系
+                # （creator / owner_group / visible_to_* / viewer_user / viewer_group）。
+                for resource in resources_to_purge.values():
+                    await self.event_bus.publish(GroupResourceRemoved(
+                        module_code=resource.module_code,
+                        resource_type=resource.resource_type,
+                        resource_id=resource.resource_id,
+                    ))
+
+                # 组本身 + 外部资源共享给该组的 viewer_group 边：幂等 purge
                 for group in groups:
                     await self.event_bus.publish(GroupHardDeleted(
                         group_id=group.id.value, operator_id=current_user.user_id))

@@ -45,8 +45,10 @@ class GroupRestored(BaseEvent):
 class GroupHardDeleted(BaseEvent):
     """组被彻底删除的事实（物理删除，仅管理侧）。
 
-    at-least-once：引擎投影需要清理该组遗留的全部关系；DB 行已不存在，
-    投影只做幂等的 `delete_group`。模块资源不随组硬删，当前只供自身投影消费。
+    at-least-once：引擎投影按 group id purge 该组作为 resource / subject 的全部关系，
+    并清掉 resource 对象上以该组为 subject 的边（外部共享给该组的 viewer_group 等）；
+    组自有资源另由 `GroupResourceRemoved` 逐个清理。模块资源本身不随组硬删。
+    当前只供自身投影消费。
     """
     delivery: ClassVar[EventDeliveryEnum] = EventDeliveryEnum.AT_LEAST_ONCE
     id: EventId = Field(default_factory=EventId.new)

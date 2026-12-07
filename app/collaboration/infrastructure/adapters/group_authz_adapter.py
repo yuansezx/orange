@@ -418,7 +418,8 @@ class GroupAuthzAdapter(GroupAuthzPort):
                 module_code, resource_type, resource_id),
         ))
 
-    async def delete_group(self, group_id: UUID) -> None:
+    async def delete_group(self, group_id: UUID, *,
+                           purge_resources: bool = False) -> None:
         group_id_str = str(group_id)
         # 该组作为 resource 的全部出边（owner/member/source、owner_group、资源归属）
         await self._delete(RelationshipFilter(
@@ -433,6 +434,17 @@ class GroupAuthzAdapter(GroupAuthzPort):
                 optional_subject_id=group_id_str,
             ),
         ))
+        if purge_resources:
+            # 硬删专用：resource 对象上以该组为 subject 的边
+            # （owner_group / visible_to_group / visible_to_participants / viewer_group）。
+            # 解散不删，保留给恢复后资源关系复活。
+            await self._delete(RelationshipFilter(
+                resource_type='resource',
+                optional_subject_filter=SubjectFilter(
+                    subject_type='group',
+                    optional_subject_id=group_id_str,
+                ),
+            ))
 
     async def _read_relationships(self, resource: ObjectReference,
                                   relation: str) -> list[Relationship]:
