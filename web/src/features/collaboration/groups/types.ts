@@ -123,6 +123,19 @@ export interface GetGroupsQuery {
   order?: SortOrder
 }
 
+/** 管理侧组列表：不限可见范围；`deleted=true` 看回收站。 */
+export interface GetAdminGroupsQuery {
+  page?: number
+  page_size?: number
+  keyword?: string
+  status?: GroupStatus
+  owner_kind?: GroupOwnerKind
+  owner_id?: string
+  deleted?: boolean
+  sort_by?: GroupSortField
+  order?: SortOrder
+}
+
 export interface CreateGroupBody {
   name: string
   description?: string | null

@@ -7,6 +7,7 @@ import type {
   ChangeMaterialBody,
   CreateGroupBody,
   CreateRequestBody,
+  GetAdminGroupsQuery,
   GetGroupsQuery,
   Group,
   GroupMember,
@@ -22,6 +23,7 @@ import type {
 } from './types'
 
 const BASE = '/api/collaboration'
+const ADMIN_BASE = `${BASE}/admin/groups`
 const groupUrl = (groupId: string) => `${BASE}/groups/${groupId}`
 const requestUrl = (requestId: string) => `${BASE}/relation-requests/${requestId}`
 
@@ -56,6 +58,27 @@ export function transferOwner(groupId: string, body: TransferOwnerBody): Promise
 
 export function dissolveGroup(groupId: string): Promise<void> {
   return del<void>(groupUrl(groupId))
+}
+
+// ---------------- 管理侧 ----------------
+
+export async function listAdminGroups(
+  query: GetAdminGroupsQuery,
+): Promise<PageResult<Group>> {
+  const page = await get<PageResult<Group>>(ADMIN_BASE, query)
+  return { ...page, data: page.data ?? [] }
+}
+
+export function getAdminGroup(groupId: string): Promise<Group> {
+  return get<Group>(`${ADMIN_BASE}/${groupId}`)
+}
+
+export function restoreGroups(groupIds: string[]): Promise<void> {
+  return post<void>(`${ADMIN_BASE}/restore`, { group_ids: groupIds })
+}
+
+export function hardDeleteGroups(groupIds: string[]): Promise<void> {
+  return del<void>(`${ADMIN_BASE}/hard-delete`, { data: { group_ids: groupIds } })
 }
 
 export function getMembers(groupId: string): Promise<GroupMemberList> {

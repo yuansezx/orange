@@ -3,6 +3,7 @@ export { BrandLogo } from './BrandLogo'
 export { UserAvatar } from './UserAvatar'
 export { BatchActionBar } from './BatchActionBar'
 export { TablePanel } from './TablePanel'
+export { RecycleModeSwitch } from './RecycleModeSwitch'
 export { DetailDrawer } from './DetailDrawer'
 export { userChoiceLabel, userRefLabel } from './userLabel'
 export {

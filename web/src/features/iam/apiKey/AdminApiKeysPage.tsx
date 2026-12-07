@@ -4,9 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import { usePermission } from '@features/auth'
 import { Platform } from '@shared/platform'
-import { BatchActionBar, TablePanel } from '@shared/ui'
-
-import { RecycleModeSwitch } from '../components/RecycleModeSwitch'
+import { BatchActionBar, RecycleModeSwitch, TablePanel } from '@shared/ui'
 import { UserSelect } from '../components/UserSelect'
 import { API_KEY_STATE_OPTIONS } from './constants'
 import { ApiKeyTable } from './components/desktop/ApiKeyTable'

@@ -1,6 +1,8 @@
+import { createElement } from 'react'
 import type { ReactNode } from 'react'
 
 import { ADMIN_WORKSPACE } from '@shared/navigation'
+import { IconShieldLock } from '@shared/ui'
 import type {
   AccountSettingsGroup,
   FeatureModule,
@@ -140,6 +142,13 @@ for (const feature of features) {
       groups,
     })
   }
+}
+
+// 后台管理是平台统一入口，图标固定；否则会被首个贡献管理页的模块图标带偏
+// （例如 collaboration 排在最前时，后台管理与协作 workspace 会同图标）。
+const adminWorkspace = workspaceMap.get(ADMIN_WORKSPACE.key)
+if (adminWorkspace) {
+  adminWorkspace.icon = createElement(IconShieldLock, { size: 20 })
 }
 
 /** 系统级 workspace 列表（含内部的 feature/菜单）。 */

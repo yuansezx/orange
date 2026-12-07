@@ -10,6 +10,7 @@ import { ApiError } from '@shared/api'
 
 import * as api from './api'
 import type {
+  GetAdminGroupsQuery,
   GetGroupsQuery,
   RelationSide,
   RequestView,
@@ -33,6 +34,24 @@ export function useGroups(query: GetGroupsQuery) {
     queryKey: ['collab', 'groups', query],
     queryFn: () => api.listGroups(query),
     placeholderData: keepPreviousData,
+  })
+}
+
+// ---------------- 管理侧 ----------------
+
+export function useAdminGroups(query: GetAdminGroupsQuery) {
+  return useQuery({
+    queryKey: ['collab', 'admin-groups', query],
+    queryFn: () => api.listAdminGroups(query),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useAdminGroup(groupId?: string) {
+  return useQuery({
+    queryKey: ['collab', 'admin-group', groupId],
+    queryFn: () => api.getAdminGroup(groupId!),
+    enabled: Boolean(groupId),
   })
 }
 
@@ -95,6 +114,18 @@ export function useIamUsers(keyword: string) {
 interface MutationOptions<TData, TVars> {
   successMessage?: string
   onSuccess?: (data: TData, vars: TVars) => void
+}
+
+export function useAdminGroupMutations() {
+  const restore = useCollabMutation(
+    (groupIds: string[]) => api.restoreGroups(groupIds),
+    { successMessage: '已恢复' },
+  )
+  const hardDelete = useCollabMutation(
+    (groupIds: string[]) => api.hardDeleteGroups(groupIds),
+    { successMessage: '已彻底删除' },
+  )
+  return { restore, hardDelete }
 }
 
 /** 统一协作域 mutation：成功刷新全部 collab 查询，失败弹后端错误。 */

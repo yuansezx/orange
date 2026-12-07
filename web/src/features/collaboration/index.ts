@@ -1,9 +1,10 @@
 import { createElement, lazy } from 'react'
 
 import type { FeatureModule } from '@shared/navigation'
-import { IconUsers } from '@shared/ui'
+import { IconShieldLock, IconUsers } from '@shared/ui'
 
 const CollaborationPage = lazy(() => import('./groups/CollaborationPage'))
+const AdminGroupsPage = lazy(() => import('./groups/admin/AdminGroupsPage'))
 
 /** collaboration 模块门面：自成一 workspace，用户侧入口为协作组工作台。 */
 export const feature: FeatureModule = {
@@ -29,6 +30,24 @@ export const feature: FeatureModule = {
           permission: 'collaboration:group:read',
           icon: createElement(IconUsers, { size: 16 }),
           element: createElement(CollaborationPage),
+        },
+      ],
+    },
+  ],
+  // 管理页贡献到平台统一的 ADMIN_WORKSPACE（/admin/collaboration/groups）。
+  admin: [
+    {
+      key: 'collaboration-admin',
+      label: '协作管理',
+      icon: createElement(IconShieldLock, { size: 16 }),
+      links: [
+        {
+          key: 'collaboration-admin-groups',
+          label: '协作组管理',
+          path: 'groups',
+          permission: 'collaboration:group:admin_read',
+          icon: createElement(IconUsers, { size: 16 }),
+          element: createElement(AdminGroupsPage),
         },
       ],
     },
