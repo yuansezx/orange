@@ -97,6 +97,11 @@ core:
     relay_lock_timeout_seconds: 60
     relay_retry_base_seconds: 5.0
     relay_retry_max_seconds: 300.0
+    # DONE 行按行数上限清理（只删 DONE，DEAD 不动）：
+    # 每张 outbox 表保留的最新 DONE 行数；0 = 关闭
+    outbox_done_max_rows: 100000
+    outbox_cleanup_interval_seconds: 3600
+    outbox_cleanup_batch_size: 1000
 
 iam:
   jwt_config:

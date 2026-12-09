@@ -77,6 +77,7 @@ class EventsConfig(BaseModel):
     """事件 relay 配置（core 段内的嵌套 schema）。
 
     relay_*：轮询间隔、批量、最大尝试次数、processing 锁超时、重试退避。
+    outbox_cleanup_* / outbox_done_max_rows：DONE 行按行数上限清理（0 = 关闭）。
     缺省值即可用；未配置 `core.events` 时也按这些默认值运行。
     """
     relay_poll_interval_seconds: float = 0.5
@@ -85,6 +86,10 @@ class EventsConfig(BaseModel):
     relay_lock_timeout_seconds: int = 60
     relay_retry_base_seconds: float = 5.0
     relay_retry_max_seconds: float = 300.0
+    # 每张 outbox 表保留的最新 DONE 行数；只删 DONE，DEAD 不动
+    outbox_done_max_rows: int = 100_000
+    outbox_cleanup_interval_seconds: float = 3600.0
+    outbox_cleanup_batch_size: int = 1000
 
 
 class AuthzConfig(BaseModel):

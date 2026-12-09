@@ -6,6 +6,7 @@ from loguru import logger
 from app.core.infrastructure import background
 from app.core.infrastructure.authz import start_authz, stop_authz
 from app.core.infrastructure.event_bus_impl import EventBusImpl
+from app.core.infrastructure.event_outbox_cleanup import EventOutboxCleanupWorker
 from app.core.infrastructure.event_relay import EventRelay, LocalEventTransport
 from app.core.infrastructure.log_archive import (
     build_log_archive,
@@ -75,6 +76,10 @@ async def start():
     archive_worker = build_log_archive(ACTIVE_LOG_FILES)
     if archive_worker is not None:
         background.register(archive_worker)
+    # DONE 行清理也是 core 自己的自主任务；行数上限为 0 时不启用
+    if CORE_SETTINGS.events.outbox_done_max_rows > 0:
+        background.register(
+            EventOutboxCleanupWorker(get_event_bus(), CORE_SETTINGS.events))
     await background.start_all()
     # relay 在模块 bootstrap 之后启动：此时 outbox store 与订阅者已登记
     await _start_event_relay()

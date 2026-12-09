@@ -19,6 +19,10 @@ class TortoiseEventOutboxStore(EventOutboxStore):
         self._model = model
         self._connection = model._meta.default_connection
 
+    @property
+    def name(self) -> str:
+        return self._model._meta.db_table
+
     async def append(self, event: BaseEvent) -> None:
         # 调用方须在业务事务内；tortoise 会把该写并入当前 task 的事务连接
         await self._model.create(
@@ -68,3 +72,16 @@ class TortoiseEventOutboxStore(EventOutboxStore):
             last_error=error[:2000],
             locked_at=None,
         )
+
+    async def trim_done(self, keep_rows: int, limit: int) -> int:
+        if keep_rows < 0 or limit <= 0:
+            return 0
+        # 先取「最新 keep_rows 之后」最旧的一批 id，再按 id 删；
+        # 不依赖 ORM 对 DELETE + LIMIT 的支持，也避免长事务。
+        ids = await self._model.filter(
+            status=OutboxStatusEnum.DONE,
+        ).order_by('-processed_at', '-id').offset(keep_rows).limit(limit) \
+            .values_list('id', flat=True)
+        if not ids:
+            return 0
+        return await self._model.filter(id__in=list(ids)).delete()

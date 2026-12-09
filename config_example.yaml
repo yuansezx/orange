@@ -87,7 +87,7 @@ core:
         token: orange-spicedb-key
         # 内网明文即可；跨越信任边界/对外暴露时再上 TLS（客户端暂只实现明文）
         insecure: true
-  # 事件 relay（可选；缺省用代码默认值）
+  # 事件 relay / outbox 清理（可选；缺省用代码默认值）
   events:
     relay_poll_interval_seconds: 0.5
     relay_batch_size: 100
@@ -95,6 +95,11 @@ core:
     relay_lock_timeout_seconds: 60
     relay_retry_base_seconds: 5.0
     relay_retry_max_seconds: 300.0
+    # DONE 行按行数上限清理（只删 DONE，DEAD 不动）：
+    # 每张 outbox 表保留的最新 DONE 行数；0 = 关闭
+    outbox_done_max_rows: 100000
+    outbox_cleanup_interval_seconds: 3600
+    outbox_cleanup_batch_size: 1000
 
 iam:
   jwt_config:
