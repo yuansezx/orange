@@ -36,3 +36,10 @@ class GroupResourceShareRepository(
             include_deleted: bool = False) -> list[GroupResourceShare]:
         """共享给某组的全部行（彻底删除级联用；含已撤销）。"""
         ...
+
+    @abstractmethod
+    async def get_by_target_user(
+            self, user_id: UUID, *,
+            include_deleted: bool = False) -> list[GroupResourceShare]:
+        """共享给某用户的全部行（用户彻底删除后的清理用）。"""
+        ...

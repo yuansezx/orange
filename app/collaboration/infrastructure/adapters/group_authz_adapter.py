@@ -418,6 +418,15 @@ class GroupAuthzAdapter(GroupAuthzPort):
                 module_code, resource_type, resource_id),
         ))
 
+    async def delete_user(self, user_id: UUID) -> None:
+        subject_filter = SubjectFilter(
+            subject_type='user', optional_subject_id=str(user_id))
+        for resource_type in ('group', 'resource'):
+            await self._delete(RelationshipFilter(
+                resource_type=resource_type,
+                optional_subject_filter=subject_filter,
+            ))
+
     async def delete_group(self, group_id: UUID, *,
                            purge_resources: bool = False) -> None:
         group_id_str = str(group_id)

@@ -19,3 +19,9 @@ class GroupMemberRepository(BaseRepository[GroupMemberId, GroupMember]):
     @abstractmethod
     async def get_by_group_id(self, group_id: GroupId, *,
                               include_deleted: bool = False) -> list[GroupMember]: ...
+
+    @abstractmethod
+    async def get_by_user_id(self, user_id: UUID, *,
+                             include_deleted: bool = False) -> list[GroupMember]:
+        """该用户在所有组的成员行（用户彻底删除后的清理用）。"""
+        ...

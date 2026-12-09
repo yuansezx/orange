@@ -118,6 +118,17 @@ class GroupResourceShareRepositoryTortoiseImpl(GroupResourceShareRepository):
             qs = qs.filter(deleted_at__isnull=True)
         return [to_domain(m) for m in await qs]
 
+    async def get_by_target_user(
+            self, user_id: UUID, *,
+            include_deleted: bool = False) -> list[GroupResourceShare]:
+        qs = GroupResourceShareModel.filter(
+            target_kind=ResourceShareTargetKindEnum.USER,
+            target_id=user_id,
+        )
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
+        return [to_domain(m) for m in await qs]
+
     async def get_by_resource(
             self, module_code: str, resource_type: str, resource_id: UUID, *,
             include_deleted: bool = False) -> list[GroupResourceShare]:

@@ -51,3 +51,9 @@ class GroupRepository(BaseRepository[GroupId, Group]):
                                   include_deleted: bool = False) -> list[Group]:
         """owner 是这些 group 的组（解散前检查用）。"""
         ...
+
+    @abstractmethod
+    async def get_owned_by_user(self, user_id: UUID, *,
+                                include_deleted: bool = False) -> list[Group]:
+        """owner 是该用户的组（用户彻底删除后的 owner 转移用）。"""
+        ...

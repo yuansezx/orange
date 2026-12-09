@@ -28,6 +28,10 @@ class UserDirectoryPort(ABC):
     @abstractmethod
     async def get_users(self, user_ids: list[UUID]) -> list[UserRefOut]: ...
 
+    @abstractmethod
+    async def get_super_admin_id(self) -> UUID | None:
+        """平台超管 id；用于用户彻底删除后无人可接的组 owner 兜底。"""
+
 
 class AuditLogWriterPort(ABC):
     """审计日志写入端口（调用方语言：操作人 + 请求上下文 + 业务事件）。
@@ -158,4 +162,12 @@ class GroupAuthzPort(ABC):
         `purge_resources=True`（仅硬删）：同时删除 `resource` 对象上以该组为
         subject 的边（owner_group / visible_to_* / viewer_group），保证硬删后
         引擎中不再存在该组的任何引用；解散保持默认 `False`，以便恢复后资源关系可复活。
+        """
+
+    @abstractmethod
+    async def delete_user(self, user_id: UUID) -> None:
+        """删除引擎中以该用户为 subject 的全部关系（幂等）。
+
+        覆盖组 owner / 直接成员 / 资源 creator / viewer_user。
+        用户被彻底删除后的兜底清理：没有 DB 行可供投影收敛的边（如 creator）靠它移除。
         """

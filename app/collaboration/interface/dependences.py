@@ -20,6 +20,7 @@ from app.collaboration.application.common.services import (
     GroupOwnerRefService,
     GroupRefService,
     OperatorContextService,
+    UserCleanupService,
     UserRefService,
 )
 from app.collaboration.application.group.services import GroupApplicationService
@@ -153,6 +154,18 @@ def get_group_owner_refs() -> GroupOwnerRefService:
 
 def get_group_access_service() -> GroupAccessService:
     return GroupAccessService(get_group_repo(), get_group_authz())
+
+
+def get_user_cleanup_service() -> UserCleanupService:
+    return UserCleanupService(
+        in_transaction=get_in_transaction(),
+        group_repo=get_group_repo(),
+        member_repo=get_group_member_repo(),
+        share_repo=get_group_resource_share_repo(),
+        authz=get_group_authz(),
+        event_bus=get_event_bus(),
+        user_directory=get_user_directory(),
+    )
 
 
 def get_group_ownership_service() -> GroupOwnershipService:

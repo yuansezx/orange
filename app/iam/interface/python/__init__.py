@@ -14,6 +14,7 @@ from app.iam.interface.python.resource import (
 from app.iam.interface.python.user import (
     UserHardDeletedCallback,
     UserRefResp,
+    get_super_admin_id,
     get_user_refs,
     register_user_hard_deleted_listener,
 )
@@ -28,6 +29,7 @@ __all__ = [
     'UserRefResp',
     'get_current_user',
     'get_dept_refs',
+    'get_super_admin_id',
     'get_user_refs',
     'register_module_resources',
     'register_user_hard_deleted_listener',

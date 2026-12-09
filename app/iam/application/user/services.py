@@ -613,7 +613,9 @@ class UserApplicationService:
         await self.dept_repo.clear_leader(user.id)
         await self.user_repo.hard_delete(user.id)
         # 不可丢事件：与业务写同事务落 iam outbox，由 core relay 投递
-        await self.event_bus.publish(UserHardDeleted(id=EventId.new(), user_id=user.id))
+        await self.event_bus.publish(UserHardDeleted(
+            id=EventId.new(), user_id=user.id,
+            operator_id=UserId(current_user.user_id)))
 
     async def _audit_batch_users(self, users: list[User], action: str,
                                  current_user: CurrentUser,

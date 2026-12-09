@@ -122,6 +122,19 @@ class Group(AuditableEntity[UUID]):
         self.owner_id = owner_id
         self._stamp(operator_id)
 
+    def reassign_owner(self, owner_kind: GroupOwnerKindEnum, owner_id: UUID,
+                       operator_id: UUID) -> None:
+        """系统清理改 owner（当前 owner 用户被彻底删除时）。
+
+        与 `transfer_owner` 的区别是**允许已解散组**：组在回收站里仍应指向存活主体，
+        否则恢复后会留下悬空 owner。业务转让一律走 `transfer_owner`。
+        """
+        if owner_kind is GroupOwnerKindEnum.GROUP and owner_id == self.id.value:
+            raise GroupOwnerCycleException('组不能以自己为群主')
+        self.owner_kind = owner_kind
+        self.owner_id = owner_id
+        self._stamp(operator_id)
+
     def dissolve(self, operator_id: UUID) -> None:
         """解散 = 软删；资源 / 成员 / 关系的级联由应用层在同一事务内编排。"""
         self._ensure_not_deleted()

@@ -90,3 +90,10 @@ class GroupMemberRepositoryTortoiseImpl(GroupMemberRepository):
         if not include_deleted:
             qs = qs.filter(deleted_at__isnull=True)
         return [to_domain(m) for m in await qs]
+
+    async def get_by_user_id(self, user_id: UUID, *,
+                             include_deleted: bool = False) -> list[GroupMember]:
+        qs = GroupMemberModel.filter(user_id=user_id)
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
+        return [to_domain(m) for m in await qs]

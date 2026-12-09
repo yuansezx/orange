@@ -1,4 +1,6 @@
 """collaboration 模块的启动钩子：schema + 资源/权限目录 + 可靠事件 outbox。"""
+from uuid import UUID
+
 from loguru import logger
 
 from app.core import get_event_bus
@@ -10,12 +12,14 @@ from app.collaboration.domain.group_resource_transfer.events import (
 from app.collaboration.interface.dependences import (
     get_group_authz,
     get_group_authz_projection_handler,
+    get_user_cleanup_service,
 )
 from app.iam.interface.python import (
     PermissionSurfaceEnum,
     RegisterPermissionReq,
     RegisterResourceReq,
     register_module_resources,
+    register_user_hard_deleted_listener,
 )
 
 COLLABORATION_MODULE = 'collaboration'
@@ -42,6 +46,11 @@ COLLABORATION_RESOURCE_DECLARATIONS: list[RegisterResourceReq] = [
 ]
 
 
+async def _cleanup_hard_deleted_user(user_id: UUID, operator_id: UUID) -> None:
+    """iam `UserHardDeleted` 订阅回调：清理该用户的组 owner / 成员 / 共享 / 引擎边。"""
+    await get_user_cleanup_service().cleanup(user_id, operator_id)
+
+
 async def bootstrap() -> None:
     """写入 ReBAC schema，并按代码声明幂等注册资源/权限目录与可靠事件 outbox。"""
     logger.info('写入 collaboration 授权引擎 schema')
@@ -51,6 +60,9 @@ async def bootstrap() -> None:
                 len(COLLABORATION_RESOURCE_DECLARATIONS))
     await register_module_resources(
         COLLABORATION_MODULE, COLLABORATION_RESOURCE_DECLARATIONS)
+
+    # 用户彻底删除是系统维护路径：由 iam 的可靠事件驱动，清理本模块自持的数据。
+    register_user_hard_deleted_listener(_cleanup_hard_deleted_user)
 
     # 组授权领域事件：模块级联清理 / 引擎投影都走同一个模块 outbox（表随模块迁移）。
     collaboration_models = persistence.module_infra('collaboration', 'models')

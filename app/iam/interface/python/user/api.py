@@ -9,12 +9,13 @@ from app.core import get_event_bus
 from app.core.domain.event_bus import EventHandler
 from app.core.domain.events import BaseEvent
 from app.iam.domain.shared.value_objects import UserId
+from app.iam.domain.user.entities import SUPER_ADMIN_USERNAME
 from app.iam.domain.user.events import UserHardDeleted
 from app.iam.interface.common.avatar_url import build_avatar_url
 from app.iam.interface.dependences import get_user_repo
 from app.iam.interface.python.user.schemas import UserRefResp
 
-UserHardDeletedCallback = Callable[[UUID], Awaitable[None]]
+UserHardDeletedCallback = Callable[[UUID, UUID], Awaitable[None]]
 
 
 class _UserHardDeletedCallbackHandler(EventHandler):
@@ -24,12 +25,23 @@ class _UserHardDeletedCallbackHandler(EventHandler):
 
     async def handle(self, event: BaseEvent) -> None:
         # 总线按事件类型订阅，这里只会收到 UserHardDeleted
-        await self._callback(cast(UserHardDeleted, event).user_id.value)
+        event = cast(UserHardDeleted, event)
+        await self._callback(event.user_id.value, event.operator_id.value)
 
 
 def register_user_hard_deleted_listener(callback: UserHardDeletedCallback) -> None:
-    """订阅「用户被彻底删除」事实。回调在业务事务提交后异步执行（当前总线 best-effort）。"""
+    """订阅「用户被彻底删除」事实，回调收 `(user_id, operator_id)` 裸 UUID。
+
+    投递为 at-least-once（iam outbox + relay），回调须幂等；
+    `operator_id` 是执行硬删的管理员，系统清理需要归因时使用。
+    """
     get_event_bus().subscribe(UserHardDeleted, _UserHardDeletedCallbackHandler(callback))
+
+
+async def get_super_admin_id() -> UUID | None:
+    """超管（逃生舱）用户 id；不存在返回 None（正常部署由 bootstrap 保证存在）。"""
+    user_id = await get_user_repo().get_id_by_username(SUPER_ADMIN_USERNAME)
+    return user_id.value if user_id is not None else None
 
 
 async def get_user_refs(user_ids: list[UUID]) -> list[UserRefResp]:

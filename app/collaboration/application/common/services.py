@@ -8,6 +8,8 @@ from uuid import UUID
 
 from loguru import logger
 
+from app.core.domain.event_bus import EventBus
+from app.core.domain.units_of_work import InTransactionType
 from app.collaboration.application.common.dto import (
     AuthContext,
     CurrentUser,
@@ -19,12 +21,22 @@ from app.collaboration.application.common.dto import (
 from app.collaboration.application.common.enums import UserTypeEnum
 from app.collaboration.application.common.exceptions import (
     CollaborationPermissionDeniedException,
+    CollaborationSuperAdminNotFoundException,
 )
 from app.collaboration.application.common.ports import GroupAuthzPort, UserDirectoryPort
 from app.collaboration.application.group.exceptions import GroupNotFoundException
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
+from app.collaboration.domain.group.events import GroupOwnerChanged
 from app.collaboration.domain.group.repositories import GroupRepository
+from app.collaboration.domain.group_member.events import GroupMemberChanged
+from app.collaboration.domain.group_member.repositories import GroupMemberRepository
+from app.collaboration.domain.group_resource_share.events import (
+    GroupResourceShareChanged,
+)
+from app.collaboration.domain.group_resource_share.repositories import (
+    GroupResourceShareRepository,
+)
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
 
@@ -195,3 +207,126 @@ class GroupAccessService:
     @staticmethod
     def _is_super_admin(current_user: CurrentUser) -> bool:
         return current_user.user_type is UserTypeEnum.SUPER_ADMIN
+
+
+class UserCleanupService:
+    """用户被彻底删除后的协作数据清理（系统路径，无操作人权限校验）。
+
+    触发：iam 的 `UserHardDeleted`（at-least-once，回调须幂等）。
+    - 该用户名下的组：owner 转给组内 manager；没有则转给平台超管（已解散组同样处理）；
+    - 该用户的直接成员行：软删；
+    - 共享给该用户的资源行：撤销；
+    - 引擎中以该用户为 subject 的边（含资源 creator）：整体 purge。
+
+    软删用户不触发清理：可恢复，owner 引用仍然有效；只有物理删除才会留下悬空 id。
+    审计字段的 `deleted_by` / `updated_by` 记发事件的管理员。
+    """
+
+    def __init__(self, *, in_transaction: InTransactionType,
+                 group_repo: GroupRepository,
+                 member_repo: GroupMemberRepository,
+                 share_repo: GroupResourceShareRepository,
+                 authz: GroupAuthzPort,
+                 event_bus: EventBus,
+                 user_directory: UserDirectoryPort) -> None:
+        self.in_transaction = in_transaction
+        self.group_repo = group_repo
+        self.member_repo = member_repo
+        self.share_repo = share_repo
+        self.authz = authz
+        self.event_bus = event_bus
+        self.user_directory = user_directory
+
+    async def cleanup(self, user_id: UUID, operator_id: UUID) -> None:
+        async with self.in_transaction():
+            await self._transfer_owned_groups(user_id, operator_id)
+            await self._remove_memberships(user_id, operator_id)
+            await self._revoke_shares(user_id, operator_id)
+
+        # DB 事实已提交；引擎兜底 purge（没有投影事件覆盖的 creator 边也在这里移除）。
+        # 失败向上抛给 relay，按 at-least-once 重试；上面的清理步骤本身幂等。
+        await self.authz.delete_user(user_id)
+        logger.info('用户 {} 已彻底删除，协作数据清理完成（操作人 {}）',
+                    user_id, operator_id)
+
+    async def _transfer_owned_groups(self, user_id: UUID,
+                                     operator_id: UUID) -> None:
+        groups = await self.group_repo.get_owned_by_user(
+            user_id, include_deleted=True)
+        if not groups:
+            return
+        replacements = await self._resolve_manager_replacements(groups)
+
+        admin_id: UUID | None = None
+        for group in groups:
+            replacement = replacements.get(group.id)
+            if replacement is None:
+                if admin_id is None:
+                    admin_id = await self.user_directory.get_super_admin_id()
+                    if admin_id is None:
+                        raise CollaborationSuperAdminNotFoundException(
+                            '平台超管不存在，无法接管无人可接的协作组')
+                replacement = admin_id
+            group.reassign_owner(
+                GroupOwnerKindEnum.USER, replacement, operator_id)
+            await self.group_repo.update(group)
+            await self.event_bus.publish(
+                GroupOwnerChanged(group_id=group.id.value))
+            logger.info('协作组 {} 的群主由已删除用户 {} 转给 {}',
+                        group.id.value, user_id, replacement)
+
+    async def _resolve_manager_replacements(
+            self, groups: Sequence[Group]) -> dict[GroupId, UUID]:
+        """每个组的首选接管人：最早加入、且仍然存在的 manager。
+
+        批量硬删时同批另一个 manager 可能也已被物理删除，故用目录批量确认仍在。
+        已解散组不取成员（成员行随解散软删），直接走超管兜底。
+        """
+        candidates: dict[GroupId, list[UUID]] = {}
+        for group in groups:
+            if group.is_deleted:
+                continue
+            members = await self.member_repo.get_by_group_id(group.id)
+            managers = sorted(
+                (member for member in members
+                 if member.role is GroupRoleEnum.MANAGER),
+                key=lambda member: (member.created_at, member.id.value))
+            if managers:
+                candidates[group.id] = [member.user_id for member in managers]
+        if not candidates:
+            return {}
+
+        user_ids = {user_id for ids in candidates.values() for user_id in ids}
+        existing = {ref.id for ref in
+                    await self.user_directory.get_users(list(user_ids))}
+        replacements: dict[GroupId, UUID] = {}
+        for group_id, ids in candidates.items():
+            for user_id in ids:
+                if user_id in existing:
+                    replacements[group_id] = user_id
+                    break
+        return replacements
+
+    async def _remove_memberships(self, user_id: UUID,
+                                  operator_id: UUID) -> None:
+        members = await self.member_repo.get_by_user_id(user_id)
+        for member in members:
+            member.delete(operator_id)
+            await self.member_repo.update(member)
+            await self.event_bus.publish(GroupMemberChanged(
+                group_id=member.group_id.value, user_id=user_id))
+
+    async def _revoke_shares(self, user_id: UUID, operator_id: UUID) -> None:
+        shares = await self.share_repo.get_by_target_user(user_id)
+        resources: dict[tuple[str, str, UUID], None] = {}
+        for share in shares:
+            share.revoke(operator_id)
+            await self.share_repo.update(share)
+            resources[(share.module_code, share.resource_type,
+                       share.resource_id)] = None
+        for module_code, resource_type, resource_id in resources:
+            await self.event_bus.publish(GroupResourceShareChanged(
+                module_code=module_code,
+                resource_type=resource_type,
+                resource_id=resource_id,
+            ))

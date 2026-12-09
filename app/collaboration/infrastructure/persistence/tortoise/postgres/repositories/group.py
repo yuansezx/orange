@@ -1,4 +1,6 @@
 """Group 聚合的 tortoise 仓储实现。"""
+from uuid import UUID
+
 from tortoise.expressions import Q
 
 from app.core.utils.schemas import PageResult
@@ -127,6 +129,16 @@ class GroupRepositoryTortoiseImpl(GroupRepository):
         qs = GroupModel.filter(
             owner_kind=GroupOwnerKindEnum.GROUP,
             owner_id__in=[g.value for g in group_ids],
+        )
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
+        return [to_domain(m) for m in await qs]
+
+    async def get_owned_by_user(self, user_id: UUID, *,
+                                include_deleted: bool = False) -> list[Group]:
+        qs = GroupModel.filter(
+            owner_kind=GroupOwnerKindEnum.USER,
+            owner_id=user_id,
         )
         if not include_deleted:
             qs = qs.filter(deleted_at__isnull=True)
