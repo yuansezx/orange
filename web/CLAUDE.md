@@ -68,9 +68,10 @@ web/src/
 ## 命令
 
 ```bash
-pnpm dev      # dev server（端口 40000）
-pnpm build    # tsc -b && vite build
-pnpm lint     # eslint
+pnpm dev                 # dev server（端口 40000）
+pnpm build               # tsc -b && vite build
+pnpm lint                # 平台代码（eslint . 不下钻目录链接，模块代码不在范围内）
+pnpm lint:module <name>  # 单独 lint 非平台模块（src/features/<name> 即目录链接）
 ```
 
 ## 已知问题
