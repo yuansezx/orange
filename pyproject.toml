@@ -29,3 +29,54 @@ dependencies = [
 
 [tool.uv.workspace]
 members = ["app/tools"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+# requires-python 已能推断，写明更稳；只在 ruff format 用得到 line-length
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+# 显式选规则集，不依赖 ruff 版本默认（默认集会随版本演化）
+# E4/E7/E9：pycodestyle 语法类；F：pyflakes；I：isort；W：pycodestyle 警告
+# UP：pyupgrade；B：bugbear；SIM：simplify；RET：return；C4：comprehensions；N：pep8-naming
+select = [
+    "E4", "E7", "E9", "F", "I", "W",
+    "UP", "B", "SIM", "RET", "C4", "N",
+    "RUF",
+]
+ignore = [
+    # 项目约定枚举统一 str, Enum；UP042 会改成 StrEnum（str()/auto()/值校验语义不同）
+    "UP042",
+    # 项目约定异常根以 Exception 结尾（BusinessBaseException 等），不改成 Error
+    "N818",
+    # contextlib.suppress 是上下文管理器，比裸 try/except 慢（无异常路径约 10 倍）；
+    # 这类代码不在热路径也无收益，保留 try/except
+    "SIM105",
+    # 紧凑不等于可读；if/else 有时比三元更清楚，不强制
+    "SIM108",
+    # 中文注释/字符串会被当成 ambiguous unicode，整族噪音
+    "RUF001", "RUF002", "RUF003",
+]
+
+[tool.ruff.lint.isort]
+# 同一模块的 as 导入合并到一个括号块（默认会拆成多条 from ... import）
+combine-as-imports = true
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI 依赖注入的惯用法：Depends(...) 等作默认参数不是 bug
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.Path",
+    "fastapi.Body",
+    "fastapi.Header",
+    "fastapi.Cookie",
+    "fastapi.Form",
+    "fastapi.File",
+    "fastapi.Security",
+]
