@@ -221,7 +221,7 @@ app/                               # 后端（本文件详述）；仓库根另�
 - 同批发布：两个 tag 指向 main 上的 no-ff 发布合并提交。
 - 单独发布：只给变更的一侧打 tag，打在它的版本号提交/发布提交上。
 
-**提交**：dev 上的版本号调整用 `chore: ...`；main 上的发布合并用 `chore(release): ...`（`--no-ff`）；发布正文写清配套版本（如 `app 0.3.0 + web 0.2.1`）。
+**提交**：dev 上的版本号调整用 `chore: ...`；main 上的发布合并用 `chore(release): ...`（`--no-ff`）；发布正文写清配套版本（如 `app 0.3.0 + web 0.2.1`）。提交消息约定用 commitizen 校验：平台仓已装 commit-msg 钩子（pre-commit + `cz check`），新 clone 执行一次 `uv run pre-commit install`；也可手动 `uv run cz check --rev-range <base>..HEAD`。
 
 **契约面**（版本号覆盖哪些对外承诺）：
 - **app**：HTTP API；`interface/python` 公开 Python API；模块接入约定（`bootstrap`、资源/权限声明、`core.modules`）；`core` 公开门面（persistence / cache / event bus / settings 基类）。
@@ -256,3 +256,10 @@ uv run python docker/build_images.py all   # 或 web / app；--cn 用国内源
   - **根目录脚本**：`uv run <script>.py`（如 `uv run run.py`）
   - **子目录脚本**：`uv run python -m <包>.<模块>`（如 `uv run python -m scripts.migrate`）
     —— `sys.path[0]` 是脚本所在目录，子目录里直接跑会 `import app` 失败
+
+- **代码检查（手动执行 + CI 门禁）**：
+  - 后端：`uv run ruff check .`；链接模块用**显式路径** `uv run ruff check app/<module>`（默认遍历会被 `.gitignore` 跳过）；
+  - 前端：在 `web/` 下 `pnpm lint`；链接模块 `pnpm lint:module <module>`（ESLint 默认不下钻符号链接）；
+  - 提交消息：平台仓已装 **commit-msg 钩子**（pre-commit + commitizen，只校验提交消息；ruff / eslint 不进钩子）。新 clone 执行一次 `uv run pre-commit install`；`pre-commit install` 会把当前 `.venv` 的解释器路径写死，重建虚拟环境后需重跑。
+  - 手动校验：`uv run cz check --rev-range origin/dev..HEAD`（或 `-m "..."` / `--commit-msg-file`）。
+  - 模块仓目前没有 uv 环境，本地只能靠全局 `cz` / `uvx`（或什么都不装），强制靠模块仓 CI。模块仓的 commit 历史在平台仓查不到。

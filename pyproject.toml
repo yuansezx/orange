@@ -32,6 +32,8 @@ members = ["app/tools"]
 
 [dependency-groups]
 dev = [
+    "commitizen>=4.20.1",
+    "pre-commit>=4.7.0",
     "ruff>=0.17.6",
 ]
 
@@ -80,3 +82,7 @@ extend-immutable-calls = [
     "fastapi.File",
     "fastapi.Security",
 ]
+
+[tool.commitizen]
+# 只用于 commit message 校验；版本与发布仍按 app/web 双产物手工管理
+name = "cz_conventional_commits"
