@@ -263,3 +263,4 @@ uv run python docker/build_images.py all   # 或 web / app；--cn 用国内源
   - 提交消息：平台仓已装 **commit-msg 钩子**（pre-commit + commitizen，只校验提交消息；ruff / eslint 不进钩子）。新 clone 执行一次 `uv run pre-commit install`；`pre-commit install` 会把当前 `.venv` 的解释器路径写死，重建虚拟环境后需重跑。
   - 手动校验：`uv run cz check --rev-range origin/dev..HEAD`（或 `-m "..."` / `--commit-msg-file`）。
   - 模块仓目前没有 uv 环境，本地只能靠全局 `cz` / `uvx`（或什么都不装），强制靠模块仓 CI。模块仓的 commit 历史在平台仓查不到。
+- **测试**：`uv run pytest`（当前 L1 纯逻辑，不连 DB）；测试目录 `tests/` 镜像 `app/`，公共构造器在 `tests/factories.py`。

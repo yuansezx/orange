@@ -34,6 +34,8 @@ members = ["app/tools"]
 dev = [
     "commitizen>=4.20.1",
     "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",
 ]
 
@@ -86,3 +88,14 @@ extend-immutable-calls = [
 [tool.commitizen]
 # 只用于 commit message 校验；版本与发布仍按 app/web 双产物手工管理
 name = "cz_conventional_commits"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "unit: 无 IO 的纯逻辑测试",
+    "db: 需要测试数据库",
+    "slow: 慢测试",
+]
