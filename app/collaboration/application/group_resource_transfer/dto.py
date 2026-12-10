@@ -3,7 +3,6 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.core.application.dto import RequestMeta
 from app.collaboration.application.common.dto import OperatorIn
 from app.collaboration.application.group_resource_transfer.enums import (
     GroupResourceTransferActionEnum,
@@ -19,6 +18,7 @@ from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupResourceTransferId,
 )
+from app.core.application.dto import RequestMeta
 
 
 class InitiateGroupResourceTransferIn(BaseModel):

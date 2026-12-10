@@ -3,11 +3,9 @@
 其他模块只从自己的 infrastructure adapter 调用；写操作应在调用方业务事务内完成
 （同库时与资源行原子提交）。平台从不反向读取模块数据。
 """
-from typing import Awaitable, Callable, cast
+from collections.abc import Awaitable, Callable
+from typing import cast
 
-from app.core import get_event_bus
-from app.core.domain.event_bus import EventHandler
-from app.core.domain.events import BaseEvent
 from app.collaboration.application.common.dto import OperatorIn
 from app.collaboration.application.group_resource.dto import (
     RemoveGroupResourceIn,
@@ -52,6 +50,9 @@ from app.collaboration.interface.python.group_resource.schemas import (
     UnshareResourceReq,
     UpsertGroupResourceReq,
 )
+from app.core import get_event_bus
+from app.core.domain.event_bus import EventHandler
+from app.core.domain.events import BaseEvent
 
 
 def _operator(req: OperatorReq) -> OperatorIn:

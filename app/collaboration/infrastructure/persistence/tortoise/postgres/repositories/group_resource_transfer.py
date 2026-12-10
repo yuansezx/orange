@@ -4,7 +4,6 @@ from uuid import UUID
 from tortoise.exceptions import IntegrityError
 from tortoise.queryset import QuerySet
 
-from app.core.exceptions import UniqueConstraintException
 from app.collaboration.domain.group_resource_transfer.entities import (
     GroupResourceTransfer,
 )
@@ -21,6 +20,7 @@ from app.collaboration.domain.shared.value_objects import (
 from app.collaboration.infrastructure.persistence.tortoise.postgres.models import (
     GroupResourceTransferModel,
 )
+from app.core.exceptions import UniqueConstraintException
 
 
 def to_domain(m: GroupResourceTransferModel) -> GroupResourceTransfer:
@@ -47,26 +47,26 @@ def to_domain(m: GroupResourceTransferModel) -> GroupResourceTransfer:
 
 
 def to_model_fields(request: GroupResourceTransfer) -> dict:
-    return dict(
-        id=request.id.value,
-        module_code=request.module_code,
-        resource_type=request.resource_type,
-        resource_id=request.resource_id,
-        source_group_id=request.source_group_id.value,
-        target_group_id=request.target_group_id.value,
-        description=request.description,
-        status=request.status,
-        active_key=request.active_key,
-        invalid_reason=request.invalid_reason,
-        resolved_at=request.resolved_at,
-        resolved_by=request.resolved_by,
-        created_at=request.created_at,
-        created_by=request.created_by,
-        updated_at=request.updated_at,
-        updated_by=request.updated_by,
-        deleted_at=request.deleted_at,
-        deleted_by=request.deleted_by,
-    )
+    return {
+        'id': request.id.value,
+        'module_code': request.module_code,
+        'resource_type': request.resource_type,
+        'resource_id': request.resource_id,
+        'source_group_id': request.source_group_id.value,
+        'target_group_id': request.target_group_id.value,
+        'description': request.description,
+        'status': request.status,
+        'active_key': request.active_key,
+        'invalid_reason': request.invalid_reason,
+        'resolved_at': request.resolved_at,
+        'resolved_by': request.resolved_by,
+        'created_at': request.created_at,
+        'created_by': request.created_by,
+        'updated_at': request.updated_at,
+        'updated_by': request.updated_by,
+        'deleted_at': request.deleted_at,
+        'deleted_by': request.deleted_by,
+    }
 
 
 def _filter_groups(qs: QuerySet, field: str,

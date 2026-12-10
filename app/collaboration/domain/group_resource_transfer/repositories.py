@@ -1,7 +1,6 @@
 from abc import abstractmethod
 from uuid import UUID
 
-from app.core.domain.repositories import BaseRepository
 from app.collaboration.domain.group_resource_transfer.entities import (
     GroupResourceTransfer,
 )
@@ -12,6 +11,7 @@ from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupResourceTransferId,
 )
+from app.core.domain.repositories import BaseRepository
 
 
 class GroupResourceTransferRepository(

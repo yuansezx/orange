@@ -3,10 +3,10 @@ from uuid import UUID
 
 from pydantic import model_validator
 
-from app.core.domain.entities import AuditableEntity
 from app.collaboration.domain.group_member.exceptions import InvalidGroupMemberRoleException
 from app.collaboration.domain.shared.enums import GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId, GroupMemberId
+from app.core.domain.entities import AuditableEntity
 
 
 def _now() -> datetime:

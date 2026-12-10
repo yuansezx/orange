@@ -3,11 +3,6 @@ from typing import Any
 
 from loguru import logger
 
-from app.core.application.dto import RequestMeta
-from app.core.domain.event_bus import EventBus
-from app.core.domain.units_of_work import InTransactionType
-from app.core.exceptions import BusinessBaseException
-from app.core.utils.schemas import PageResult
 from app.collaboration.application.common.decorators import (
     requires_permission,
     requires_session,
@@ -65,6 +60,11 @@ from app.collaboration.domain.group_resource_transfer.repositories import (
 )
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.core.application.dto import RequestMeta
+from app.core.domain.event_bus import EventBus
+from app.core.domain.units_of_work import InTransactionType
+from app.core.exceptions import BusinessBaseException
+from app.core.utils.schemas import PageResult
 
 
 class GroupApplicationService:

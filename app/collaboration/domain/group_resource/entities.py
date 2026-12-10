@@ -3,11 +3,11 @@ from uuid import UUID
 
 from pydantic import field_validator
 
-from app.core.domain.entities import AuditableEntity
 from app.collaboration.domain.group_resource.exceptions import (
     InvalidGroupResourceException,
 )
 from app.collaboration.domain.shared.value_objects import GroupId, GroupResourceId
+from app.core.domain.entities import AuditableEntity
 
 MODULE_CODE_MAX_LENGTH = 64
 RESOURCE_TYPE_MAX_LENGTH = 64

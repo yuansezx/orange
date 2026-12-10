@@ -1,9 +1,9 @@
 from abc import abstractmethod
 from uuid import UUID
 
-from app.core.domain.repositories import BaseRepository
 from app.collaboration.domain.group_member.entities import GroupMember
 from app.collaboration.domain.shared.value_objects import GroupId, GroupMemberId
+from app.core.domain.repositories import BaseRepository
 
 
 class GroupMemberRepository(BaseRepository[GroupMemberId, GroupMember]):

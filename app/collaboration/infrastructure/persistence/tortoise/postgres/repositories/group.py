@@ -3,13 +3,13 @@ from uuid import UUID
 
 from tortoise.expressions import Q
 
-from app.core.utils.schemas import PageResult
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupSortFieldEnum
 from app.collaboration.domain.group.repositories import GroupRepository, SearchGroup
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, SortOrderEnum
 from app.collaboration.domain.shared.value_objects import GroupId
 from app.collaboration.infrastructure.persistence.tortoise.postgres.models import GroupModel
+from app.core.utils.schemas import PageResult
 
 _SORT_COLUMNS = {
     GroupSortFieldEnum.NAME: 'name',
@@ -36,20 +36,20 @@ def to_domain(m: GroupModel) -> Group:
 
 
 def to_model_fields(g: Group) -> dict:
-    return dict(
-        id=g.id.value,
-        name=g.name,
-        description=g.description,
-        owner_kind=g.owner_kind,
-        owner_id=g.owner_id,
-        status=g.status,
-        created_at=g.created_at,
-        created_by=g.created_by,
-        updated_at=g.updated_at,
-        updated_by=g.updated_by,
-        deleted_at=g.deleted_at,
-        deleted_by=g.deleted_by,
-    )
+    return {
+        'id': g.id.value,
+        'name': g.name,
+        'description': g.description,
+        'owner_kind': g.owner_kind,
+        'owner_id': g.owner_id,
+        'status': g.status,
+        'created_at': g.created_at,
+        'created_by': g.created_by,
+        'updated_at': g.updated_at,
+        'updated_by': g.updated_by,
+        'deleted_at': g.deleted_at,
+        'deleted_by': g.deleted_by,
+    }
 
 
 class GroupRepositoryTortoiseImpl(GroupRepository):

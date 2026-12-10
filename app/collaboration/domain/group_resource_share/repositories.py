@@ -1,7 +1,6 @@
 from abc import abstractmethod
 from uuid import UUID
 
-from app.core.domain.repositories import BaseRepository
 from app.collaboration.domain.group_resource_share.entities import GroupResourceShare
 from app.collaboration.domain.group_resource_share.enums import (
     ResourceShareTargetKindEnum,
@@ -10,6 +9,7 @@ from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupResourceShareId,
 )
+from app.core.domain.repositories import BaseRepository
 
 
 class GroupResourceShareRepository(

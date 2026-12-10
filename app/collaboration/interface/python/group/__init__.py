@@ -21,8 +21,8 @@ from app.collaboration.interface.python.group.schemas import (
 
 __all__ = [
     'GroupDissolvedCallback',
-    'GroupRestoredCallback',
     'GroupRefResp',
+    'GroupRestoredCallback',
     'GroupRoleItemResp',
     'GroupRoleResp',
     'GroupScopeResp',

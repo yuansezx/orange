@@ -1,13 +1,13 @@
 """GroupRelation 仓储的 tortoise 实现。"""
 from tortoise.exceptions import IntegrityError
 
-from app.core.exceptions import UniqueConstraintException
 from app.collaboration.domain.group_relation.entities import GroupRelation
 from app.collaboration.domain.group_relation.repositories import GroupRelationRepository
 from app.collaboration.domain.shared.value_objects import GroupId, GroupRelationId
 from app.collaboration.infrastructure.persistence.tortoise.postgres.models import (
     GroupRelationModel,
 )
+from app.core.exceptions import UniqueConstraintException
 
 
 def to_domain(m: GroupRelationModel) -> GroupRelation:
@@ -26,18 +26,18 @@ def to_domain(m: GroupRelationModel) -> GroupRelation:
 
 
 def to_model_fields(relation: GroupRelation) -> dict:
-    return dict(
-        id=relation.id.value,
-        source_group_id=relation.source_group_id.value,
-        target_group_id=relation.target_group_id.value,
-        role=relation.role,
-        created_at=relation.created_at,
-        created_by=relation.created_by,
-        updated_at=relation.updated_at,
-        updated_by=relation.updated_by,
-        deleted_at=relation.deleted_at,
-        deleted_by=relation.deleted_by,
-    )
+    return {
+        'id': relation.id.value,
+        'source_group_id': relation.source_group_id.value,
+        'target_group_id': relation.target_group_id.value,
+        'role': relation.role,
+        'created_at': relation.created_at,
+        'created_by': relation.created_by,
+        'updated_at': relation.updated_at,
+        'updated_by': relation.updated_by,
+        'deleted_at': relation.deleted_at,
+        'deleted_by': relation.deleted_by,
+    }
 
 
 class GroupRelationRepositoryTortoiseImpl(GroupRelationRepository):

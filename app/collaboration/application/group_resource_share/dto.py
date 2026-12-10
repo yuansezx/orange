@@ -3,13 +3,13 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.core.application.dto import RequestMeta
 from app.collaboration.application.common.dto import OperatorIn
 from app.collaboration.domain.group_resource_share.entities import GroupResourceShare
 from app.collaboration.domain.group_resource_share.enums import (
     ResourceShareTargetKindEnum,
 )
 from app.collaboration.domain.shared.value_objects import GroupResourceShareId
+from app.core.application.dto import RequestMeta
 
 
 class ShareGroupResourceIn(BaseModel):

@@ -1,10 +1,10 @@
 from abc import abstractmethod
 from uuid import UUID
 
-from app.core.domain.repositories import BaseRepository
-from app.core.utils.schemas import PageResult
 from app.collaboration.domain.group_resource.entities import GroupResource
 from app.collaboration.domain.shared.value_objects import GroupId, GroupResourceId
+from app.core.domain.repositories import BaseRepository
+from app.core.utils.schemas import PageResult
 
 
 class GroupResourceRepository(BaseRepository[GroupResourceId, GroupResource]):

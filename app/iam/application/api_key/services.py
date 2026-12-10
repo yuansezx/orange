@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, UTC
+from datetime import UTC, datetime, timedelta
 
 from loguru import logger
 
@@ -80,8 +80,8 @@ class ApiKeyAuthenticationService:
             raise InvalidTokenException('无效令牌')
         try:
             api_key_token = ApiKeyToken(token)
-        except InvalidApiKeyTokenException:
-            raise InvalidTokenException('无效令牌')
+        except InvalidApiKeyTokenException as exc:
+            raise InvalidTokenException('无效令牌') from exc
 
         key = await self.api_key_repo.get_by_token_hash(api_key_token.digest)
         now = datetime.now(UTC)

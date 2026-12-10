@@ -3,13 +3,13 @@ from uuid import UUID
 
 from tortoise.exceptions import IntegrityError
 
-from app.core.exceptions import UniqueConstraintException
 from app.collaboration.domain.group_member.entities import GroupMember
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
 from app.collaboration.domain.shared.value_objects import GroupId, GroupMemberId
 from app.collaboration.infrastructure.persistence.tortoise.postgres.models import (
     GroupMemberModel,
 )
+from app.core.exceptions import UniqueConstraintException
 
 
 def to_domain(m: GroupMemberModel) -> GroupMember:
@@ -28,18 +28,18 @@ def to_domain(m: GroupMemberModel) -> GroupMember:
 
 
 def to_model_fields(member: GroupMember) -> dict:
-    return dict(
-        id=member.id.value,
-        group_id=member.group_id.value,
-        user_id=member.user_id,
-        role=member.role,
-        created_at=member.created_at,
-        created_by=member.created_by,
-        updated_at=member.updated_at,
-        updated_by=member.updated_by,
-        deleted_at=member.deleted_at,
-        deleted_by=member.deleted_by,
-    )
+    return {
+        'id': member.id.value,
+        'group_id': member.group_id.value,
+        'user_id': member.user_id,
+        'role': member.role,
+        'created_at': member.created_at,
+        'created_by': member.created_by,
+        'updated_at': member.updated_at,
+        'updated_by': member.updated_by,
+        'deleted_at': member.deleted_at,
+        'deleted_by': member.deleted_by,
+    }
 
 
 class GroupMemberRepositoryTortoiseImpl(GroupMemberRepository):

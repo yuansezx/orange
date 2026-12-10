@@ -3,7 +3,6 @@ from uuid import UUID
 
 from tortoise.exceptions import IntegrityError
 
-from app.core.exceptions import UniqueConstraintException
 from app.collaboration.domain.group_resource_share.entities import GroupResourceShare
 from app.collaboration.domain.group_resource_share.enums import (
     ResourceShareTargetKindEnum,
@@ -18,6 +17,7 @@ from app.collaboration.domain.shared.value_objects import (
 from app.collaboration.infrastructure.persistence.tortoise.postgres.models import (
     GroupResourceShareModel,
 )
+from app.core.exceptions import UniqueConstraintException
 
 
 def to_domain(m: GroupResourceShareModel) -> GroupResourceShare:
@@ -38,20 +38,20 @@ def to_domain(m: GroupResourceShareModel) -> GroupResourceShare:
 
 
 def to_model_fields(share: GroupResourceShare) -> dict:
-    return dict(
-        id=share.id.value,
-        module_code=share.module_code,
-        resource_type=share.resource_type,
-        resource_id=share.resource_id,
-        target_kind=share.target_kind,
-        target_id=share.target_id,
-        created_at=share.created_at,
-        created_by=share.created_by,
-        updated_at=share.updated_at,
-        updated_by=share.updated_by,
-        deleted_at=share.deleted_at,
-        deleted_by=share.deleted_by,
-    )
+    return {
+        'id': share.id.value,
+        'module_code': share.module_code,
+        'resource_type': share.resource_type,
+        'resource_id': share.resource_id,
+        'target_kind': share.target_kind,
+        'target_id': share.target_id,
+        'created_at': share.created_at,
+        'created_by': share.created_by,
+        'updated_at': share.updated_at,
+        'updated_by': share.updated_by,
+        'deleted_at': share.deleted_at,
+        'deleted_by': share.deleted_by,
+    }
 
 
 class GroupResourceShareRepositoryTortoiseImpl(GroupResourceShareRepository):

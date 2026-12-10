@@ -1,11 +1,11 @@
 """认证防腐适配器：iam 的 token → 用户视图 → collaboration 本地 CurrentUser。"""
-from app.core.exceptions import BusinessBaseException
 from app.collaboration.application.common.dto import AuthContext, CurrentUser
 from app.collaboration.application.common.enums import AuthMethodEnum, UserTypeEnum
 from app.collaboration.application.common.exceptions import (
     CollaborationUnauthenticatedException,
 )
 from app.collaboration.application.common.ports import AuthenticationPort
+from app.core.exceptions import BusinessBaseException
 from app.iam.interface.python import get_current_user as iam_get_current_user
 
 

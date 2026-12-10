@@ -5,8 +5,6 @@
 - 多个事件最终都会收敛到当前 DB 状态。
 异常向上抛给 relay，触发 at-least-once 重试。
 """
-from app.core.domain.event_bus import EventHandler
-from app.core.domain.events import BaseEvent
 from app.collaboration.application.common.ports import GroupAuthzPort
 from app.collaboration.domain.group.events import (
     GroupDissolved,
@@ -36,6 +34,8 @@ from app.collaboration.domain.group_resource_share.repositories import (
     GroupResourceShareRepository,
 )
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.core.domain.event_bus import EventHandler
+from app.core.domain.events import BaseEvent
 
 GROUP_AUTHZ_EVENTS: tuple[type[BaseEvent], ...] = (
     GroupOwnerChanged,

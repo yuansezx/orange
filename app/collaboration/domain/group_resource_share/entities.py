@@ -1,11 +1,11 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from app.core.domain.entities import AuditableEntity
 from app.collaboration.domain.group_resource_share.enums import (
     ResourceShareTargetKindEnum,
 )
 from app.collaboration.domain.shared.value_objects import GroupResourceShareId
+from app.core.domain.entities import AuditableEntity
 
 
 def _now() -> datetime:

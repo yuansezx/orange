@@ -3,7 +3,6 @@ from uuid import UUID
 
 from pydantic import model_validator
 
-from app.core.domain.entities import AuditableEntity
 from app.collaboration.domain.group_relation_request.enums import (
     GroupRelationRequestDirectionEnum,
     GroupRelationRequestStatusEnum,
@@ -17,6 +16,7 @@ from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupRelationRequestId,
 )
+from app.core.domain.entities import AuditableEntity
 
 
 def _now() -> datetime:

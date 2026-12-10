@@ -3,7 +3,6 @@ from uuid import UUID
 
 from pydantic import field_validator, model_validator
 
-from app.core.domain.entities import AuditableEntity
 from app.collaboration.domain.group.exceptions import (
     GroupOwnerCycleException,
     InvalidGroupNameException,
@@ -11,6 +10,7 @@ from app.collaboration.domain.group.exceptions import (
 )
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupStatusEnum
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.core.domain.entities import AuditableEntity
 
 GROUP_NAME_MAX_LENGTH = 64
 

@@ -1,8 +1,8 @@
 from abc import abstractmethod
 
-from app.core.domain.repositories import BaseRepository
 from app.collaboration.domain.group_relation.entities import GroupRelation
 from app.collaboration.domain.shared.value_objects import GroupId, GroupRelationId
+from app.core.domain.repositories import BaseRepository
 
 
 class GroupRelationRepository(BaseRepository[GroupRelationId, GroupRelation]):

@@ -1,5 +1,5 @@
 """ApiKey 的 tortoise 仓储实现（含 领域 ↔ 表 映射）。"""
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from tortoise.expressions import Q
 
@@ -38,27 +38,27 @@ def to_domain(m: ApiKeyModel) -> ApiKey:
 
 def to_model_fields(k: ApiKey) -> dict:
     """领域实体 → 表模型字段字典（必须覆盖所有列）。"""
-    return dict(
-        id=k.id.value,
-        user_id=k.user_id.value,
-        name=k.name,
-        token_hash=k.token_hash,
-        token_masked=k.token_masked,
-        scopes=sorted(k.scopes),
-        data_scope_kind=k.data_scope_kind,
-        data_scope_dept_ids=[d.value for d in k.data_scope_dept_ids],
-        status=k.status,
-        expires_at=k.expires_at,
-        revoked_at=k.revoked_at,
-        revoked_by=k.revoked_by.value if k.revoked_by else None,
-        last_used_at=k.last_used_at,
-        created_at=k.created_at,
-        created_by=k.created_by.value,
-        updated_at=k.updated_at,
-        updated_by=k.updated_by.value if k.updated_by else None,
-        deleted_at=k.deleted_at,
-        deleted_by=k.deleted_by.value if k.deleted_by else None,
-    )
+    return {
+        'id': k.id.value,
+        'user_id': k.user_id.value,
+        'name': k.name,
+        'token_hash': k.token_hash,
+        'token_masked': k.token_masked,
+        'scopes': sorted(k.scopes),
+        'data_scope_kind': k.data_scope_kind,
+        'data_scope_dept_ids': [d.value for d in k.data_scope_dept_ids],
+        'status': k.status,
+        'expires_at': k.expires_at,
+        'revoked_at': k.revoked_at,
+        'revoked_by': k.revoked_by.value if k.revoked_by else None,
+        'last_used_at': k.last_used_at,
+        'created_at': k.created_at,
+        'created_by': k.created_by.value,
+        'updated_at': k.updated_at,
+        'updated_by': k.updated_by.value if k.updated_by else None,
+        'deleted_at': k.deleted_at,
+        'deleted_by': k.deleted_by.value if k.deleted_by else None,
+    }
 
 
 class ApiKeyRepositoryTortoiseImpl(ApiKeyRepository):

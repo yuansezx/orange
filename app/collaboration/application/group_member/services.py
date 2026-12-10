@@ -2,10 +2,6 @@
 from typing import Any
 from uuid import UUID
 
-from app.core.application.dto import RequestMeta
-from app.core.domain.event_bus import EventBus
-from app.core.domain.units_of_work import InTransactionType
-from app.core.exceptions import UniqueConstraintException
 from app.collaboration.application.common.decorators import requires_permission
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.ports import AuditLogWriterPort
@@ -33,6 +29,10 @@ from app.collaboration.domain.group_member.events import GroupMemberChanged
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
 from app.collaboration.domain.shared.enums import GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.core.application.dto import RequestMeta
+from app.core.domain.event_bus import EventBus
+from app.core.domain.units_of_work import InTransactionType
+from app.core.exceptions import UniqueConstraintException
 
 
 class GroupMemberApplicationService:

@@ -7,7 +7,6 @@ import asyncio
 from app.core import init_logger
 from app.core.infrastructure.persistence import run_persistence_migrations
 
-
 if __name__ == '__main__':
     init_logger()
     asyncio.run(run_persistence_migrations())

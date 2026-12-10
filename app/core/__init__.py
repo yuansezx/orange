@@ -5,19 +5,20 @@ from loguru import logger
 
 from app.core.infrastructure import background
 from app.core.infrastructure.authz import start_authz, stop_authz
+from app.core.infrastructure.cache import start_cache, stop_cache
 from app.core.infrastructure.event_bus_impl import EventBusImpl
 from app.core.infrastructure.event_outbox_cleanup import EventOutboxCleanupWorker
 from app.core.infrastructure.event_relay import EventRelay, LocalEventTransport
+
+# get_log_archive_controller / trigger_log_archive 是对其他模块的再导出（冗余别名声明）
 from app.core.infrastructure.log_archive import (
     build_log_archive,
-    get_log_archive_controller,
-    trigger_log_archive,
+    get_log_archive_controller as get_log_archive_controller,
+    trigger_log_archive as trigger_log_archive,
 )
-from app.core.infrastructure.cache import start_cache, stop_cache
 from app.core.infrastructure.object_storage import start_object_storage, stop_object_storage
 from app.core.infrastructure.persistence import start_persistence, stop_persistence
 from app.core.infrastructure.settings import CORE_SETTINGS
-
 
 # 活跃日志文件名：loguru 正在写、归档任务不能碰的文件
 APP_LOG = 'app.log'

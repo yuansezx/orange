@@ -1,6 +1,5 @@
 from enum import Enum
 
-
 # ==================== 技术中立异常 ====================
 
 class InfrastructureBaseException(Exception):

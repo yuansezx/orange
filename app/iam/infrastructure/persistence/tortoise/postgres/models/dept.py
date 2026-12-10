@@ -1,7 +1,6 @@
 from future_uuid import uuid7
 from tortoise import fields
-from tortoise.contrib.postgres import fields as postgres_fields
-from tortoise.contrib.postgres import indexes as postgres_indexes
+from tortoise.contrib.postgres import fields as postgres_fields, indexes as postgres_indexes
 
 from app.core.infrastructure.persistence.tortoise.models import AuditableModel
 from app.iam.domain.shared.enums import StatusEnum
@@ -31,4 +30,4 @@ class DeptModel(AuditableModel):
         # PG 里 NULL 互不相等，(parent_id, name) 唯一索引**拦不住根部门重名**——那一层靠应用层。
         unique_together = (('parent_id', 'name'),)
         # parent_id 的前缀已被上面的复合索引覆盖，不再单列
-        indexes = [postgres_indexes.GinIndex(fields=('ancestors',))]
+        indexes = (postgres_indexes.GinIndex(fields=('ancestors',)),)

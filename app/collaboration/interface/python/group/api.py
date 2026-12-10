@@ -3,12 +3,10 @@
 判定原语（can / can_resource / list_allowed）与展示辅助（scope / role / participants）
 都经 collaboration 的 `GroupAuthzPort` 访问引擎；跨模块不暴露引擎对象 / schema / tuple。
 """
-from typing import Awaitable, Callable, cast
+from collections.abc import Awaitable, Callable
+from typing import cast
 from uuid import UUID
 
-from app.core import get_event_bus
-from app.core.domain.event_bus import EventHandler
-from app.core.domain.events import BaseEvent
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
 from app.collaboration.domain.group.events import GroupDissolved, GroupRestored
 from app.collaboration.domain.group_resource.enums import ResourcePermissionEnum
@@ -25,6 +23,9 @@ from app.collaboration.interface.python.group.schemas import (
     GroupRoleResp,
     GroupScopeResp,
 )
+from app.core import get_event_bus
+from app.core.domain.event_bus import EventHandler
+from app.core.domain.events import BaseEvent
 
 
 async def get_group_refs(group_ids: list[UUID]) -> list[GroupRefResp]:

@@ -10,7 +10,10 @@ from app.iam.domain.resource.entities import Permission, Resource
 from app.iam.domain.resource.repositories import ResourceRepository
 from app.iam.domain.shared.enums import StatusEnum
 from app.iam.domain.shared.value_objects import PermissionId, ResourceId, UserId
-from app.iam.infrastructure.persistence.tortoise.postgres.models import PermissionModel, ResourceModel
+from app.iam.infrastructure.persistence.tortoise.postgres.models import (
+    PermissionModel,
+    ResourceModel,
+)
 
 
 def _permission_to_domain(m: PermissionModel) -> Permission:
@@ -33,22 +36,22 @@ def _permission_to_domain(m: PermissionModel) -> Permission:
 
 
 def _permission_fields(p: Permission) -> dict:
-    return dict(
-        id=p.id.value,
-        resource_id=p.resource_id.value,
-        action=p.action,
-        name=p.name,
-        description=p.description,
-        status=p.status,
-        permission_type=p.permission_type,
-        surface=p.surface,
-        created_at=p.created_at,
-        created_by=p.created_by.value,
-        updated_at=p.updated_at,
-        updated_by=p.updated_by.value if p.updated_by else None,
-        deleted_at=p.deleted_at,
-        deleted_by=p.deleted_by.value if p.deleted_by else None,
-    )
+    return {
+        'id': p.id.value,
+        'resource_id': p.resource_id.value,
+        'action': p.action,
+        'name': p.name,
+        'description': p.description,
+        'status': p.status,
+        'permission_type': p.permission_type,
+        'surface': p.surface,
+        'created_at': p.created_at,
+        'created_by': p.created_by.value,
+        'updated_at': p.updated_at,
+        'updated_by': p.updated_by.value if p.updated_by else None,
+        'deleted_at': p.deleted_at,
+        'deleted_by': p.deleted_by.value if p.deleted_by else None,
+    }
 
 
 def to_domain(m: ResourceModel, permissions: list[Permission]) -> Resource:
@@ -72,21 +75,21 @@ def to_domain(m: ResourceModel, permissions: list[Permission]) -> Resource:
 
 def to_model_fields(r: Resource) -> dict:
     """领域实体 → 表模型字段字典（只覆盖 `iam_resource` 的列；权限集合另行落库）。"""
-    return dict(
-        id=r.id.value,
-        module=r.module,
-        code=r.code,
-        name=r.name,
-        description=r.description,
-        status=r.status,
-        resource_type=r.resource_type,
-        created_at=r.created_at,
-        created_by=r.created_by.value,
-        updated_at=r.updated_at,
-        updated_by=r.updated_by.value if r.updated_by else None,
-        deleted_at=r.deleted_at,
-        deleted_by=r.deleted_by.value if r.deleted_by else None,
-    )
+    return {
+        'id': r.id.value,
+        'module': r.module,
+        'code': r.code,
+        'name': r.name,
+        'description': r.description,
+        'status': r.status,
+        'resource_type': r.resource_type,
+        'created_at': r.created_at,
+        'created_by': r.created_by.value,
+        'updated_at': r.updated_at,
+        'updated_by': r.updated_by.value if r.updated_by else None,
+        'deleted_at': r.deleted_at,
+        'deleted_by': r.deleted_by.value if r.deleted_by else None,
+    }
 
 
 async def _load_permissions(resource_ids: list,

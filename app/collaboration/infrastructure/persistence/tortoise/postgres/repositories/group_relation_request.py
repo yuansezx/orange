@@ -48,27 +48,27 @@ def to_domain(m: GroupRelationRequestModel) -> GroupRelationRequest:
 
 
 def to_model_fields(request: GroupRelationRequest) -> dict:
-    return dict(
-        id=request.id.value,
-        source_group_id=request.source_group_id.value,
-        target_group_id=request.target_group_id.value,
-        direction=request.direction,
-        proposed_role=request.proposed_role,
-        description=request.description,
-        status=request.status,
-        return_reason=request.return_reason,
-        returned_at=request.returned_at,
-        returned_by=request.returned_by,
-        invalid_reason=request.invalid_reason,
-        resolved_at=request.resolved_at,
-        resolved_by=request.resolved_by,
-        created_at=request.created_at,
-        created_by=request.created_by,
-        updated_at=request.updated_at,
-        updated_by=request.updated_by,
-        deleted_at=request.deleted_at,
-        deleted_by=request.deleted_by,
-    )
+    return {
+        'id': request.id.value,
+        'source_group_id': request.source_group_id.value,
+        'target_group_id': request.target_group_id.value,
+        'direction': request.direction,
+        'proposed_role': request.proposed_role,
+        'description': request.description,
+        'status': request.status,
+        'return_reason': request.return_reason,
+        'returned_at': request.returned_at,
+        'returned_by': request.returned_by,
+        'invalid_reason': request.invalid_reason,
+        'resolved_at': request.resolved_at,
+        'resolved_by': request.resolved_by,
+        'created_at': request.created_at,
+        'created_by': request.created_by,
+        'updated_at': request.updated_at,
+        'updated_by': request.updated_by,
+        'deleted_at': request.deleted_at,
+        'deleted_by': request.deleted_by,
+    }
 
 
 class GroupRelationRequestRepositoryTortoiseImpl(GroupRelationRequestRepository):

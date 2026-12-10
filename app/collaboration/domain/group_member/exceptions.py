@@ -1,5 +1,5 @@
-from app.core.exceptions import ErrorKindEnum
 from app.collaboration.domain.shared.exceptions import CollaborationBusinessBaseException
+from app.core.exceptions import ErrorKindEnum
 
 
 class InvalidGroupMemberRoleException(CollaborationBusinessBaseException):

@@ -3,8 +3,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 
-from app.core.application.dto import RequestMeta
-from app.core.interface.http.dependencies import get_request_meta
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.group_member.dto import ChangeGroupMemberRoleIn
 from app.collaboration.application.group_member.services import (
@@ -19,6 +17,8 @@ from app.collaboration.interface.http.group_member.schemas import (
     GroupMemberListResp,
     GroupMemberResp,
 )
+from app.core.application.dto import RequestMeta
+from app.core.interface.http.dependencies import get_request_meta
 
 group_member_router = APIRouter(prefix='/groups', tags=['协作组成员'])
 

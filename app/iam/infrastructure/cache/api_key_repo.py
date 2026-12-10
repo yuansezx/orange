@@ -7,7 +7,7 @@
 装载时机而暂由本层承担（轻量业务逻辑泄露），待有更好实现或需求变化时迁出。
 不缓存按 key 派生的 CurrentUser——那是用户快照，按 user_id 单独缓存。
 """
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from loguru import logger
 from redis.asyncio import Redis

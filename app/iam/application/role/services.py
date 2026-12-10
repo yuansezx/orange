@@ -1,4 +1,4 @@
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from loguru import logger
 
@@ -380,7 +380,7 @@ class RoleApplicationService:
         roles = page.data or []
         audits = await self.audit_service.build_many(roles)
         items: list[RoleListItemOut] = []
-        for role, audit in zip(roles, audits):
+        for role, audit in zip(roles, audits, strict=True):
             fields = {**_to_out(role).model_dump(), **audit.model_dump()}
             items.append(RoleListItemOut(**fields))
         return PageResult(page=page.page, page_size=page.page_size, total=page.total, data=items)

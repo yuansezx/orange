@@ -1,11 +1,11 @@
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from pydantic import Field, field_validator
 
 from app.core.domain.entities import AuditableEntity
 from app.iam.domain.dept.exceptions import DeptCycleException, InvalidDeptNameException
 from app.iam.domain.shared.enums import StatusEnum
-from app.iam.domain.shared.value_objects import Email, Phone, DeptId, UserId
+from app.iam.domain.shared.value_objects import DeptId, Email, Phone, UserId
 
 DEPT_NAME_MAX_LENGTH = 64
 

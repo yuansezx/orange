@@ -3,8 +3,6 @@ from uuid import UUID
 
 from loguru import logger
 
-from app.core import get_event_bus
-from app.core.infrastructure import persistence
 from app.collaboration.application.common.event_handlers import GROUP_AUTHZ_EVENTS
 from app.collaboration.domain.group_resource_transfer.events import (
     GroupResourceTransferApproved,
@@ -14,6 +12,8 @@ from app.collaboration.interface.dependences import (
     get_group_authz_projection_handler,
     get_user_cleanup_service,
 )
+from app.core import get_event_bus
+from app.core.infrastructure import persistence
 from app.iam.interface.python import (
     PermissionSurfaceEnum,
     RegisterPermissionReq,

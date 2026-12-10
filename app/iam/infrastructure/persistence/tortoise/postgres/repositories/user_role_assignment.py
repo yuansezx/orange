@@ -23,18 +23,18 @@ def to_domain(m: UserRoleAssignmentModel) -> UserRoleAssignment:
 
 def to_model_fields(a: UserRoleAssignment) -> dict:
     """领域实体 → 表模型字段字典（必须覆盖所有列）。"""
-    return dict(
-        id=a.id.value,
-        user_id=a.user_id.value,
-        role_id=a.role_id.value,
-        status=a.status,
-        created_at=a.created_at,
-        created_by=a.created_by.value,
-        updated_at=a.updated_at,
-        updated_by=a.updated_by.value if a.updated_by else None,
-        deleted_at=a.deleted_at,
-        deleted_by=a.deleted_by.value if a.deleted_by else None,
-    )
+    return {
+        'id': a.id.value,
+        'user_id': a.user_id.value,
+        'role_id': a.role_id.value,
+        'status': a.status,
+        'created_at': a.created_at,
+        'created_by': a.created_by.value,
+        'updated_at': a.updated_at,
+        'updated_by': a.updated_by.value if a.updated_by else None,
+        'deleted_at': a.deleted_at,
+        'deleted_by': a.deleted_by.value if a.deleted_by else None,
+    }
 
 
 class UserRoleRepositoryTortoiseImpl(UserRoleRepository):

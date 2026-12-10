@@ -2,7 +2,8 @@
 
 跨模块只传裸 UUID（事件类型与值对象不跨模块）。
 """
-from typing import Awaitable, Callable, cast
+from collections.abc import Awaitable, Callable
+from typing import cast
 from uuid import UUID
 
 from app.core import get_event_bus

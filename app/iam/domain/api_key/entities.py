@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from pydantic import field_validator, model_validator
 

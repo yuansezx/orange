@@ -3,9 +3,6 @@
 方言实现经 `persistence.module_infra(模块, 子模块)` 取；adapter 延迟导入，
 避免 iam / monitor 公开 API 与模块组合根形成模块级循环。
 """
-from app.core import get_event_bus
-from app.core.domain.units_of_work import InTransactionType
-from app.core.infrastructure import persistence
 from app.collaboration.application.common.event_handlers import (
     GroupAuthzProjectionHandler,
 )
@@ -59,6 +56,9 @@ from app.collaboration.domain.group_resource_transfer.repositories import (
     GroupResourceTransferRepository,
 )
 from app.collaboration.infrastructure.settings import COLLABORATION_SETTINGS
+from app.core import get_event_bus
+from app.core.domain.units_of_work import InTransactionType
+from app.core.infrastructure import persistence
 
 _repos = persistence.module_infra('collaboration', 'repositories')
 

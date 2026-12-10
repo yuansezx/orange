@@ -3,13 +3,13 @@ from uuid import UUID
 
 from tortoise.functions import Count
 
-from app.core.utils.schemas import PageResult
 from app.collaboration.domain.group_resource.entities import GroupResource
 from app.collaboration.domain.group_resource.repositories import GroupResourceRepository
 from app.collaboration.domain.shared.value_objects import GroupId, GroupResourceId
 from app.collaboration.infrastructure.persistence.tortoise.postgres.models import (
     GroupResourceModel,
 )
+from app.core.utils.schemas import PageResult
 
 
 def to_domain(m: GroupResourceModel) -> GroupResource:
@@ -30,20 +30,20 @@ def to_domain(m: GroupResourceModel) -> GroupResource:
 
 
 def to_model_fields(resource: GroupResource) -> dict:
-    return dict(
-        id=resource.id.value,
-        group_id=resource.group_id.value,
-        module_code=resource.module_code,
-        resource_type=resource.resource_type,
-        resource_id=resource.resource_id,
-        resource_created_at=resource.resource_created_at,
-        created_at=resource.created_at,
-        created_by=resource.created_by,
-        updated_at=resource.updated_at,
-        updated_by=resource.updated_by,
-        deleted_at=resource.deleted_at,
-        deleted_by=resource.deleted_by,
-    )
+    return {
+        'id': resource.id.value,
+        'group_id': resource.group_id.value,
+        'module_code': resource.module_code,
+        'resource_type': resource.resource_type,
+        'resource_id': resource.resource_id,
+        'resource_created_at': resource.resource_created_at,
+        'created_at': resource.created_at,
+        'created_by': resource.created_by,
+        'updated_at': resource.updated_at,
+        'updated_by': resource.updated_by,
+        'deleted_at': resource.deleted_at,
+        'deleted_by': resource.deleted_by,
+    }
 
 
 class GroupResourceRepositoryTortoiseImpl(GroupResourceRepository):

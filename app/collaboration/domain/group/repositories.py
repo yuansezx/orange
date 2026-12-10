@@ -3,8 +3,6 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.core.domain.repositories import BaseRepository
-from app.core.utils.schemas import PageResult
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupSortFieldEnum
 from app.collaboration.domain.shared.enums import (
@@ -13,6 +11,8 @@ from app.collaboration.domain.shared.enums import (
     SortOrderEnum,
 )
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.core.domain.repositories import BaseRepository
+from app.core.utils.schemas import PageResult
 
 
 class SearchGroup(BaseModel):

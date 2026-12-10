@@ -1,10 +1,10 @@
 from future_uuid import uuid7
 from tortoise import fields
 
-from app.core.infrastructure.persistence.tortoise.models import AuditableModel
 from app.collaboration.domain.group_resource_transfer.enums import (
     GroupResourceTransferStatusEnum,
 )
+from app.core.infrastructure.persistence.tortoise.models import AuditableModel
 
 
 class GroupResourceTransferModel(AuditableModel):

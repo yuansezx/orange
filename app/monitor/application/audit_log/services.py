@@ -1,9 +1,9 @@
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from app.core.utils.schemas import PageResult
+from app.monitor.application.audit_log.dto import AuditLogIn, AuditLogOut, GetAuditLogsIn
 from app.monitor.application.common.decorators import requires_permission
 from app.monitor.application.common.dto import CurrentUser
-from app.monitor.application.audit_log.dto import AuditLogIn, AuditLogOut, GetAuditLogsIn
 from app.monitor.domain.audit_log.entities import AuditLog
 from app.monitor.domain.audit_log.repositories import AuditLogRepository
 from app.monitor.domain.shared.value_objects import AuditLogId
@@ -75,21 +75,21 @@ class AuditLogApplicationService:
     @requires_permission('monitor:audit_log:read')
     async def get_page(self, data: GetAuditLogsIn,
                        current_user: CurrentUser) -> PageResult[AuditLogOut]:
-        filters = dict(
-            module=data.module,
-            resource=data.resource,
-            action=data.action,
-            operator_id=data.operator_id,
-            operator_username=data.operator_username,
-            target_type=data.target_type,
-            target_id=data.target_id,
-            auth_method=data.auth_method,
-            result=data.result,
-            request_id=data.request_id,
-            keyword=data.keyword,
-            occurred_from=data.occurred_from,
-            occurred_to=data.occurred_to,
-        )
+        filters = {
+            'module': data.module,
+            'resource': data.resource,
+            'action': data.action,
+            'operator_id': data.operator_id,
+            'operator_username': data.operator_username,
+            'target_type': data.target_type,
+            'target_id': data.target_id,
+            'auth_method': data.auth_method,
+            'result': data.result,
+            'request_id': data.request_id,
+            'keyword': data.keyword,
+            'occurred_from': data.occurred_from,
+            'occurred_to': data.occurred_to,
+        }
         total = await self.audit_log_repo.count(**filters)
         logs = await self.audit_log_repo.get_all(
             **filters,

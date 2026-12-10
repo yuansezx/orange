@@ -1,4 +1,4 @@
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
@@ -109,7 +109,7 @@ class DeptApplicationService:
             depts = [d for d in depts if filters.name in d.name]
         audits = await self.audit_service.build_many(depts)
         items: list[DeptListItemOut] = []
-        for dept, audit in zip(depts, audits):
+        for dept, audit in zip(depts, audits, strict=True):
             fields = {**_to_out(dept).model_dump(), **audit.model_dump()}
             items.append(DeptListItemOut(**fields))
         return items

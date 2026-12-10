@@ -5,7 +5,7 @@
 - 技术中立异常 / 未捕获异常 → 500，不向客户端泄露内部信息，日志带堆栈。
 统一错误体：``{"code": str, "message": str, "details": any}``。
 """
-from fastapi import status, Request
+from fastapi import Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -17,7 +17,6 @@ from app.core.exceptions import (
     ErrorKindEnum,
     InfrastructureBaseException,
 )
-
 
 _KIND_TO_STATUS: dict[ErrorKindEnum, int] = {
     ErrorKindEnum.VALIDATION: status.HTTP_400_BAD_REQUEST,

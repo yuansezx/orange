@@ -4,9 +4,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.core.application.dto import RequestMeta
-from app.core.interface.http.dependencies import get_request_meta
-from app.core.utils.schemas import PageResult
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.group.dto import TransferGroupOwnerIn, UpdateGroupIn
 from app.collaboration.application.group.services import GroupApplicationService
@@ -23,6 +20,9 @@ from app.collaboration.interface.http.group.schemas import (
     TransferGroupOwnerReq,
     UpdateGroupReq,
 )
+from app.core.application.dto import RequestMeta
+from app.core.interface.http.dependencies import get_request_meta
+from app.core.utils.schemas import PageResult
 
 group_router = APIRouter(prefix='/groups', tags=['协作组'])
 

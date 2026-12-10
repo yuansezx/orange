@@ -1,11 +1,11 @@
 from abc import abstractmethod
 
-from app.core.domain.repositories import BaseRepository
 from app.collaboration.domain.group_relation_request.entities import GroupRelationRequest
 from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupRelationRequestId,
 )
+from app.core.domain.repositories import BaseRepository
 
 
 class GroupRelationRequestRepository(BaseRepository[GroupRelationRequestId, GroupRelationRequest]):

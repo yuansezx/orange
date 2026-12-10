@@ -5,8 +5,8 @@
 """
 from app.collaboration.interface.python.group import (
     GroupDissolvedCallback,
-    GroupRestoredCallback,
     GroupRefResp,
+    GroupRestoredCallback,
     GroupRoleItemResp,
     GroupRoleResp,
     GroupScopeResp,
@@ -48,8 +48,8 @@ from app.collaboration.interface.python.group_resource import (
 __all__ = [
     'DecideResourceTransferReq',
     'GroupDissolvedCallback',
-    'GroupRestoredCallback',
     'GroupRefResp',
+    'GroupRestoredCallback',
     'GroupRoleItemResp',
     'GroupRoleResp',
     'GroupScopeResp',

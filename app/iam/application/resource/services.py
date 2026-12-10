@@ -1,5 +1,5 @@
-from datetime import datetime, UTC
 from collections.abc import Iterable
+from datetime import UTC, datetime
 
 from loguru import logger
 
@@ -540,7 +540,7 @@ class ResourceApplicationService:
         permission_audits = iter(await self.audit_service.build_many(permissions))
 
         items: list[ResourceOut] = []
-        for resource, audit in zip(resources, resource_audits):
+        for resource, audit in zip(resources, resource_audits, strict=True):
             items.append(_resource_out(resource, audit, (
                 _permission_out(resource, p, next(permission_audits))
                 for p in resource.permissions
@@ -564,7 +564,7 @@ class ResourceApplicationService:
         audits = await self.audit_service.build_many([p for _, p in rows])
 
         items: list[PermissionListItemOut] = []
-        for (resource, permission), audit in zip(rows, audits):
+        for (resource, permission), audit in zip(rows, audits, strict=True):
             out = _permission_out(resource, permission, audit)
             items.append(PermissionListItemOut(
                 **out.model_dump(),

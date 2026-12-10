@@ -26,7 +26,6 @@ from authzed.api.v1 import (
     ZedToken,
 )
 
-from app.core.infrastructure.authz import get_authz_client
 from app.collaboration.application.common.ports import GroupAuthzException, GroupAuthzPort
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
 from app.collaboration.domain.group_resource.enums import ResourcePermissionEnum
@@ -36,6 +35,7 @@ from app.collaboration.domain.shared.enums import (
     GroupRoleEnum,
     GroupVisibilityEnum,
 )
+from app.core.infrastructure.authz import get_authz_client
 
 _SCHEMA_PATH = Path(__file__).with_name('group_authz.zed')
 

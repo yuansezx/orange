@@ -17,7 +17,6 @@ from app.iam.infrastructure.persistence.tortoise.postgres.models import (
     RolePermissionModel,
 )
 
-
 _ROLE_SORT_COLUMNS = {
     RoleSortFieldEnum.CODE: 'code',
     RoleSortFieldEnum.NAME: 'name',
@@ -45,20 +44,20 @@ def to_domain(m: RoleModel) -> Role:
 
 def to_model_fields(r: Role) -> dict:
     """领域实体 → 表模型字段字典（只覆盖 iam_role 的列；关系集合另行落库）。"""
-    return dict(
-        id=r.id.value,
-        code=r.code,
-        name=r.name,
-        data_scope=r.data_scope,
-        status=r.status,
-        description=r.description,
-        created_at=r.created_at,
-        created_by=r.created_by.value,
-        updated_at=r.updated_at,
-        updated_by=r.updated_by.value if r.updated_by else None,
-        deleted_at=r.deleted_at,
-        deleted_by=r.deleted_by.value if r.deleted_by else None,
-    )
+    return {
+        'id': r.id.value,
+        'code': r.code,
+        'name': r.name,
+        'data_scope': r.data_scope,
+        'status': r.status,
+        'description': r.description,
+        'created_at': r.created_at,
+        'created_by': r.created_by.value,
+        'updated_at': r.updated_at,
+        'updated_by': r.updated_by.value if r.updated_by else None,
+        'deleted_at': r.deleted_at,
+        'deleted_by': r.deleted_by.value if r.deleted_by else None,
+    }
 
 
 def _assemble(m: RoleModel, perms: dict, depts: dict) -> Role:

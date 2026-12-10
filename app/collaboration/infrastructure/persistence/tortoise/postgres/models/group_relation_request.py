@@ -1,12 +1,12 @@
 from future_uuid import uuid7
 from tortoise import fields
 
-from app.core.infrastructure.persistence.tortoise.models import AuditableModel
 from app.collaboration.domain.group_relation_request.enums import (
     GroupRelationRequestDirectionEnum,
     GroupRelationRequestStatusEnum,
 )
 from app.collaboration.domain.shared.enums import GroupRelationRoleEnum
+from app.core.infrastructure.persistence.tortoise.models import AuditableModel
 
 
 class GroupRelationRequestModel(AuditableModel):

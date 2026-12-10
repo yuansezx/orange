@@ -22,14 +22,18 @@ from app.iam.application.api_key.services import (
     ApiKeyAuthenticationService,
 )
 from app.iam.application.authentication.services import AuthenticationApplicationService
+from app.iam.application.common.ports import AuditLogWriterPort
 from app.iam.application.common.queries import (
     EffectivePermissionQuery,
     PermissionExistsQuery,
     UsersAffectedByDeptChangeQuery,
     UsersAffectedByPermissionChangeQuery,
 )
-from app.iam.application.common.ports import AuditLogWriterPort
-from app.iam.application.common.services import AuditService, CurrentUserSnapshotService, DeptRefService
+from app.iam.application.common.services import (
+    AuditService,
+    CurrentUserSnapshotService,
+    DeptRefService,
+)
 from app.iam.application.current_user.ports import SessionManagerPort
 from app.iam.application.current_user.services import CurrentUserApplicationService
 from app.iam.application.dept.services import DeptApplicationService
@@ -38,13 +42,13 @@ from app.iam.application.role.services import RoleApplicationService
 from app.iam.application.user.ports import AvatarStoragePort
 from app.iam.application.user.services import UserApplicationService
 from app.iam.application.user_role_assignment.services import UserRoleApplicationService
-from app.iam.domain.shared.services import DataScopeService
 from app.iam.domain.api_key.repositories import ApiKeyRepository
 from app.iam.domain.current_user.repositories import CurrentUserRepository
 from app.iam.domain.dept.repositories import DeptRepository
 from app.iam.domain.dept.services import DeptAccessService
 from app.iam.domain.resource.repositories import ResourceRepository
 from app.iam.domain.role.repositories import RoleRepository
+from app.iam.domain.shared.services import DataScopeService
 from app.iam.domain.user.repositories import UserRepository
 from app.iam.domain.user.services import UserAccessService
 from app.iam.domain.user_role_assignment.repositories import UserRoleRepository

@@ -1,6 +1,5 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import TypeAlias
 
 
 class TransactionContext(ABC):
@@ -18,4 +17,4 @@ class TransactionContext(ABC):
     # async def rollback(self): ...
 
 
-InTransactionType: TypeAlias = (Callable[[], TransactionContext])
+type InTransactionType = Callable[[], TransactionContext]

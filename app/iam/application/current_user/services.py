@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, UTC
+from datetime import UTC, datetime, timedelta
 
 from loguru import logger
 
@@ -10,7 +10,6 @@ from app.iam.application.common.decorators import requires_permission
 from app.iam.application.common.exceptions import AuthenticationException, InvalidTokenException
 from app.iam.application.common.ports import AuditLogWriterPort
 from app.iam.application.common.services import CurrentUserSnapshotService
-from app.iam.application.user.exceptions import OldPasswordMismatchException
 from app.iam.application.current_user.dto import (
     ChangePasswordIn,
     LoginIn,
@@ -24,6 +23,7 @@ from app.iam.application.current_user.ports import (
     SessionMeta,
     SessionVerificationException,
 )
+from app.iam.application.user.exceptions import OldPasswordMismatchException
 from app.iam.domain.current_user.entities import AuthContext, CurrentUser
 from app.iam.domain.current_user.repositories import CurrentUserRepository
 from app.iam.domain.shared.enums import AuthMethodEnum, StatusEnum
@@ -93,8 +93,8 @@ class CurrentUserApplicationService:
     async def get_current_user(self, token: str) -> CurrentUser:
         try:
             session = await self.session_manager.authenticate(token)
-        except SessionVerificationException:
-            raise InvalidTokenException('无效令牌')
+        except SessionVerificationException as exc:
+            raise InvalidTokenException('无效令牌') from exc
         current_user = await self.current_user_snapshot.get_by_id(session.user_id)
         return current_user.model_copy(
             update={'auth': AuthContext(method=AuthMethodEnum.SESSION)})
@@ -102,8 +102,8 @@ class CurrentUserApplicationService:
     async def logout(self, token: str) -> None:
         try:
             session = await self.session_manager.authenticate(token)
-        except SessionVerificationException:
-            raise InvalidTokenException('无效令牌')
+        except SessionVerificationException as exc:
+            raise InvalidTokenException('无效令牌') from exc
         await self.session_manager.revoke(session.user_id, {session.session_id})
 
     async def logout_all(self, user_id: UserId) -> None:

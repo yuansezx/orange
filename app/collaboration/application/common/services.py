@@ -8,8 +8,6 @@ from uuid import UUID
 
 from loguru import logger
 
-from app.core.domain.event_bus import EventBus
-from app.core.domain.units_of_work import InTransactionType
 from app.collaboration.application.common.dto import (
     AuthContext,
     CurrentUser,
@@ -39,6 +37,8 @@ from app.collaboration.domain.group_resource_share.repositories import (
 )
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.core.domain.event_bus import EventBus
+from app.core.domain.units_of_work import InTransactionType
 
 
 class UserRefService:

@@ -1,35 +1,25 @@
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from loguru import logger
 
 from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
+from app.core.domain.units_of_work import InTransactionType
 from app.core.domain.value_objects import EventId
+from app.core.exceptions import BusinessBaseException
 from app.core.utils.file_type import detect_mime_type
-from app.core.utils.schemas import PageResult
-from app.iam.domain.api_key.repositories import ApiKeyRepository
-from app.iam.domain.current_user.entities import CurrentUser
-from app.iam.domain.current_user.repositories import CurrentUserRepository
-from app.iam.domain.shared.enums import StatusEnum
-from app.iam.domain.shared.value_objects import DeptId, RoleId, UserId
-from app.iam.domain.user.enums import UserTypeEnum
 from app.core.utils.generator import generate_password
+from app.core.utils.schemas import PageResult
 from app.iam.application.common.decorators import requires_permission
 from app.iam.application.common.exceptions import InvalidTokenException, PermissionDeniedException
 from app.iam.application.common.ports import AuditLogWriterPort
-from app.iam.application.current_user.ports import SessionManagerPort
 from app.iam.application.common.services import AuditService, DeptRefService
-from app.iam.application.user.exceptions import (
-    AvatarValidationException,
-    PasswordResetNotAllowedException,
-    UserExistsException,
-    UserNotExistException,
-)
+from app.iam.application.current_user.ports import SessionManagerPort
 from app.iam.application.dept.exceptions import (
     DeptNotFoundException,
     DeptUnavailableException,
 )
-from app.iam.application.user.ports import AvatarStoragePort, StoredAvatar
+from app.iam.application.role.exceptions import RoleNotFoundException
 from app.iam.application.user.dto import (
     CreateUserIn,
     GetUserDirectoryIn,
@@ -44,21 +34,30 @@ from app.iam.application.user.dto import (
     UserListItemOut,
     UserOut,
 )
-from app.iam.application.role.exceptions import RoleNotFoundException
+from app.iam.application.user.exceptions import (
+    AvatarValidationException,
+    PasswordResetNotAllowedException,
+    UserExistsException,
+    UserNotExistException,
+)
+from app.iam.application.user.ports import AvatarStoragePort, StoredAvatar
+from app.iam.domain.api_key.repositories import ApiKeyRepository
+from app.iam.domain.current_user.entities import CurrentUser
+from app.iam.domain.current_user.repositories import CurrentUserRepository
 from app.iam.domain.dept.repositories import DeptRepository
 from app.iam.domain.dept.services import DeptAccessService
 from app.iam.domain.role.repositories import RoleRepository
-from app.core.domain.units_of_work import InTransactionType
-from app.core.exceptions import BusinessBaseException
+from app.iam.domain.shared.enums import StatusEnum
+from app.iam.domain.shared.value_objects import DeptId, RoleId, UserId
 from app.iam.domain.user.entities import User
+from app.iam.domain.user.enums import UserTypeEnum
 from app.iam.domain.user.events import UserChanged, UserHardDeleted
 from app.iam.domain.user.exceptions import UserNotDeletedException
-from app.iam.domain.user.repositories import UserRepository, SearchUser
+from app.iam.domain.user.repositories import SearchUser, UserRepository
 from app.iam.domain.user.services import CheckUserUniqueService, UserAccessService
 from app.iam.domain.user_role_assignment.events import UserRolesChanged
 from app.iam.domain.user_role_assignment.repositories import UserRoleRepository
 from app.iam.domain.user_role_assignment.services import UserRoleAssignmentService
-
 
 AVATAR_MAX_BYTES = 5 * 1024 * 1024
 # image/apng 是 PNG 的动图扩展；libmagic 可能报 image/png 或 image/apng
@@ -142,7 +141,7 @@ class UserApplicationService:
         users = page.data or []
         audits = await self.audit_service.build_many(users)
         items: list[UserListItemOut] = []
-        for user, audit in zip(users, audits):
+        for user, audit in zip(users, audits, strict=True):
             fields = {**UserOut.model_validate(user, from_attributes=True).model_dump(),
                       **audit.model_dump()}
             items.append(UserListItemOut(**fields))

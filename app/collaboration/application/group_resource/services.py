@@ -6,9 +6,6 @@
 
 平台不反向调用业务模块；索引只有类型化引用，权威记录仍在模块。
 """
-from app.core.domain.event_bus import EventBus
-from app.core.domain.units_of_work import InTransactionType
-from app.core.utils.schemas import PageResult
 from app.collaboration.application.common.decorators import requires_permission
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.services import (
@@ -40,6 +37,9 @@ from app.collaboration.domain.group_resource_transfer.repositories import (
     GroupResourceTransferRepository,
 )
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.core.domain.event_bus import EventBus
+from app.core.domain.units_of_work import InTransactionType
+from app.core.utils.schemas import PageResult
 
 
 class GroupResourceApplicationService:

@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 from app.iam.application.common.dto import AuditOut, DeptRefOut
 from app.iam.domain.shared.enums import SortOrderEnum, StatusEnum
-from app.iam.domain.shared.value_objects import Email, Phone, RoleId, DeptId, UserId
+from app.iam.domain.shared.value_objects import DeptId, Email, Phone, RoleId, UserId
 from app.iam.domain.user.entities import User
 from app.iam.domain.user.enums import UserSortFieldEnum, UserTypeEnum
 
