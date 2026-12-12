@@ -7,8 +7,18 @@ from fastapi import APIRouter, Depends, Query, status
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.group.dto import TransferGroupOwnerIn, UpdateGroupIn
 from app.collaboration.application.group.services import GroupApplicationService
+from app.collaboration.application.group_member.services import (
+    GroupMemberApplicationService,
+)
+from app.collaboration.application.group_resource.services import (
+    GroupResourceApplicationService,
+)
 from app.collaboration.domain.shared.value_objects import GroupId
-from app.collaboration.interface.dependences import get_group_app_service
+from app.collaboration.interface.dependences import (
+    get_group_app_service,
+    get_group_member_app_service,
+    get_group_resource_app_service,
+)
 from app.collaboration.interface.http.dependencies import get_current_user
 from app.collaboration.interface.http.group.schemas import (
     CreateGroupReq,
@@ -19,6 +29,10 @@ from app.collaboration.interface.http.group.schemas import (
     RestoreGroupsReq,
     TransferGroupOwnerReq,
     UpdateGroupReq,
+)
+from app.collaboration.interface.http.group_member.schemas import GroupMemberListResp
+from app.collaboration.interface.http.group_resource.schemas import (
+    GroupResourceSummaryResp,
 )
 from app.core.application.dto import RequestMeta
 from app.core.interface.http.dependencies import get_request_meta
@@ -157,6 +171,34 @@ async def get_admin_group(
 ) -> GroupResp:
     data = await app_service.get_admin_group(GroupId(group_id), current_user)
     return GroupResp(**data.model_dump())
+
+
+@admin_group_router.get('/{group_id}/members',
+                        response_model=GroupMemberListResp,
+                        summary='协作组成员（管理侧，含已解散）')
+async def get_admin_group_members(
+    group_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    app_service: GroupMemberApplicationService = Depends(
+        get_group_member_app_service),
+) -> GroupMemberListResp:
+    data = await app_service.get_admin_members(
+        GroupId(group_id), current_user)
+    return GroupMemberListResp(**data.model_dump())
+
+
+@admin_group_router.get('/{group_id}/resources/summary',
+                        response_model=GroupResourceSummaryResp,
+                        summary='组内资源按模块统计（管理侧）')
+async def get_admin_group_resource_summary(
+    group_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    app_service: GroupResourceApplicationService = Depends(
+        get_group_resource_app_service),
+) -> GroupResourceSummaryResp:
+    data = await app_service.get_admin_group_resource_summary(
+        GroupId(group_id), current_user)
+    return GroupResourceSummaryResp(**data.model_dump())
 
 
 @admin_group_router.post('/restore', status_code=status.HTTP_204_NO_CONTENT,

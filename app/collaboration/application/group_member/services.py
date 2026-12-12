@@ -2,7 +2,10 @@
 from typing import Any
 from uuid import UUID
 
-from app.collaboration.application.common.decorators import requires_permission
+from app.collaboration.application.common.decorators import (
+    requires_permission,
+    requires_session,
+)
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.ports import AuditLogWriterPort
 from app.collaboration.application.common.services import (
@@ -60,6 +63,24 @@ class GroupMemberApplicationService:
         await self.access.require(
             current_user, group.id, GroupCapabilityEnum.GROUP_VIEW)
         members = await self.member_repo.get_by_group_id(group.id)
+        users = await self.user_refs.build(member.user_id for member in members)
+        return GroupMemberListOut(
+            group_id=group.id,
+            owner=await self.owner_refs.build(group),
+            members=[
+                GroupMemberOut.from_domain(member, user=users.get(member.user_id))
+                for member in members
+            ],
+        )
+
+    @requires_permission('collaboration:group:admin_read')
+    @requires_session
+    async def get_admin_members(self, group_id: GroupId,
+                                current_user: CurrentUser) -> GroupMemberListOut:
+        """管理侧成员列表：不检查组能力；已解散组展示解散时的成员快照。"""
+        group = await self.access.load_including_deleted(group_id)
+        members = await self.member_repo.get_by_group_id(
+            group.id, include_deleted=group.is_deleted)
         users = await self.user_refs.build(member.user_id for member in members)
         return GroupMemberListOut(
             group_id=group.id,

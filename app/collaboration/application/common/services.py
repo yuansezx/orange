@@ -156,6 +156,13 @@ class GroupAccessService:
             raise GroupNotFoundException('组不存在或已解散')
         return group
 
+    async def load_including_deleted(self, group_id: GroupId) -> Group:
+        """管理侧读：组已解散也返回（成员 / 资源汇总按已删事实展示）。"""
+        group = await self.group_repo.get(group_id, include_deleted=True)
+        if group is None:
+            raise GroupNotFoundException('组不存在')
+        return group
+
     async def list_group_ids(self, user_id: UUID,
                              capability: GroupCapabilityEnum) -> set[UUID]:
         """用户具备某能力的组（列表可见范围）。"""

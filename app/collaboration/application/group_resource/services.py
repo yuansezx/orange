@@ -6,7 +6,10 @@
 
 平台不反向调用业务模块；索引只有类型化引用，权威记录仍在模块。
 """
-from app.collaboration.application.common.decorators import requires_permission
+from app.collaboration.application.common.decorators import (
+    requires_permission,
+    requires_session,
+)
 from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.services import (
     GroupAccessService,
@@ -154,6 +157,23 @@ class GroupResourceApplicationService:
         group = await self.access.load(group_id)
         await self.access.require(
             current_user, group.id, GroupCapabilityEnum.RESOURCE_MANAGE_ANY)
+        counts = await self.resource_repo.count_by_module(group.id)
+        modules = [
+            GroupResourceSummaryItem(module_code=module_code, count=count)
+            for module_code, count in sorted(counts.items())
+        ]
+        return GroupResourceSummaryOut(
+            total=sum(item.count for item in modules),
+            modules=modules,
+        )
+
+    @requires_permission('collaboration:group:admin_read')
+    @requires_session
+    async def get_admin_group_resource_summary(
+            self, group_id: GroupId, current_user: CurrentUser
+    ) -> GroupResourceSummaryOut:
+        """管理侧资源汇总：不检查组能力；已解散组也返回索引计数。"""
+        group = await self.access.load_including_deleted(group_id)
         counts = await self.resource_repo.count_by_module(group.id)
         modules = [
             GroupResourceSummaryItem(module_code=module_code, count=count)
