@@ -55,6 +55,22 @@ export function useAdminGroup(groupId?: string) {
   })
 }
 
+export function useAdminGroupMembers(groupId?: string) {
+  return useQuery({
+    queryKey: ['collab', 'admin-group-members', groupId],
+    queryFn: () => api.getAdminGroupMembers(groupId!),
+    enabled: Boolean(groupId),
+  })
+}
+
+export function useAdminGroupResourceSummary(groupId?: string) {
+  return useQuery({
+    queryKey: ['collab', 'admin-group-resource-summary', groupId],
+    queryFn: () => api.getAdminGroupResourceSummary(groupId!),
+    enabled: Boolean(groupId),
+  })
+}
+
 export function useGroup(groupId?: string) {
   return useQuery({
     queryKey: ['collab', 'group', groupId],

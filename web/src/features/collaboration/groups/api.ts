@@ -73,6 +73,16 @@ export function getAdminGroup(groupId: string): Promise<Group> {
   return get<Group>(`${ADMIN_BASE}/${groupId}`)
 }
 
+export function getAdminGroupMembers(groupId: string): Promise<GroupMemberList> {
+  return get<GroupMemberList>(`${ADMIN_BASE}/${groupId}/members`)
+}
+
+export function getAdminGroupResourceSummary(
+  groupId: string,
+): Promise<GroupResourceSummary> {
+  return get<GroupResourceSummary>(`${ADMIN_BASE}/${groupId}/resources/summary`)
+}
+
 export function restoreGroups(groupIds: string[]): Promise<void> {
   return post<void>(`${ADMIN_BASE}/restore`, { group_ids: groupIds })
 }
