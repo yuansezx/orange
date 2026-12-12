@@ -34,3 +34,31 @@ export function getResourceRoute(
 ): ResourceRouteContribution | undefined {
   return registry.get(keyOf(moduleCode, resourceType))
 }
+
+/**
+ * 模块级「组内资源列表」路由。
+ *
+ * 组详情「资源」汇总只按模块聚合，没有 resource_type；模块在此登记
+ * 组维度的列表入口（如跳转到本模块按 group 过滤的列表页）。
+ */
+export interface ModuleGroupRouteContribution {
+  /** 模块展示名（如「工具任务」）；缺省显示 module_code。 */
+  label?: string
+  /** 组内资源列表路径；不提供则不可下钻。 */
+  groupListRoute?: (groupId: string) => string
+}
+
+const moduleGroupRegistry = new Map<string, ModuleGroupRouteContribution>()
+
+export function registerModuleGroupRoute(
+  moduleCode: string,
+  contribution: ModuleGroupRouteContribution,
+): void {
+  moduleGroupRegistry.set(moduleCode, contribution)
+}
+
+export function getModuleGroupRoute(
+  moduleCode: string,
+): ModuleGroupRouteContribution | undefined {
+  return moduleGroupRegistry.get(moduleCode)
+}

@@ -17,7 +17,13 @@ export type {
 export { ADMIN_WORKSPACE } from './types'
 export { matchNavLink } from './match'
 export type {
+  ModuleGroupRouteContribution,
   ResourceRouteContribution,
   ResourceRouteResolver,
 } from './resourceRoutes'
-export { getResourceRoute, registerResourceRoute } from './resourceRoutes'
+export {
+  getModuleGroupRoute,
+  getResourceRoute,
+  registerModuleGroupRoute,
+  registerResourceRoute,
+} from './resourceRoutes'
