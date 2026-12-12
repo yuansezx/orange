@@ -94,7 +94,7 @@ async def get_group_scope(user_id: UUID) -> GroupScopeResp:
     }
     return GroupScopeResp(
         user_id=user_id,
-        direct_group_ids=frozenset(group_id.value for group_id in direct_ids),
+        direct_group_ids=frozenset(direct_ids),
         effective_group_ids=frozenset(group_id.value for group_id in roles),
         governance_group_ids=frozenset(group_id.value for group_id in governance_ids),
         participant_group_ids=frozenset(group_id.value for group_id in roles),
