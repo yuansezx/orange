@@ -1,5 +1,6 @@
 from app.collaboration.interface.python.group.api import (
     GroupDissolvedCallback,
+    GroupHardDeletedCallback,
     GroupRestoredCallback,
     can,
     can_resource,
@@ -9,6 +10,7 @@ from app.collaboration.interface.python.group.api import (
     get_participants,
     list_allowed,
     register_group_dissolved_listener,
+    register_group_hard_deleted_listener,
     register_group_restored_listener,
     resolve_roles,
 )
@@ -21,6 +23,7 @@ from app.collaboration.interface.python.group.schemas import (
 
 __all__ = [
     'GroupDissolvedCallback',
+    'GroupHardDeletedCallback',
     'GroupRefResp',
     'GroupRestoredCallback',
     'GroupRoleItemResp',
@@ -34,6 +37,7 @@ __all__ = [
     'get_participants',
     'list_allowed',
     'register_group_dissolved_listener',
+    'register_group_hard_deleted_listener',
     'register_group_restored_listener',
     'resolve_roles',
 ]

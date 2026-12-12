@@ -5,6 +5,7 @@
 """
 from app.collaboration.interface.python.group import (
     GroupDissolvedCallback,
+    GroupHardDeletedCallback,
     GroupRefResp,
     GroupRestoredCallback,
     GroupRoleItemResp,
@@ -18,6 +19,7 @@ from app.collaboration.interface.python.group import (
     get_participants,
     list_allowed,
     register_group_dissolved_listener,
+    register_group_hard_deleted_listener,
     register_group_restored_listener,
     resolve_roles,
 )
@@ -48,6 +50,7 @@ from app.collaboration.interface.python.group_resource import (
 __all__ = [
     'DecideResourceTransferReq',
     'GroupDissolvedCallback',
+    'GroupHardDeletedCallback',
     'GroupRefResp',
     'GroupRestoredCallback',
     'GroupRoleItemResp',
@@ -76,6 +79,7 @@ __all__ = [
     'list_resource_shares',
     'list_resource_transfer_requests',
     'register_group_dissolved_listener',
+    'register_group_hard_deleted_listener',
     'register_group_restored_listener',
     'register_resource_transfer_approved_listener',
     'remove_group_resource',

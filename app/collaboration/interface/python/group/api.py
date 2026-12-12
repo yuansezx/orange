@@ -8,7 +8,11 @@ from typing import cast
 from uuid import UUID
 
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
-from app.collaboration.domain.group.events import GroupDissolved, GroupRestored
+from app.collaboration.domain.group.events import (
+    GroupDissolved,
+    GroupHardDeleted,
+    GroupRestored,
+)
 from app.collaboration.domain.group_resource.enums import ResourcePermissionEnum
 from app.collaboration.domain.shared.enums import GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
@@ -171,3 +175,33 @@ def register_group_restored_listener(callback: GroupRestoredCallback) -> None:
     恢复只保证组行与随解散级联软删的成员 / 关系；模块资源是否复活由模块判定。
     """
     get_event_bus().subscribe(GroupRestored, _GroupRestoredCallbackHandler(callback))
+
+
+# ---------------- 生命周期事件订阅（组彻底删除） ----------------
+
+GroupHardDeletedCallback = Callable[[UUID, UUID], Awaitable[None]]
+
+
+class _GroupHardDeletedCallbackHandler(EventHandler):
+    """把事件适配成 `(group_id, operator_id)` 裸 UUID 回调。"""
+
+    def __init__(self, callback: GroupHardDeletedCallback) -> None:
+        self._callback = callback
+
+    async def handle(self, event: BaseEvent) -> None:
+        # 总线按事件类型订阅，这里只会收到 GroupHardDeleted
+        hard_deleted = cast(GroupHardDeleted, event)
+        await self._callback(hard_deleted.group_id, hard_deleted.operator_id)
+
+
+def register_group_hard_deleted_listener(
+        callback: GroupHardDeletedCallback) -> None:
+    """订阅「组被彻底删除」事实，供模块物理清理本组资源。
+
+    collaboration 只清理自己的事实（成员 / 关系 / 请求 / 转移 / 资源索引 / 共享行），
+    **不跨模块删除模块数据**；模块据此清理自己的资源与产物。
+    投递为 at-least-once（relay），回调须幂等；参数为裸 UUID，事件类型不跨模块。
+    回调是系统维护路径，**不检查操作人的模块功能权限**；授权在硬删命令处已校验。
+    """
+    get_event_bus().subscribe(
+        GroupHardDeleted, _GroupHardDeletedCallbackHandler(callback))

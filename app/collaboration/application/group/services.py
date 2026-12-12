@@ -459,7 +459,7 @@ class GroupApplicationService:
         """管理侧批量彻底删除（单条传 `[id]`）：仅限已解散组，单事务 all-or-nothing。
 
         级联硬删组成员 / 参与关系 / 请求 / 转移 / 资源索引 / 共享行；
-        **模块自己的资源不硬删**（归模块保留期与治理）。
+        **不跨模块删除模块资源**：模块经 `GroupHardDeleted` 订阅后自行清理。
         逐对象写完整快照审计；失败写 1 条批次级失败审计（回滚后另开事务）。
         """
         ids = list({group_id.value: group_id for group_id in group_ids}.values())
