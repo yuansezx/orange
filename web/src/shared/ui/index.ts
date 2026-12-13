@@ -5,11 +5,14 @@ export { BatchActionBar } from './BatchActionBar'
 export { TablePanel } from './TablePanel'
 export { RecycleModeSwitch } from './RecycleModeSwitch'
 export { DetailDrawer } from './DetailDrawer'
+export { SourceTag } from './SourceTag'
+export type { SourceKind } from './SourceTag'
 export { userChoiceLabel, userRefLabel } from './userLabel'
 export {
   IconArchive,
   IconArrowRight,
   IconBox,
+  IconBuilding,
   IconBuildingPlus,
   IconCalendar,
   IconCamera,
@@ -40,5 +43,6 @@ export {
   IconUpload,
   IconUserX,
   IconUsers,
+  IconWorld,
   IconX,
 } from './icons'

@@ -9,6 +9,7 @@ export {
   IconArchive,
   IconArrowRight,
   IconBox,
+  IconBuilding,
   IconBuildingPlus,
   IconCalendar,
   IconCamera,
@@ -39,5 +40,6 @@ export {
   IconUpload,
   IconUserX,
   IconUsers,
+  IconWorld,
   IconX,
 } from '@tabler/icons-react'
