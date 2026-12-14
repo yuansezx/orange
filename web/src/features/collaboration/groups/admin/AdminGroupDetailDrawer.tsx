@@ -13,7 +13,7 @@ import type { TableProps } from 'antd'
 import dayjs from 'dayjs'
 
 import { getModuleGroupRoute } from '@shared/navigation'
-import { DetailDrawer, IconRestore, IconTrashX } from '@shared/ui'
+import { DetailDrawer, IconRestore, IconTrashX, SourceTag } from '@shared/ui'
 
 import {
   GROUP_ROLE_COLOR,
@@ -156,10 +156,13 @@ function AdminGroupOverview({ group }: { group: Group }) {
       <Descriptions.Item label="组名">{group.name}</Descriptions.Item>
       <Descriptions.Item label="描述">{group.description || '-'}</Descriptions.Item>
       <Descriptions.Item label="群主">
-        <Space size={4}>
-          {group.owner.kind === 'group' && <Tag color="purple">组</Tag>}
-          <span>{group.owner.name ?? group.owner.id}</span>
-        </Space>
+        {group.owner.kind === 'group' ? (
+          <SourceTag kind="group">
+            {group.owner.name ?? group.owner.id}
+          </SourceTag>
+        ) : (
+          group.owner.name ?? group.owner.id
+        )}
       </Descriptions.Item>
       <Descriptions.Item label="状态">
         <Tag color={GROUP_STATUS_COLOR[group.status]}>

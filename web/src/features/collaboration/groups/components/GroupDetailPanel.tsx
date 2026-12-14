@@ -23,6 +23,7 @@ import {
   IconLogout,
   IconRestore,
   IconTrashX,
+  SourceTag,
 } from '@shared/ui'
 
 import * as api from '../api'
@@ -190,10 +191,7 @@ function GroupOverview({ group }: { group: Group }) {
           key: 'owner',
           label: '群主',
           children: group.owner.kind === 'group' ? (
-            <Space size={6}>
-              <Tag color="purple">组</Tag>
-              {ownerName}
-            </Space>
+            <SourceTag kind="group">{ownerName}</SourceTag>
           ) : ownerName,
         },
         {
