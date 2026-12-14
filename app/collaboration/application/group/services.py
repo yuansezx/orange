@@ -198,12 +198,15 @@ class GroupApplicationService:
             await self._audit(
                 group, 'create', f'创建协作组 {group.name}', current_user, request_meta,
                 detail={'description': group.description})
+        owner = await self.owner_refs.build(group)
+        if owner.name is None:
+            owner = GroupOwnerOut(
+                kind=GroupOwnerKindEnum.USER,
+                id=current_user.user_id,
+                name=current_user.nickname,
+            )
         return GroupOut.from_domain(
-            group,
-            owner=GroupOwnerOut(kind=GroupOwnerKindEnum.USER,
-                                id=current_user.user_id, name=current_user.nickname),
-            my_role=GroupRoleEnum.OWNER,
-        )
+            group, owner=owner, my_role=GroupRoleEnum.OWNER)
 
     @requires_permission('collaboration:group:read')
     async def update_group(self, data: UpdateGroupIn, current_user: CurrentUser,

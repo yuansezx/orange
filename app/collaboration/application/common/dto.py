@@ -66,3 +66,4 @@ class GroupOwnerOut(BaseModel):
     kind: GroupOwnerKindEnum
     id: UUID
     name: str | None = None
+    avatar_url: str | None = None

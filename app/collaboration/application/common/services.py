@@ -128,6 +128,7 @@ class GroupOwnerRefService:
                     kind=GroupOwnerKindEnum.USER,
                     id=group.owner_id,
                     name=(ref.nickname or ref.username) if ref else None,
+                    avatar_url=ref.avatar_url if ref else None,
                 )
             else:
                 owner = owner_groups.get(GroupId(group.owner_id))
