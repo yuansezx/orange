@@ -67,6 +67,10 @@ definition resource {
   permission shared = viewer_user + viewer_group->direct_view
   permission visible = visible_to_group->direct_view + visible_to_participants->participant
 
-  permission view = creator + shared + visible + govern
-  permission edit = creator + govern
+  // 资源归属组：创建者只是创建者，不是永久拥有者。
+  // · 查看：创建者仍需是组参与者（guest+，只读访客也能看自己创建的 self）；
+  // · 编辑：创建者需至少是 member（对齐 resource_manage_own），manager/owner 走 govern 可改任何资源；
+  // · 离开组后 creator 与成员资格交集为空 → 不可见、不可改。
+  permission view = (creator & owner_group->is_guest) + shared + visible + govern
+  permission edit = (creator & owner_group->is_member) + govern
 }
