@@ -11,6 +11,7 @@ import {
 } from 'antd'
 import type { TableProps } from 'antd'
 import dayjs from 'dayjs'
+import type { ReactNode } from 'react'
 
 import { getModuleGroupRoute } from '@shared/navigation'
 import {
@@ -56,6 +57,8 @@ const formatTime = (value: string | null) =>
 interface MemberRow {
   key: string
   name: string
+  avatar?: ReactNode
+  isGroupOwner?: boolean
   role: GroupRole
   joined: string | null
 }
@@ -209,25 +212,51 @@ function AdminGroupMembers({
     ? [
         {
           key: 'owner',
-          name: data.owner.kind === 'group'
-            ? `组：${data.owner.name ?? data.owner.id}`
-            : (data.owner.name ?? data.owner.id),
+          name: data.owner.name ?? data.owner.id,
+          avatar: data.owner.kind === 'user'
+            ? (
+              <UserAvatar
+                name={data.owner.name ?? data.owner.id}
+                src={data.owner.avatar_url}
+                size={20}
+              />
+            )
+            : undefined,
+          isGroupOwner: data.owner.kind === 'group',
           role: 'owner',
           joined: null,
         },
-        ...data.members.map((member) => ({
-          key: member.id,
-          name: member.user
+        ...data.members.map((member) => {
+          const name = member.user
             ? (member.user.nickname || member.user.username)
-            : member.user_id,
-          role: member.role,
-          joined: member.created_at,
-        })),
+            : member.user_id
+          return {
+            key: member.id,
+            name,
+            avatar: member.user
+              ? <UserAvatar name={name} src={member.user.avatar_url} size={20} />
+              : undefined,
+            role: member.role,
+            joined: member.created_at,
+          }
+        }),
       ]
     : []
 
   const columns: TableProps<MemberRow>['columns'] = [
-    { title: '用户', dataIndex: 'name' },
+    {
+      title: '用户',
+      dataIndex: 'name',
+      render: (name: string, record) =>
+        record.isGroupOwner ? (
+          <SourceTag kind="group">{name}</SourceTag>
+        ) : (
+          <Space size={6}>
+            {record.avatar}
+            <span>{name}</span>
+          </Space>
+        ),
+    },
     {
       title: '角色',
       dataIndex: 'role',

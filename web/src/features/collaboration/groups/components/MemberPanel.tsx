@@ -13,7 +13,7 @@ import {
 } from 'antd'
 
 import { usePermission } from '@features/auth'
-import { IconPlus, IconUserX, userChoiceLabel } from '@shared/ui'
+import { IconPlus, IconUserX, SourceTag, UserAvatar } from '@shared/ui'
 
 import * as api from '../api'
 import { GROUP_ROLE_COLOR, GROUP_ROLE_LABEL, MEMBER_ROLE_OPTIONS } from '../constants'
@@ -48,7 +48,7 @@ export function MemberPanel({ group }: Props) {
   )
 
   const confirmRemove = (member: GroupMember) => modal.confirm({
-    title: `移除成员「${memberLabel(member)}」？`,
+    title: `移除成员「${memberDisplayName(member)}」？`,
     content: '移除后可以重新添加该成员。',
     okButtonProps: { danger: true },
     onOk: () => remove.mutateAsync(member.user_id),
@@ -62,11 +62,18 @@ export function MemberPanel({ group }: Props) {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space wrap>
         <Tag color={GROUP_ROLE_COLOR.owner}>{GROUP_ROLE_LABEL.owner}</Tag>
-        <Typography.Text>
-          {owner.kind === 'group'
-            ? `组：${owner.name ?? owner.id}`
-            : owner.name ?? owner.id}
-        </Typography.Text>
+        {owner.kind === 'group' ? (
+          <SourceTag kind="group">{owner.name ?? owner.id}</SourceTag>
+        ) : (
+          <Space size={6}>
+            <UserAvatar
+              name={owner.name ?? owner.id}
+              src={owner.avatar_url}
+              size={20}
+            />
+            <Typography.Text>{owner.name ?? owner.id}</Typography.Text>
+          </Space>
+        )}
         {canManage && (
           <Button size="small" icon={<IconPlus size={16} />}
                   onClick={() => setAddOpen(true)}>
@@ -116,19 +123,29 @@ export function MemberPanel({ group }: Props) {
                   ] : []),
                 ]}
               >
-                <List.Item.Meta
-                  title={memberLabel(member)}
-                  description={(
-                    <Space size={6} wrap>
-                      <Tag color={GROUP_ROLE_COLOR[member.role]}>
-                        {GROUP_ROLE_LABEL[member.role]}
-                      </Tag>
-                      <Typography.Text type="secondary">
-                        {member.user?.username ?? '用户已删除'}
-                      </Typography.Text>
-                    </Space>
-                  )}
-                />
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                    minWidth: 0,
+                  }}
+                >
+                  <UserAvatar
+                    name={memberDisplayName(member)}
+                    src={member.user?.avatar_url}
+                    size={32}
+                  />
+                  <Space size={6} wrap>
+                    <span style={{ fontSize: 16, fontWeight: 600 }}>
+                      {memberDisplayName(member)}
+                    </span>
+                    <Tag color={GROUP_ROLE_COLOR[member.role]}>
+                      {GROUP_ROLE_LABEL[member.role]}
+                    </Tag>
+                  </Space>
+                </div>
               </List.Item>
             )
           }}
@@ -145,10 +162,9 @@ export function MemberPanel({ group }: Props) {
   )
 }
 
-function memberLabel(member: GroupMember): string {
-  return member.user
-    ? userChoiceLabel(member.user.username, member.user.nickname)
-    : member.user_id
+function memberDisplayName(member: GroupMember): string {
+  if (!member.user) return '用户已删除'
+  return member.user.nickname || member.user.username
 }
 
 function AddMemberModal({
