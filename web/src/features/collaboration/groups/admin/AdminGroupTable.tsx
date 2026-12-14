@@ -3,7 +3,7 @@ import type { TableProps } from 'antd'
 import dayjs from 'dayjs'
 import type { MouseEvent } from 'react'
 
-import { IconRestore, IconTrashX, SourceTag } from '@shared/ui'
+import { IconRestore, IconTrashX, SourceTag, UserAvatar } from '@shared/ui'
 
 import { GROUP_STATUS_COLOR, GROUP_STATUS_LABEL } from '../constants'
 import type { Group, GroupSortField, GroupStatus, SortOrder } from '../types'
@@ -82,14 +82,17 @@ export function AdminGroupTable({
     {
       title: '群主',
       key: 'owner',
-      render: (_, record) =>
-        record.owner.kind === 'group' ? (
-          <SourceTag kind="group">
-            {record.owner.name ?? record.owner.id}
-          </SourceTag>
+      render: (_, record) => {
+        const name = record.owner.name ?? record.owner.id
+        return record.owner.kind === 'group' ? (
+          <SourceTag kind="group">{name}</SourceTag>
         ) : (
-          record.owner.name ?? record.owner.id
-        ),
+          <Space size={6}>
+            <UserAvatar name={name} src={record.owner.avatar_url} size={20} />
+            <span>{name}</span>
+          </Space>
+        )
+      },
     },
     {
       title: '状态',

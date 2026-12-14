@@ -31,6 +31,7 @@ export interface GroupOwner {
   kind: GroupOwnerKind
   id: string
   name: string | null
+  avatar_url?: string | null
 }
 
 export interface Group {

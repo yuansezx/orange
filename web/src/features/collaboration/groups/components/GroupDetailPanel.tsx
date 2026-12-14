@@ -24,6 +24,7 @@ import {
   IconRestore,
   IconTrashX,
   SourceTag,
+  UserAvatar,
 } from '@shared/ui'
 
 import * as api from '../api'
@@ -192,7 +193,12 @@ function GroupOverview({ group }: { group: Group }) {
           label: '群主',
           children: group.owner.kind === 'group' ? (
             <SourceTag kind="group">{ownerName}</SourceTag>
-          ) : ownerName,
+          ) : (
+            <Space size={6}>
+              <UserAvatar name={ownerName} src={group.owner.avatar_url} size={20} />
+              {ownerName}
+            </Space>
+          ),
         },
         {
           key: 'role',
