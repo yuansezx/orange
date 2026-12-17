@@ -57,7 +57,7 @@ from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupResourceTransferId,
 )
-from app.contracts.iam import CurrentUser, UserTypeEnum
+from app.contracts.iam import CurrentUser
 from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
@@ -148,15 +148,12 @@ class GroupResourceTransferApplicationService:
             self, data: GetGroupResourceTransferRequestsIn
     ) -> list[GroupResourceTransferOut]:
         operator = await self.operator_context.build(data.operator)
-        is_super_admin = operator.user_type is UserTypeEnum.SUPER_ADMIN
-        approvable = (None if is_super_admin
-                      else self._group_ids(await self.access.list_group_ids(
-                          operator.user_id.value,
-                          GroupCapabilityEnum.RESOURCE_TRANSFER_APPROVE)))
-        initiable = (None if is_super_admin
-                     else self._group_ids(await self.access.list_group_ids(
-                         operator.user_id.value,
-                         GroupCapabilityEnum.RESOURCE_TRANSFER_INITIATE)))
+        approvable = self._group_ids(await self.access.list_group_ids(
+            operator.user_id.value,
+            GroupCapabilityEnum.RESOURCE_TRANSFER_APPROVE))
+        initiable = self._group_ids(await self.access.list_group_ids(
+            operator.user_id.value,
+            GroupCapabilityEnum.RESOURCE_TRANSFER_INITIATE))
 
         match data.view:
             case GroupResourceTransferViewEnum.INBOX:

@@ -25,7 +25,6 @@ from app.core.application.dto import RequestMeta
 class OperatorReq(BaseModel):
     """模块侧操作人上下文（模块从自己的认证结果映射为裸值）。"""
     user_id: UUID
-    is_super_admin: bool = False
     auth_method: AuthMethodEnum | None = None
     api_key_id: UUID | None = None
 

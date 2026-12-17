@@ -10,7 +10,10 @@ from loguru import logger
 
 from app.collaboration.application.common.dto import (
     GroupOwnerOut,
+    GroupPublicRefOut,
     GroupRefOut,
+    GroupRoleOut,
+    GroupScopeOut,
     OperatorIn,
     UserRefOut,
 )
@@ -26,6 +29,7 @@ from app.collaboration.domain.group.events import GroupOwnerChanged
 from app.collaboration.domain.group.repositories import GroupRepository
 from app.collaboration.domain.group_member.events import GroupMemberChanged
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
+from app.collaboration.domain.group_resource.enums import ResourcePermissionEnum
 from app.collaboration.domain.group_resource_share.events import (
     GroupResourceShareChanged,
 )
@@ -65,7 +69,7 @@ class UserRefService:
 
 
 class OperatorContextService:
-    """模块经 Python API 调用时，把裸操作人上下文补成 `CurrentUser`（审计 / 超管旁路用）。"""
+    """模块经 Python API 调用时，把裸操作人上下文补成 `CurrentUser`（审计 / 归属用）。"""
 
     def __init__(self, user_refs: UserRefService) -> None:
         self.user_refs = user_refs
@@ -85,11 +89,9 @@ class OperatorContextService:
             user_id=user_id,
             username=ref.username if ref else '',
             nickname=ref.nickname if ref else '',
-            user_type=(UserTypeEnum.SUPER_ADMIN if operator.is_super_admin
-                       else UserTypeEnum.ADMIN_CREATED),
+            user_type=UserTypeEnum.ADMIN_CREATED,
             # Python API 调用方上下文不涉及 iam 数据范围；占位满足快照契约
-            data_scope_spec=(DataScopeSpec.all() if operator.is_super_admin
-                             else DataScopeSpec.own(user_id)),
+            data_scope_spec=DataScopeSpec.own(user_id),
             dept=None,
             auth=auth,
         )
@@ -107,6 +109,22 @@ class GroupRefService:
             return {}
         groups = await self.group_repo.get_by_ids(ids, include_deleted=True)
         return {group.id: GroupRefOut(id=group.id, name=group.name) for group in groups}
+
+    async def get_refs(self, group_ids: Iterable[GroupId]) -> list[GroupPublicRefOut]:
+        """公开引用（含已删组，保留顺序由调用方处理）。"""
+        ids = list(group_ids)
+        if not ids:
+            return []
+        groups = await self.group_repo.get_by_ids(ids, include_deleted=True)
+        return [
+            GroupPublicRefOut(
+                id=group.id,
+                name=group.name,
+                status=group.status,
+                deleted=group.is_deleted,
+            )
+            for group in groups
+        ]
 
 
 class GroupOwnerRefService:
@@ -157,8 +175,8 @@ class GroupOwnerRefService:
 class GroupAccessService:
     """组加载 + 组内能力判定。
 
-    判定全部交给 `GroupAuthzPort`（引擎）；超管在应用层旁路，不改写引擎关系。
-    `my_role` 只是展示值，不影响判定。
+    判定全部交给 `GroupAuthzPort`（引擎），只返回引擎事实；用户侧不做超管旁路
+    （超管旁路归入口功能码 / 管理侧）。`my_role` 只是展示值，不影响判定。
     """
 
     def __init__(self, group_repo: GroupRepository, authz: GroupAuthzPort):
@@ -185,10 +203,13 @@ class GroupAccessService:
 
     async def resolve_role(self, current_user: CurrentUser,
                            group_id: GroupId) -> GroupRoleEnum | None:
-        if self._is_super_admin(current_user):
-            # 超管具备全部能力；展示上按 owner 呈现，便于前端显示管理入口
-            return GroupRoleEnum.OWNER
-        return await self.authz.resolve_role(current_user.user_id.value, group_id.value)
+        return await self.resolve_role_for_user(
+            current_user.user_id.value, group_id.value)
+
+    async def resolve_role_for_user(self, user_id: UUID,
+                                    group_id: UUID) -> GroupRoleEnum | None:
+        """裸 user_id 的单组有效角色（纯引擎事实）。"""
+        return await self.authz.resolve_role(user_id, group_id)
 
     async def resolve_roles(self, user_id: UUID) -> dict[GroupId, GroupRoleEnum]:
         """用户的全部有效角色（4 次 LookupResources；最强角色优先）。"""
@@ -206,11 +227,58 @@ class GroupAccessService:
         return {group_id: roles[group_id] for group_id in group_ids
                 if group_id in roles}
 
+    async def resolve_scope(self, user_id: UUID) -> GroupScopeOut:
+        """用户的协作组范围（直接组 + 有效 / 治理 / 参与者组 + 有效角色）。"""
+        roles = await self.resolve_roles(user_id)
+        direct_ids = await self.authz.list_direct_group_ids(user_id)
+        effective_ids = frozenset(group_id.value for group_id in roles)
+        governance_ids = frozenset(
+            group_id.value for group_id, role in roles.items()
+            if role in (GroupRoleEnum.OWNER, GroupRoleEnum.MANAGER))
+        return GroupScopeOut(
+            user_id=user_id,
+            direct_group_ids=frozenset(direct_ids),
+            effective_group_ids=effective_ids,
+            governance_group_ids=governance_ids,
+            participant_group_ids=effective_ids,
+            roles=[
+                GroupRoleOut(group_id=group_id, role=role)
+                for group_id, role in roles.items()
+            ],
+        )
+
+    async def can_capability(self, user_id: UUID, group_id: UUID,
+                             capability: GroupCapabilityEnum) -> bool:
+        """裸 user_id 的组能力判定（纯引擎事实）。"""
+        return await self.authz.can(user_id, group_id, capability)
+
+    async def can_resource(self, user_id: UUID, *, module_code: str,
+                           resource_type: str, resource_id: UUID,
+                           permission: ResourcePermissionEnum) -> bool:
+        return await self.authz.can_resource(
+            user_id,
+            module_code=module_code,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            permission=permission,
+        )
+
+    async def list_allowed_resources(
+            self, user_id: UUID, *, module_code: str, resource_type: str,
+            permission: ResourcePermissionEnum) -> set[UUID]:
+        return await self.authz.list_allowed_resources(
+            user_id,
+            module_code=module_code,
+            resource_type=resource_type,
+            permission=permission,
+        )
+
+    async def participants(self, group_id: UUID) -> set[UUID]:
+        return await self.authz.participants(group_id)
+
     async def can(self, current_user: CurrentUser, group_id: GroupId,
                   capability: GroupCapabilityEnum) -> bool:
-        if self._is_super_admin(current_user):
-            return True
-        return await self.authz.can(
+        return await self.can_capability(
             current_user.user_id.value, group_id.value, capability)
 
     async def require(self, current_user: CurrentUser, group_id: GroupId,
@@ -225,10 +293,6 @@ class GroupAccessService:
             if await self.can(current_user, group_id, capability):
                 return
         raise CollaborationPermissionDeniedException('组内权限不足')
-
-    @staticmethod
-    def _is_super_admin(current_user: CurrentUser) -> bool:
-        return current_user.user_type is UserTypeEnum.SUPER_ADMIN
 
 
 class UserCleanupService:

@@ -1,8 +1,12 @@
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app.collaboration.domain.shared.enums import GroupOwnerKindEnum
+from app.collaboration.domain.shared.enums import (
+    GroupOwnerKindEnum,
+    GroupRoleEnum,
+    GroupStatusEnum,
+)
 from app.collaboration.domain.shared.value_objects import GroupId
 from app.contracts.iam import AuthMethodEnum
 
@@ -10,7 +14,6 @@ from app.contracts.iam import AuthMethodEnum
 class OperatorIn(BaseModel):
     """跨模块调用时的操作人上下文（裸值；模块从自己的认证结果映射）。"""
     user_id: UUID
-    is_super_admin: bool = False
     auth_method: AuthMethodEnum | None = None
     api_key_id: UUID | None = None
 
@@ -26,6 +29,29 @@ class UserRefOut(BaseModel):
 class GroupRefOut(BaseModel):
     id: GroupId
     name: str
+
+
+class GroupPublicRefOut(BaseModel):
+    """组公开引用（含已删组；供跨模块 Python API 判断归属 / 共享目标）。"""
+    id: GroupId
+    name: str
+    status: GroupStatusEnum
+    deleted: bool
+
+
+class GroupRoleOut(BaseModel):
+    group_id: GroupId
+    role: GroupRoleEnum
+
+
+class GroupScopeOut(BaseModel):
+    """用户在 collaboration 授权模型中的范围（请求级解析结果）。"""
+    user_id: UUID
+    direct_group_ids: frozenset[UUID] = frozenset()
+    effective_group_ids: frozenset[UUID] = frozenset()
+    governance_group_ids: frozenset[UUID] = frozenset()
+    participant_group_ids: frozenset[UUID] = frozenset()
+    roles: list[GroupRoleOut] = Field(default_factory=list)
 
 
 class GroupOwnerOut(BaseModel):

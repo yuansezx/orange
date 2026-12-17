@@ -1,7 +1,8 @@
 """组公开 Python API。
 
 判定原语（can / can_resource / list_allowed）与展示辅助（scope / role / participants）
-都经 collaboration 的 `GroupAuthzPort` 访问引擎；跨模块不暴露引擎对象 / schema / tuple。
+都经 application 服务访问引擎；跨模块不暴露引擎对象 / schema / tuple。
+集中判定只返回引擎事实，不含超管旁路（超管旁路归入口功能码 / 管理侧）。
 """
 from collections.abc import Awaitable, Callable
 from typing import cast
@@ -14,12 +15,10 @@ from app.collaboration.domain.group.events import (
     GroupRestored,
 )
 from app.collaboration.domain.group_resource.enums import ResourcePermissionEnum
-from app.collaboration.domain.shared.enums import GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
 from app.collaboration.interface.dependences import (
     get_group_access_service,
-    get_group_authz,
-    get_group_repo,
+    get_group_refs as get_group_ref_service,
 )
 from app.collaboration.interface.python.group.schemas import (
     GroupRefResp,
@@ -34,18 +33,16 @@ from app.core.domain.events import BaseEvent
 
 async def get_group_refs(group_ids: list[UUID]) -> list[GroupRefResp]:
     """批量组引用（含已删组，按 id 去重由调用方自行处理）。"""
-    if not group_ids:
-        return []
-    groups = await get_group_repo().get_by_ids(
-        [GroupId(group_id) for group_id in group_ids], include_deleted=True)
+    refs = await get_group_ref_service().get_refs(
+        [GroupId(group_id) for group_id in group_ids])
     return [
         GroupRefResp(
-            id=group.id.value,
-            name=group.name,
-            status=group.status,
-            deleted=group.is_deleted,
+            id=ref.id.value,
+            name=ref.name,
+            status=ref.status,
+            deleted=ref.deleted,
         )
-        for group in groups
+        for ref in refs
     ]
 
 
@@ -53,14 +50,14 @@ async def get_group_refs(group_ids: list[UUID]) -> list[GroupRefResp]:
 
 async def can(user_id: UUID, group_id: UUID, capability: str) -> bool:
     """用户是否具备组内某能力；`capability` 为 `GroupCapabilityEnum` 的字符串值。"""
-    return await get_group_authz().can(
+    return await get_group_access_service().can_capability(
         user_id, group_id, GroupCapabilityEnum(capability))
 
 
 async def can_resource(*, user_id: UUID, module_code: str, resource_type: str,
                        resource_id: UUID, permission: str) -> bool:
     """用户能否查看 / 编辑某资源；`permission` 为 `view` / `edit`。"""
-    return await get_group_authz().can_resource(
+    return await get_group_access_service().can_resource(
         user_id,
         module_code=module_code,
         resource_type=resource_type,
@@ -72,7 +69,7 @@ async def can_resource(*, user_id: UUID, module_code: str, resource_type: str,
 async def list_allowed(*, user_id: UUID, module_code: str, resource_type: str,
                        permission: str) -> list[UUID]:
     """用户在某模块资源类型下具备权限的资源 id（Authorize-then-Fetch 用）。"""
-    resource_ids = await get_group_authz().list_allowed_resources(
+    resource_ids = await get_group_access_service().list_allowed_resources(
         user_id,
         module_code=module_code,
         resource_type=resource_type,
@@ -85,22 +82,16 @@ async def list_allowed(*, user_id: UUID, module_code: str, resource_type: str,
 
 async def get_group_scope(user_id: UUID) -> GroupScopeResp:
     """解析用户直接 / 派生 / 治理组、participants 可达组与有效角色。"""
-    access = get_group_access_service()
-    roles = await access.resolve_roles(user_id)
-    direct_ids = await get_group_authz().list_direct_group_ids(user_id)
-    governance_ids = {
-        group_id for group_id, role in roles.items()
-        if role in (GroupRoleEnum.OWNER, GroupRoleEnum.MANAGER)
-    }
+    scope = await get_group_access_service().resolve_scope(user_id)
     return GroupScopeResp(
-        user_id=user_id,
-        direct_group_ids=frozenset(direct_ids),
-        effective_group_ids=frozenset(group_id.value for group_id in roles),
-        governance_group_ids=frozenset(group_id.value for group_id in governance_ids),
-        participant_group_ids=frozenset(group_id.value for group_id in roles),
+        user_id=scope.user_id,
+        direct_group_ids=scope.direct_group_ids,
+        effective_group_ids=scope.effective_group_ids,
+        governance_group_ids=scope.governance_group_ids,
+        participant_group_ids=scope.participant_group_ids,
         roles=[
-            GroupRoleItemResp(group_id=group_id.value, role=role)
-            for group_id, role in roles.items()
+            GroupRoleItemResp(group_id=item.group_id.value, role=item.role)
+            for item in scope.roles
         ],
     )
 
@@ -116,12 +107,12 @@ async def resolve_roles(user_id: UUID) -> list[GroupRoleItemResp]:
 
 async def get_participants(group_id: UUID) -> list[UUID]:
     """某组的 participants 多层闭包（用户 id）。"""
-    return sorted(await get_group_authz().participants(group_id))
+    return sorted(await get_group_access_service().participants(group_id))
 
 
 async def get_group_role(user_id: UUID, group_id: UUID) -> GroupRoleResp:
     """单组有效角色；不存在 / 无角色 → None。"""
-    role = await get_group_authz().resolve_role(user_id, group_id)
+    role = await get_group_access_service().resolve_role_for_user(user_id, group_id)
     return GroupRoleResp(group_id=group_id, role=role)
 
 

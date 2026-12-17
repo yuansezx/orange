@@ -58,7 +58,6 @@ from app.core.domain.events import BaseEvent
 def _operator(req: OperatorReq) -> OperatorIn:
     return OperatorIn(
         user_id=req.user_id,
-        is_super_admin=req.is_super_admin,
         auth_method=req.auth_method,
         api_key_id=req.api_key_id,
     )
