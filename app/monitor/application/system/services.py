@@ -1,5 +1,5 @@
+from app.contracts.iam import CurrentUser
 from app.monitor.application.common.decorators import requires_permission
-from app.monitor.application.common.dto import CurrentUser
 from app.monitor.application.common.ports import SystemInfoPort
 from app.monitor.application.system.dto import ModuleVersionOut, SystemVersionsOut
 

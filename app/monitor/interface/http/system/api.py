@@ -1,7 +1,7 @@
 """系统信息路由（平台/模块版本）。"""
 from fastapi import APIRouter, Depends
 
-from app.monitor.application.common.dto import CurrentUser
+from app.contracts.iam import CurrentUser
 from app.monitor.application.system.services import SystemInfoApplicationService
 from app.monitor.interface.dependences import get_system_info_app_service
 from app.monitor.interface.http.dependencies import get_current_user

@@ -1,6 +1,7 @@
 """应用日志应用服务：列表 / 查看 / 下载 / 实时 tail / 手动触发归档。"""
 from collections.abc import AsyncIterator
 
+from app.contracts.iam import CurrentUser
 from app.monitor.application.app_log.dto import AppLogFileOut, GetAppLogsIn
 from app.monitor.application.app_log.exceptions import (
     MonitorAppLogArchiveDisabledException,
@@ -15,7 +16,6 @@ from app.monitor.application.app_log.ports import (
     AppLogTailPort,
 )
 from app.monitor.application.common.decorators import requires_permission
-from app.monitor.application.common.dto import CurrentUser
 
 _TAIL_FILES = frozenset({'app', 'error'})
 

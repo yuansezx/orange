@@ -1,7 +1,7 @@
 """monitor 应用层端口。"""
 from abc import ABC, abstractmethod
 
-from app.monitor.application.common.dto import CurrentUser
+from app.contracts.iam import CurrentUser
 
 
 class AuthenticationPort(ABC):

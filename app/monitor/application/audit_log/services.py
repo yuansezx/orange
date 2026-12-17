@@ -1,9 +1,9 @@
 from datetime import UTC, datetime
 
+from app.contracts.iam import CurrentUser
 from app.core.utils.schemas import PageResult
 from app.monitor.application.audit_log.dto import AuditLogIn, AuditLogOut, GetAuditLogsIn
 from app.monitor.application.common.decorators import requires_permission
-from app.monitor.application.common.dto import CurrentUser
 from app.monitor.domain.audit_log.entities import AuditLog
 from app.monitor.domain.audit_log.repositories import AuditLogRepository
 from app.monitor.domain.shared.value_objects import AuditLogId
