@@ -47,10 +47,10 @@ class GroupRoleOut(BaseModel):
 class GroupScopeOut(BaseModel):
     """用户在 collaboration 授权模型中的范围（请求级解析结果）。"""
     user_id: UUID
-    direct_group_ids: frozenset[UUID] = frozenset()
-    effective_group_ids: frozenset[UUID] = frozenset()
-    governance_group_ids: frozenset[UUID] = frozenset()
-    participant_group_ids: frozenset[UUID] = frozenset()
+    direct_group_ids: frozenset[GroupId] = frozenset()
+    effective_group_ids: frozenset[GroupId] = frozenset()
+    governance_group_ids: frozenset[GroupId] = frozenset()
+    participant_group_ids: frozenset[GroupId] = frozenset()
     roles: list[GroupRoleOut] = Field(default_factory=list)
 
 

@@ -109,7 +109,7 @@ class GroupApplicationService:
         search = SearchGroup(
             keyword=data.keyword,
             status=data.status,
-            group_ids=frozenset(GroupId(group_id) for group_id in visible_ids),
+            group_ids=frozenset(visible_ids),
             sort_by=data.sort_by,
             order=data.order,
         )

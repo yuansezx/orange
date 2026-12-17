@@ -197,17 +197,16 @@ class GroupAccessService:
         return group
 
     async def list_group_ids(self, user_id: UUID,
-                             capability: GroupCapabilityEnum) -> set[UUID]:
+                             capability: GroupCapabilityEnum) -> set[GroupId]:
         """用户具备某能力的组（列表可见范围）。"""
         return await self.authz.list_group_ids(user_id, capability)
 
     async def resolve_role(self, current_user: CurrentUser,
                            group_id: GroupId) -> GroupRoleEnum | None:
-        return await self.resolve_role_for_user(
-            current_user.user_id.value, group_id.value)
+        return await self.resolve_role_for_user(current_user.user_id.value, group_id)
 
     async def resolve_role_for_user(self, user_id: UUID,
-                                    group_id: UUID) -> GroupRoleEnum | None:
+                                    group_id: GroupId) -> GroupRoleEnum | None:
         """裸 user_id 的单组有效角色（纯引擎事实）。"""
         return await self.authz.resolve_role(user_id, group_id)
 
@@ -217,7 +216,7 @@ class GroupAccessService:
         for role in (GroupRoleEnum.OWNER, GroupRoleEnum.MANAGER,
                      GroupRoleEnum.MEMBER, GroupRoleEnum.GUEST):
             for group_id in await self.authz.list_group_ids_by_role(user_id, role):
-                roles.setdefault(GroupId(group_id), role)
+                roles.setdefault(group_id, role)
         return roles
 
     async def resolve_roles_for_groups(
@@ -231,9 +230,9 @@ class GroupAccessService:
         """用户的协作组范围（直接组 + 有效 / 治理 / 参与者组 + 有效角色）。"""
         roles = await self.resolve_roles(user_id)
         direct_ids = await self.authz.list_direct_group_ids(user_id)
-        effective_ids = frozenset(group_id.value for group_id in roles)
+        effective_ids = frozenset(roles)
         governance_ids = frozenset(
-            group_id.value for group_id, role in roles.items()
+            group_id for group_id, role in roles.items()
             if role in (GroupRoleEnum.OWNER, GroupRoleEnum.MANAGER))
         return GroupScopeOut(
             user_id=user_id,
@@ -247,7 +246,7 @@ class GroupAccessService:
             ],
         )
 
-    async def can_capability(self, user_id: UUID, group_id: UUID,
+    async def can_capability(self, user_id: UUID, group_id: GroupId,
                              capability: GroupCapabilityEnum) -> bool:
         """裸 user_id 的组能力判定（纯引擎事实）。"""
         return await self.authz.can(user_id, group_id, capability)
@@ -273,13 +272,13 @@ class GroupAccessService:
             permission=permission,
         )
 
-    async def participants(self, group_id: UUID) -> set[UUID]:
+    async def participants(self, group_id: GroupId) -> set[UUID]:
         return await self.authz.participants(group_id)
 
     async def can(self, current_user: CurrentUser, group_id: GroupId,
                   capability: GroupCapabilityEnum) -> bool:
         return await self.can_capability(
-            current_user.user_id.value, group_id.value, capability)
+            current_user.user_id.value, group_id, capability)
 
     async def require(self, current_user: CurrentUser, group_id: GroupId,
                       capability: GroupCapabilityEnum) -> None:

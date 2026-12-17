@@ -7,9 +7,7 @@
   索引与引擎随之收敛；
 - 同一资源同时只允许一条活跃请求（`active_key` 唯一兜底）。
 """
-from collections.abc import Iterable
 from typing import Any
-from uuid import UUID
 
 from app.collaboration.application.common.ports import AuditLogWriterPort
 from app.collaboration.application.common.services import (
@@ -148,10 +146,10 @@ class GroupResourceTransferApplicationService:
             self, data: GetGroupResourceTransferRequestsIn
     ) -> list[GroupResourceTransferOut]:
         operator = await self.operator_context.build(data.operator)
-        approvable = self._group_ids(await self.access.list_group_ids(
+        approvable = list(await self.access.list_group_ids(
             operator.user_id.value,
             GroupCapabilityEnum.RESOURCE_TRANSFER_APPROVE))
-        initiable = self._group_ids(await self.access.list_group_ids(
+        initiable = list(await self.access.list_group_ids(
             operator.user_id.value,
             GroupCapabilityEnum.RESOURCE_TRANSFER_INITIATE))
 
@@ -276,10 +274,6 @@ class GroupResourceTransferApplicationService:
         if resource is None:
             raise GroupResourceNotFoundException('资源不存在或已移除')
         return resource
-
-    @staticmethod
-    def _group_ids(group_ids: Iterable[UUID]) -> list[GroupId]:
-        return [GroupId(group_id) for group_id in group_ids]
 
     async def _audit(self, request: GroupResourceTransfer, action: str,
                      summary: str, current_user: CurrentUser,

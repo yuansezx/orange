@@ -35,6 +35,7 @@ from app.collaboration.domain.shared.enums import (
     GroupRoleEnum,
     GroupVisibilityEnum,
 )
+from app.collaboration.domain.shared.value_objects import GroupId
 from app.core.infrastructure.authz import get_authz_client
 
 _SCHEMA_PATH = Path(__file__).with_name('group_authz.zed')
@@ -59,13 +60,13 @@ def _user_subject(user_id: UUID | str) -> SubjectReference:
         object_type='user', object_id=str(user_id)))
 
 
-def _group_subject(group_id: UUID | str) -> SubjectReference:
+def _group_subject(group_id: GroupId) -> SubjectReference:
     return SubjectReference(object=ObjectReference(
-        object_type='group', object_id=str(group_id)))
+        object_type='group', object_id=str(group_id.value)))
 
 
-def _group_object(group_id: UUID | str) -> ObjectReference:
-    return ObjectReference(object_type='group', object_id=str(group_id))
+def _group_object(group_id: GroupId) -> ObjectReference:
+    return ObjectReference(object_type='group', object_id=str(group_id.value))
 
 
 def _resource_object_id(module_code: str, resource_type: str,
@@ -121,10 +122,10 @@ class _UpdateBuilder:
         return list(self._updates.values())
 
 
-def _owner_edge(group_id: UUID, owner_kind: GroupOwnerKindEnum,
+def _owner_edge(group_id: GroupId, owner_kind: GroupOwnerKindEnum,
                 owner_id: UUID) -> tuple[str, SubjectReference]:
     if owner_kind is GroupOwnerKindEnum.GROUP:
-        return 'owner_group', _group_subject(owner_id)
+        return 'owner_group', _group_subject(GroupId(owner_id))
     return 'owner', _user_subject(owner_id)
 
 
@@ -173,7 +174,7 @@ class GroupAuthzAdapter(GroupAuthzPort):
             WriteSchemaRequest(schema=schema), timeout=self._timeout))
         self._remember(response.written_at.token)
 
-    async def can(self, user_id: UUID, group_id: UUID,
+    async def can(self, user_id: UUID, group_id: GroupId,
                   capability: GroupCapabilityEnum) -> bool:
         response = await self._rpc(self._client.CheckPermission(
             CheckPermissionRequest(
@@ -188,7 +189,7 @@ class GroupAuthzAdapter(GroupAuthzPort):
                 == CheckPermissionResponse.PERMISSIONSHIP_HAS_PERMISSION)
 
     async def resolve_role(self, user_id: UUID,
-                           group_id: UUID) -> GroupRoleEnum | None:
+                           group_id: GroupId) -> GroupRoleEnum | None:
         for role in (GroupRoleEnum.OWNER, GroupRoleEnum.MANAGER,
                      GroupRoleEnum.MEMBER, GroupRoleEnum.GUEST):
             if await self._check(user_id, _group_object(group_id),
@@ -211,17 +212,17 @@ class GroupAuthzAdapter(GroupAuthzPort):
                 == CheckPermissionResponse.PERMISSIONSHIP_HAS_PERMISSION)
 
     async def list_group_ids(self, user_id: UUID,
-                             capability: GroupCapabilityEnum) -> set[UUID]:
-        return await self._lookup_ids('group', capability.value, user_id)
+                             capability: GroupCapabilityEnum) -> set[GroupId]:
+        return await self._lookup_group_ids(capability.value, user_id)
 
     async def list_group_ids_by_role(self, user_id: UUID,
-                                     role: GroupRoleEnum) -> set[UUID]:
-        return await self._lookup_ids('group', _ROLE_PERMISSIONS[role], user_id)
+                                     role: GroupRoleEnum) -> set[GroupId]:
+        return await self._lookup_group_ids(_ROLE_PERMISSIONS[role], user_id)
 
-    async def list_direct_group_ids(self, user_id: UUID) -> set[UUID]:
-        return await self._lookup_ids('group', 'direct_view', user_id)
+    async def list_direct_group_ids(self, user_id: UUID) -> set[GroupId]:
+        return await self._lookup_group_ids('direct_view', user_id)
 
-    async def participants(self, group_id: UUID) -> set[UUID]:
+    async def participants(self, group_id: GroupId) -> set[UUID]:
         user_ids: set[UUID] = set()
         try:
             async for response in self._client.LookupSubjects(
@@ -278,32 +279,32 @@ class GroupAuthzAdapter(GroupAuthzPort):
                 f'授权引擎调用失败：{exc.details() or exc.code().name}') from exc
         return resource_ids
 
-    async def _lookup_ids(self, resource_type: str, permission: str,
-                          user_id: UUID) -> set[UUID]:
-        object_ids: set[UUID] = set()
+    async def _lookup_group_ids(self, permission: str,
+                                user_id: UUID) -> set[GroupId]:
+        group_ids: set[GroupId] = set()
         try:
             async for response in self._client.LookupResources(
                     LookupResourcesRequest(
                         consistency=self._consistency(),
-                        resource_object_type=resource_type,
+                        resource_object_type='group',
                         permission=permission,
                         subject=_user_subject(user_id),
                     ),
                     timeout=self._timeout,
             ):
                 try:
-                    object_ids.add(UUID(response.resource_object_id))
+                    group_ids.add(GroupId(UUID(response.resource_object_id)))
                 except ValueError:
                     continue
         except grpc.aio.AioRpcError as exc:
             raise GroupAuthzException(
                 f'授权引擎调用失败：{exc.details() or exc.code().name}') from exc
-        return object_ids
+        return group_ids
 
     # ---------------- 写 ----------------
 
     async def set_group_owner(
-            self, group_id: UUID, owner_kind: GroupOwnerKindEnum,
+            self, group_id: GroupId, owner_kind: GroupOwnerKindEnum,
             owner_id: UUID) -> None:
         resource = _group_object(group_id)
         # 读现有 owner / owner_group 边：转让时清理旧主体；重放也收敛到当前 owner
@@ -319,7 +320,7 @@ class GroupAuthzAdapter(GroupAuthzPort):
         builder.touch(resource, relation, subject)
         await self._write(builder.build())
 
-    async def set_group_member(self, group_id: UUID, user_id: UUID,
+    async def set_group_member(self, group_id: GroupId, user_id: UUID,
                                role: GroupRoleEnum | None) -> None:
         if role is GroupRoleEnum.OWNER:
             raise ValueError('owner 不能作为直接成员角色写入引擎')
@@ -333,7 +334,7 @@ class GroupAuthzAdapter(GroupAuthzPort):
         await self._write(builder.build())
 
     async def set_group_relation(
-            self, source_group_id: UUID, target_group_id: UUID,
+            self, source_group_id: GroupId, target_group_id: GroupId,
             role: GroupRelationRoleEnum | None) -> None:
         target = _group_object(target_group_id)
         source = _group_subject(source_group_id)
@@ -345,7 +346,7 @@ class GroupAuthzAdapter(GroupAuthzPort):
         await self._write(builder.build())
 
     async def sync_group_resource(
-            self, *, group_id: UUID, previous_group_id: UUID | None,
+            self, *, group_id: GroupId, previous_group_id: GroupId | None,
             module_code: str, resource_type: str, resource_id: UUID,
             created_by: UUID, previous_created_by: UUID | None,
             visibility: GroupVisibilityEnum) -> None:
@@ -385,7 +386,7 @@ class GroupAuthzAdapter(GroupAuthzPort):
 
     async def sync_resource_shares(
             self, *, module_code: str, resource_type: str, resource_id: UUID,
-            user_ids: set[UUID], group_ids: set[UUID]) -> None:
+            user_ids: set[UUID], group_ids: set[GroupId]) -> None:
         resource = ObjectReference(
             object_type='resource',
             object_id=_resource_object_id(module_code, resource_type, resource_id),
@@ -393,7 +394,7 @@ class GroupAuthzAdapter(GroupAuthzPort):
         builder = _UpdateBuilder()
 
         desired_users = {str(user_id) for user_id in user_ids}
-        desired_groups = {str(group_id) for group_id in group_ids}
+        desired_groups = {str(group_id.value) for group_id in group_ids}
 
         for relationship in await self._read_relationships(resource, 'viewer_user'):
             if relationship.subject.object.object_id not in desired_users:
@@ -404,7 +405,7 @@ class GroupAuthzAdapter(GroupAuthzPort):
         for relationship in await self._read_relationships(resource, 'viewer_group'):
             if relationship.subject.object.object_id not in desired_groups:
                 builder.delete(resource, 'viewer_group', relationship.subject)
-        for group_id in desired_groups:
+        for group_id in group_ids:
             builder.touch(resource, 'viewer_group', _group_subject(group_id))
 
         await self._write(builder.build())
@@ -427,9 +428,9 @@ class GroupAuthzAdapter(GroupAuthzPort):
                 optional_subject_filter=subject_filter,
             ))
 
-    async def delete_group(self, group_id: UUID, *,
+    async def delete_group(self, group_id: GroupId, *,
                            purge_resources: bool = False) -> None:
-        group_id_str = str(group_id)
+        group_id_str = str(group_id.value)
         # 该组作为 resource 的全部出边（owner/member/source、owner_group、资源归属）
         await self._delete(RelationshipFilter(
             resource_type='group',

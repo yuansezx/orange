@@ -51,7 +51,7 @@ async def get_group_refs(group_ids: list[UUID]) -> list[GroupRefResp]:
 async def can(user_id: UUID, group_id: UUID, capability: str) -> bool:
     """用户是否具备组内某能力；`capability` 为 `GroupCapabilityEnum` 的字符串值。"""
     return await get_group_access_service().can_capability(
-        user_id, group_id, GroupCapabilityEnum(capability))
+        user_id, GroupId(group_id), GroupCapabilityEnum(capability))
 
 
 async def can_resource(*, user_id: UUID, module_code: str, resource_type: str,
@@ -85,10 +85,14 @@ async def get_group_scope(user_id: UUID) -> GroupScopeResp:
     scope = await get_group_access_service().resolve_scope(user_id)
     return GroupScopeResp(
         user_id=scope.user_id,
-        direct_group_ids=scope.direct_group_ids,
-        effective_group_ids=scope.effective_group_ids,
-        governance_group_ids=scope.governance_group_ids,
-        participant_group_ids=scope.participant_group_ids,
+        direct_group_ids=frozenset(
+            group_id.value for group_id in scope.direct_group_ids),
+        effective_group_ids=frozenset(
+            group_id.value for group_id in scope.effective_group_ids),
+        governance_group_ids=frozenset(
+            group_id.value for group_id in scope.governance_group_ids),
+        participant_group_ids=frozenset(
+            group_id.value for group_id in scope.participant_group_ids),
         roles=[
             GroupRoleItemResp(group_id=item.group_id.value, role=item.role)
             for item in scope.roles
@@ -107,12 +111,14 @@ async def resolve_roles(user_id: UUID) -> list[GroupRoleItemResp]:
 
 async def get_participants(group_id: UUID) -> list[UUID]:
     """某组的 participants 多层闭包（用户 id）。"""
-    return sorted(await get_group_access_service().participants(group_id))
+    return sorted(
+        await get_group_access_service().participants(GroupId(group_id)))
 
 
 async def get_group_role(user_id: UUID, group_id: UUID) -> GroupRoleResp:
     """单组有效角色；不存在 / 无角色 → None。"""
-    role = await get_group_access_service().resolve_role_for_user(user_id, group_id)
+    role = await get_group_access_service().resolve_role_for_user(
+        user_id, GroupId(group_id))
     return GroupRoleResp(group_id=group_id, role=role)
 
 

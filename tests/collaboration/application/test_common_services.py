@@ -124,11 +124,11 @@ async def test_group_access_has_no_super_admin_bypass() -> None:
     })
     authz = _FakeAuthz(can_result=False, role=None)
     access = GroupAccessService(_NoopGroupRepo(), authz)
-    group_id = uuid4()
+    group_id = GroupId.new()
 
     assert not await access.can(
-        admin, GroupId(group_id), GroupCapabilityEnum.GROUP_UPDATE)
-    assert await access.resolve_role(admin, GroupId(group_id)) is None
+        admin, group_id, GroupCapabilityEnum.GROUP_UPDATE)
+    assert await access.resolve_role(admin, group_id) is None
     assert not await access.can_capability(
         admin.user_id.value, group_id, GroupCapabilityEnum.GROUP_UPDATE)
     assert await access.resolve_role_for_user(admin.user_id.value, group_id) is None
@@ -138,11 +138,11 @@ async def test_group_access_scope_assembles_roles() -> None:
     group1, group2 = GroupId.new(), GroupId.new()
     authz = _FakeAuthz(
         roles_by_role={
-            GroupRoleEnum.OWNER: {group1.value},
-            GroupRoleEnum.MANAGER: {group2.value},
-            GroupRoleEnum.MEMBER: {group1.value},
+            GroupRoleEnum.OWNER: {group1},
+            GroupRoleEnum.MANAGER: {group2},
+            GroupRoleEnum.MEMBER: {group1},
         },
-        direct_ids={group1.value},
+        direct_ids={group1},
     )
     access = GroupAccessService(_NoopGroupRepo(), authz)
     user_id = uuid4()
@@ -150,10 +150,10 @@ async def test_group_access_scope_assembles_roles() -> None:
     scope = await access.resolve_scope(user_id)
 
     assert scope.user_id == user_id
-    assert scope.direct_group_ids == frozenset({group1.value})
-    assert scope.effective_group_ids == frozenset({group1.value, group2.value})
-    assert scope.governance_group_ids == frozenset({group1.value, group2.value})
-    assert scope.participant_group_ids == frozenset({group1.value, group2.value})
+    assert scope.direct_group_ids == frozenset({group1})
+    assert scope.effective_group_ids == frozenset({group1, group2})
+    assert scope.governance_group_ids == frozenset({group1, group2})
+    assert scope.participant_group_ids == frozenset({group1, group2})
     assert [(item.group_id, item.role) for item in scope.roles] == [
         (group1, GroupRoleEnum.OWNER),
         (group2, GroupRoleEnum.MANAGER),
@@ -161,7 +161,8 @@ async def test_group_access_scope_assembles_roles() -> None:
 
 
 async def test_group_access_delegates_resource_and_participant_queries() -> None:
-    user_id, group_id, resource_id = uuid4(), uuid4(), uuid4()
+    user_id, resource_id = uuid4(), uuid4()
+    group_id = GroupId.new()
     authz = _FakeAuthz(
         can_result=True,
         allowed_resources={resource_id},
