@@ -1,7 +1,4 @@
-"""iam 身份/权限契约用到的值对象（原样抽自 `iam/domain/shared/value_objects.py`）。
-
-只搬快照相关的部分；只用于 iam 内部聚合的值对象（`PermissionId` / `ResourceId` 等）不在此。
-"""
+"""iam 发布的身份/数据范围值对象（对应模块 `domain/shared/value_objects.py` 放置位置）。"""
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict
@@ -27,7 +24,7 @@ class ApiKeyId(BaseEntityId):
 
 
 class RoleSummary(BaseModel):
-    """角色的精简视图（供 CurrentUser 缓存展示 / 可选角色码检查；非完整聚合）。"""
+    """角色的精简视图（供快照展示 / 可选角色码检查；非完整聚合）。"""
     model_config = ConfigDict(frozen=True)
 
     id: RoleId
@@ -45,12 +42,12 @@ class DeptSummary(BaseModel):
 
 
 class DataScopeSpec(BaseModel):
-    """数据范围**规约**（selection）——解析结果，供仓储/查询**翻译**成过滤条件（不推导政策）。"""
+    """数据范围**规约**（selection）——解析结果，供消费方翻译成过滤条件。"""
     model_config = ConfigDict(frozen=True)
 
     kind: DataScopeEnum
-    dept_ids: frozenset[DeptId] = frozenset()   # CUSTOM 的指定部门（DEPT_AND_CHILD 展开后和DEPT的dept_id也放这）
-    actor_id: UserId | None = None              # SELF：本人 id
+    dept_ids: frozenset[DeptId] = frozenset()
+    actor_id: UserId | None = None
 
     @classmethod
     def all(cls) -> Self:
