@@ -1,11 +1,11 @@
 from datetime import UTC, datetime
-from uuid import UUID
 
 from pydantic import model_validator
 
 from app.collaboration.domain.group_relation.exceptions import InvalidGroupRelationException
 from app.collaboration.domain.shared.enums import GroupRelationRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId, GroupRelationId
+from app.contracts.iam import UserId
 from app.core.domain.entities import AuditableEntity
 
 
@@ -13,7 +13,7 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-class GroupRelation(AuditableEntity[UUID]):
+class GroupRelation(AuditableEntity[UserId]):
     """参与关系边 `source → target`。
 
     source 的成员在 target 获得 `role` 作为**角色上限**；有效角色由 ReBAC 引擎
@@ -35,7 +35,7 @@ class GroupRelation(AuditableEntity[UUID]):
 
     @classmethod
     def create(cls, *, source_group_id: GroupId, target_group_id: GroupId,
-               role: GroupRelationRoleEnum, created_by: UUID) -> 'GroupRelation':
+               role: GroupRelationRoleEnum, created_by: UserId) -> 'GroupRelation':
         return cls(
             id=GroupRelationId.new(),
             source_group_id=source_group_id,
@@ -45,29 +45,29 @@ class GroupRelation(AuditableEntity[UUID]):
             created_at=_now(),
         )
 
-    def change_role(self, role: GroupRelationRoleEnum, operator_id: UUID) -> None:
+    def change_role(self, role: GroupRelationRoleEnum, operator_id: UserId) -> None:
         self.role = role
         self._stamp(operator_id)
 
-    def activate(self, role: GroupRelationRoleEnum, operator_id: UUID) -> None:
+    def activate(self, role: GroupRelationRoleEnum, operator_id: UserId) -> None:
         """（重新）添加参与关系：设置角色、清删除痕迹、盖更新审计。"""
         self.role = role
         self.deleted_at = None
         self.deleted_by = None
         self._stamp(operator_id)
 
-    def delete(self, operator_id: UUID) -> None:
+    def delete(self, operator_id: UserId) -> None:
         """移除参与关系 = 软删；不动物理行。"""
         self.deleted_at = _now()
         self.deleted_by = operator_id
         self._stamp(operator_id)
 
-    def restore(self, operator_id: UUID) -> None:
+    def restore(self, operator_id: UserId) -> None:
         """恢复随组解散一起软删的参与关系；保留原角色上限。"""
         self.deleted_at = None
         self.deleted_by = None
         self._stamp(operator_id)
 
-    def _stamp(self, operator_id: UUID) -> None:
+    def _stamp(self, operator_id: UserId) -> None:
         self.updated_by = operator_id
         self.updated_at = _now()

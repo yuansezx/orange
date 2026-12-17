@@ -9,6 +9,7 @@ from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupResourceShareId,
 )
+from app.contracts.iam import UserId
 from app.core.domain.repositories import BaseRepository
 
 
@@ -39,7 +40,7 @@ class GroupResourceShareRepository(
 
     @abstractmethod
     async def get_by_target_user(
-            self, user_id: UUID, *,
+            self, user_id: UserId, *,
             include_deleted: bool = False) -> list[GroupResourceShare]:
         """共享给某用户的全部行（用户彻底删除后的清理用）。"""
         ...

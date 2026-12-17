@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import Field
 
+from app.contracts.iam import UserId
 from app.core.domain.events import BaseEvent, EventDeliveryEnum
 from app.core.domain.value_objects import EventId
 
@@ -22,4 +23,4 @@ class GroupResourceTransferApproved(BaseEvent):
     resource_id: UUID
     source_group_id: UUID
     target_group_id: UUID
-    operator_id: UUID
+    operator_id: UserId

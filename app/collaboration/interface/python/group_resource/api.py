@@ -188,7 +188,7 @@ class _ResourceTransferApprovedCallbackHandler(EventHandler):
             resource_id=approved.resource_id,
             source_group_id=approved.source_group_id,
             target_group_id=approved.target_group_id,
-            operator_id=approved.operator_id,
+            operator_id=approved.operator_id.value,
         ))
 
 

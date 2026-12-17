@@ -32,11 +32,11 @@ def to_model_fields(relation: GroupRelation) -> dict:
         'target_group_id': relation.target_group_id.value,
         'role': relation.role,
         'created_at': relation.created_at,
-        'created_by': relation.created_by,
+        'created_by': relation.created_by.value,
         'updated_at': relation.updated_at,
-        'updated_by': relation.updated_by,
+        'updated_by': relation.updated_by.value if relation.updated_by is not None else None,
         'deleted_at': relation.deleted_at,
-        'deleted_by': relation.deleted_by,
+        'deleted_by': relation.deleted_by.value if relation.deleted_by is not None else None,
     }
 
 

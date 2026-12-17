@@ -8,19 +8,19 @@ from app.collaboration.domain.shared.enums import (
     GroupStatusEnum,
 )
 from app.collaboration.domain.shared.value_objects import GroupId
-from app.contracts.iam import AuthMethodEnum
+from app.contracts.iam import ApiKeyId, AuthMethodEnum, UserId
 
 
 class OperatorIn(BaseModel):
-    """跨模块调用时的操作人上下文（裸值；模块从自己的认证结果映射）。"""
-    user_id: UUID
+    """跨模块调用时的操作人上下文（裸值入边界后转 VO；模块从自己的认证结果映射）。"""
+    user_id: UserId
     auth_method: AuthMethodEnum | None = None
-    api_key_id: UUID | None = None
+    api_key_id: ApiKeyId | None = None
 
 
 class UserRefOut(BaseModel):
-    """用户展示引用（跨模块只传裸 UUID）。"""
-    id: UUID
+    """用户展示引用（跨模块 wire 为裸 UUID，模块内用契约 UserId）。"""
+    id: UserId
     username: str
     nickname: str
     avatar_url: str | None = None
@@ -46,7 +46,7 @@ class GroupRoleOut(BaseModel):
 
 class GroupScopeOut(BaseModel):
     """用户在 collaboration 授权模型中的范围（请求级解析结果）。"""
-    user_id: UUID
+    user_id: UserId
     direct_group_ids: frozenset[GroupId] = frozenset()
     effective_group_ids: frozenset[GroupId] = frozenset()
     governance_group_ids: frozenset[GroupId] = frozenset()

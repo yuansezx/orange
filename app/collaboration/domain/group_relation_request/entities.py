@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from uuid import UUID
 
 from pydantic import model_validator
 
@@ -16,6 +15,7 @@ from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupRelationRequestId,
 )
+from app.contracts.iam import UserId
 from app.core.domain.entities import AuditableEntity
 
 
@@ -23,7 +23,7 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-class GroupRelationRequest(AuditableEntity[UUID]):
+class GroupRelationRequest(AuditableEntity[UserId]):
     """参与关系请求（邀请 / 申请）。
 
     没有多级审批，一步决策；生命周期：
@@ -56,12 +56,12 @@ class GroupRelationRequest(AuditableEntity[UUID]):
     # 最近一次退回修改（非终态）；重提后保留作为「上次退回」展示，不参与状态判断
     return_reason: str | None = None
     returned_at: datetime | None = None
-    returned_by: UUID | None = None
+    returned_by: UserId | None = None
     # invalidated 的原因（如同组对另一请求已通过 / 关系已存在）
     invalid_reason: str | None = None
     # 终态决策（accepted / rejected / cancelled / invalidated）
     resolved_at: datetime | None = None
-    resolved_by: UUID | None = None
+    resolved_by: UserId | None = None
 
     @model_validator(mode='after')
     def _check_not_self(self):
@@ -72,7 +72,7 @@ class GroupRelationRequest(AuditableEntity[UUID]):
     @classmethod
     def create(cls, *, source_group_id: GroupId, target_group_id: GroupId,
                direction: GroupRelationRequestDirectionEnum,
-               proposed_role: GroupRelationRoleEnum, created_by: UUID,
+               proposed_role: GroupRelationRoleEnum, created_by: UserId,
                description: str | None = None) -> 'GroupRelationRequest':
         return cls(
             id=GroupRelationRequestId.new(),
@@ -104,7 +104,7 @@ class GroupRelationRequest(AuditableEntity[UUID]):
 
     def change_material(self, *, description: str | None,
                         proposed_role: GroupRelationRoleEnum,
-                        operator_id: UUID) -> None:
+                        operator_id: UserId) -> None:
         """发起侧修改材料（说明 / 申请角色）；pending / returned 可改。"""
         self._ensure_status(GroupRelationRequestStatusEnum.PENDING,
                             GroupRelationRequestStatusEnum.RETURNED)
@@ -112,7 +112,7 @@ class GroupRelationRequest(AuditableEntity[UUID]):
         self.proposed_role = proposed_role
         self._stamp(operator_id)
 
-    def return_for_changes(self, reason: str, operator_id: UUID) -> None:
+    def return_for_changes(self, reason: str, operator_id: UserId) -> None:
         """审批侧退回修改：非终态，等发起侧修改后 `resubmit` 回到 pending。"""
         self._ensure_status(GroupRelationRequestStatusEnum.PENDING)
         reason = reason.strip()
@@ -124,19 +124,19 @@ class GroupRelationRequest(AuditableEntity[UUID]):
         self.returned_by = operator_id
         self._stamp(operator_id)
 
-    def resubmit(self, operator_id: UUID) -> None:
+    def resubmit(self, operator_id: UserId) -> None:
         """退回后重新提交：回到 pending，等待审批侧再次处理；计时从本次提交重新开始。"""
         self._ensure_status(GroupRelationRequestStatusEnum.RETURNED)
         self.status = GroupRelationRequestStatusEnum.PENDING
         self._stamp(operator_id)
 
-    def accept(self, granted_role: GroupRelationRoleEnum, operator_id: UUID) -> None:
+    def accept(self, granted_role: GroupRelationRoleEnum, operator_id: UserId) -> None:
         """通过：`granted_role` 是审批侧最终确定的授予角色（可不同于 proposed）。"""
         self._ensure_status(GroupRelationRequestStatusEnum.PENDING)
         self.proposed_role = granted_role
         self._resolve(GroupRelationRequestStatusEnum.ACCEPTED, operator_id)
 
-    def auto_accept(self, operator_id: UUID) -> None:
+    def auto_accept(self, operator_id: UserId) -> None:
         """发起即通过：发起者同时具备审批侧 authority，保留请求记录。
 
         `resolved_by` 记发起人；`auto_approved` 标记区别于人工审批。
@@ -145,17 +145,17 @@ class GroupRelationRequest(AuditableEntity[UUID]):
         self.auto_approved = True
         self._resolve(GroupRelationRequestStatusEnum.ACCEPTED, operator_id)
 
-    def reject(self, operator_id: UUID) -> None:
+    def reject(self, operator_id: UserId) -> None:
         self._ensure_status(GroupRelationRequestStatusEnum.PENDING)
         self._resolve(GroupRelationRequestStatusEnum.REJECTED, operator_id)
 
-    def cancel(self, operator_id: UUID) -> None:
+    def cancel(self, operator_id: UserId) -> None:
         """发起侧撤回：审批完成前（pending / returned）可撤销。"""
         self._ensure_status(GroupRelationRequestStatusEnum.PENDING,
                             GroupRelationRequestStatusEnum.RETURNED)
         self._resolve(GroupRelationRequestStatusEnum.CANCELLED, operator_id)
 
-    def invalidate(self, reason: str | None, operator_id: UUID | None) -> None:
+    def invalidate(self, reason: str | None, operator_id: UserId | None) -> None:
         """失效：同组对另一请求已通过 / 关系已存在，本次审批不再可用。"""
         self._ensure_status(GroupRelationRequestStatusEnum.PENDING,
                             GroupRelationRequestStatusEnum.RETURNED)
@@ -165,7 +165,7 @@ class GroupRelationRequest(AuditableEntity[UUID]):
         self.resolved_by = operator_id
         self._stamp(operator_id)
 
-    def delete(self, operator_id: UUID) -> None:
+    def delete(self, operator_id: UserId) -> None:
         """软删：只允许清理已撤销的请求；终态请求（accepted/rejected/invalidated）保留历史。"""
         self._ensure_status(GroupRelationRequestStatusEnum.CANCELLED)
         self.deleted_at = _now()
@@ -178,12 +178,12 @@ class GroupRelationRequest(AuditableEntity[UUID]):
                 f'当前状态 {self.status.value} 不允许该操作')
 
     def _resolve(self, status: GroupRelationRequestStatusEnum,
-                 operator_id: UUID | None) -> None:
+                 operator_id: UserId | None) -> None:
         self.status = status
         self.resolved_at = _now()
         self.resolved_by = operator_id
         self._stamp(operator_id)
 
-    def _stamp(self, operator_id: UUID | None) -> None:
+    def _stamp(self, operator_id: UserId | None) -> None:
         self.updated_by = operator_id
         self.updated_at = _now()

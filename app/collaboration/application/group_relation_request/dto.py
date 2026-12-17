@@ -1,5 +1,4 @@
 from datetime import datetime
-from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -14,6 +13,7 @@ from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupRelationRequestId,
 )
+from app.contracts.iam import UserId
 
 
 class CreateGroupRelationRequestIn(BaseModel):
@@ -54,11 +54,11 @@ class GroupRelationRequestOut(BaseModel):
     auto_approved: bool = False
     return_reason: str | None = None
     returned_at: datetime | None = None
-    returned_by: UUID | None = None
+    returned_by: UserId | None = None
     invalid_reason: str | None = None
     resolved_at: datetime | None = None
-    resolved_by: UUID | None = None
-    requested_by: UUID
+    resolved_by: UserId | None = None
+    requested_by: UserId
     requester: UserRefOut | None = None
     created_at: datetime
     updated_at: datetime | None = None

@@ -1,5 +1,4 @@
 from datetime import datetime
-from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -10,22 +9,23 @@ from app.collaboration.domain.shared.enums import (
     GroupRoleEnum,
 )
 from app.collaboration.domain.shared.value_objects import GroupId, GroupMemberId
+from app.contracts.iam import UserId
 
 
 class AddGroupMemberIn(BaseModel):
-    user_id: UUID
+    user_id: UserId
     role: GroupMemberRoleEnum = GroupMemberRoleEnum.MEMBER
 
 
 class ChangeGroupMemberRoleIn(BaseModel):
-    user_id: UUID
+    user_id: UserId
     role: GroupMemberRoleEnum
 
 
 class GroupMemberOut(BaseModel):
     id: GroupMemberId
     group_id: GroupId
-    user_id: UUID
+    user_id: UserId
     role: GroupRoleEnum
     user: UserRefOut | None = None
     created_at: datetime

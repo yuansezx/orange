@@ -9,6 +9,7 @@ from app.collaboration.domain.group_resource_share.enums import (
     ResourceShareTargetKindEnum,
 )
 from app.collaboration.domain.shared.value_objects import GroupResourceShareId
+from app.contracts.iam import UserId
 from app.core.application.dto import RequestMeta
 
 
@@ -44,7 +45,7 @@ class GroupResourceShareOut(BaseModel):
     target_kind: ResourceShareTargetKindEnum
     target_id: UUID
     created_at: datetime
-    created_by: UUID
+    created_by: UserId
 
     @classmethod
     def from_domain(cls, share: GroupResourceShare) -> 'GroupResourceShareOut':

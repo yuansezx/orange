@@ -39,7 +39,6 @@ from app.collaboration.domain.group_resource_share.repositories import (
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
 from app.contracts.iam import (
-    ApiKeyId,
     AuthContext,
     CurrentUser,
     DataScopeSpec,
@@ -56,7 +55,7 @@ class UserRefService:
     def __init__(self, directory: UserDirectoryPort):
         self.directory = directory
 
-    async def build(self, user_ids: Iterable[UUID]) -> dict[UUID, UserRefOut]:
+    async def build(self, user_ids: Iterable[UserId]) -> dict[UserId, UserRefOut]:
         ids = list(set(user_ids))
         if not ids:
             return {}
@@ -75,14 +74,13 @@ class OperatorContextService:
         self.user_refs = user_refs
 
     async def build(self, operator: OperatorIn) -> CurrentUser:
-        refs = await self.user_refs.build([operator.user_id])
-        ref = refs.get(operator.user_id)
-        user_id = UserId(operator.user_id)
+        user_id = operator.user_id
+        refs = await self.user_refs.build([user_id])
+        ref = refs.get(user_id)
         auth = (
             AuthContext(
                 method=operator.auth_method,
-                api_key_id=(ApiKeyId(operator.api_key_id)
-                            if operator.api_key_id is not None else None),
+                api_key_id=operator.api_key_id,
             ) if operator.auth_method is not None else None
         )
         return CurrentUser(
@@ -139,7 +137,7 @@ class GroupOwnerRefService:
 
     async def build_many(self, groups: Sequence[Group]) -> dict[GroupId, GroupOwnerOut]:
         user_ids = {
-            group.owner_id for group in groups
+            UserId(group.owner_id) for group in groups
             if group.owner_kind is GroupOwnerKindEnum.USER
         }
         owner_group_ids = {
@@ -155,7 +153,7 @@ class GroupOwnerRefService:
         result: dict[GroupId, GroupOwnerOut] = {}
         for group in groups:
             if group.owner_kind is GroupOwnerKindEnum.USER:
-                ref = user_map.get(group.owner_id)
+                ref = user_map.get(UserId(group.owner_id))
                 result[group.id] = GroupOwnerOut(
                     kind=GroupOwnerKindEnum.USER,
                     id=group.owner_id,
@@ -196,21 +194,21 @@ class GroupAccessService:
             raise GroupNotFoundException('组不存在')
         return group
 
-    async def list_group_ids(self, user_id: UUID,
+    async def list_group_ids(self, user_id: UserId,
                              capability: GroupCapabilityEnum) -> set[GroupId]:
         """用户具备某能力的组（列表可见范围）。"""
         return await self.authz.list_group_ids(user_id, capability)
 
     async def resolve_role(self, current_user: CurrentUser,
                            group_id: GroupId) -> GroupRoleEnum | None:
-        return await self.resolve_role_for_user(current_user.user_id.value, group_id)
+        return await self.resolve_role_for_user(current_user.user_id, group_id)
 
-    async def resolve_role_for_user(self, user_id: UUID,
+    async def resolve_role_for_user(self, user_id: UserId,
                                     group_id: GroupId) -> GroupRoleEnum | None:
         """裸 user_id 的单组有效角色（纯引擎事实）。"""
         return await self.authz.resolve_role(user_id, group_id)
 
-    async def resolve_roles(self, user_id: UUID) -> dict[GroupId, GroupRoleEnum]:
+    async def resolve_roles(self, user_id: UserId) -> dict[GroupId, GroupRoleEnum]:
         """用户的全部有效角色（4 次 LookupResources；最强角色优先）。"""
         roles: dict[GroupId, GroupRoleEnum] = {}
         for role in (GroupRoleEnum.OWNER, GroupRoleEnum.MANAGER,
@@ -220,13 +218,13 @@ class GroupAccessService:
         return roles
 
     async def resolve_roles_for_groups(
-            self, user_id: UUID,
+            self, user_id: UserId,
             group_ids: Sequence[GroupId]) -> dict[GroupId, GroupRoleEnum]:
         roles = await self.resolve_roles(user_id)
         return {group_id: roles[group_id] for group_id in group_ids
                 if group_id in roles}
 
-    async def resolve_scope(self, user_id: UUID) -> GroupScopeOut:
+    async def resolve_scope(self, user_id: UserId) -> GroupScopeOut:
         """用户的协作组范围（直接组 + 有效 / 治理 / 参与者组 + 有效角色）。"""
         roles = await self.resolve_roles(user_id)
         direct_ids = await self.authz.list_direct_group_ids(user_id)
@@ -246,12 +244,12 @@ class GroupAccessService:
             ],
         )
 
-    async def can_capability(self, user_id: UUID, group_id: GroupId,
+    async def can_capability(self, user_id: UserId, group_id: GroupId,
                              capability: GroupCapabilityEnum) -> bool:
         """裸 user_id 的组能力判定（纯引擎事实）。"""
         return await self.authz.can(user_id, group_id, capability)
 
-    async def can_resource(self, user_id: UUID, *, module_code: str,
+    async def can_resource(self, user_id: UserId, *, module_code: str,
                            resource_type: str, resource_id: UUID,
                            permission: ResourcePermissionEnum) -> bool:
         return await self.authz.can_resource(
@@ -263,7 +261,7 @@ class GroupAccessService:
         )
 
     async def list_allowed_resources(
-            self, user_id: UUID, *, module_code: str, resource_type: str,
+            self, user_id: UserId, *, module_code: str, resource_type: str,
             permission: ResourcePermissionEnum) -> set[UUID]:
         return await self.authz.list_allowed_resources(
             user_id,
@@ -272,13 +270,13 @@ class GroupAccessService:
             permission=permission,
         )
 
-    async def participants(self, group_id: GroupId) -> set[UUID]:
+    async def participants(self, group_id: GroupId) -> set[UserId]:
         return await self.authz.participants(group_id)
 
     async def can(self, current_user: CurrentUser, group_id: GroupId,
                   capability: GroupCapabilityEnum) -> bool:
         return await self.can_capability(
-            current_user.user_id.value, group_id, capability)
+            current_user.user_id, group_id, capability)
 
     async def require(self, current_user: CurrentUser, group_id: GroupId,
                       capability: GroupCapabilityEnum) -> None:
@@ -322,7 +320,7 @@ class UserCleanupService:
         self.event_bus = event_bus
         self.user_directory = user_directory
 
-    async def cleanup(self, user_id: UUID, operator_id: UUID) -> None:
+    async def cleanup(self, user_id: UserId, operator_id: UserId) -> None:
         async with self.in_transaction():
             await self._transfer_owned_groups(user_id, operator_id)
             await self._remove_memberships(user_id, operator_id)
@@ -334,15 +332,15 @@ class UserCleanupService:
         logger.info('用户 {} 已彻底删除，协作数据清理完成（操作人 {}）',
                     user_id, operator_id)
 
-    async def _transfer_owned_groups(self, user_id: UUID,
-                                     operator_id: UUID) -> None:
+    async def _transfer_owned_groups(self, user_id: UserId,
+                                     operator_id: UserId) -> None:
         groups = await self.group_repo.get_owned_by_user(
             user_id, include_deleted=True)
         if not groups:
             return
         replacements = await self._resolve_manager_replacements(groups)
 
-        admin_id: UUID | None = None
+        admin_id: UserId | None = None
         for group in groups:
             replacement = replacements.get(group.id)
             if replacement is None:
@@ -353,7 +351,7 @@ class UserCleanupService:
                             '平台超管不存在，无法接管无人可接的协作组')
                 replacement = admin_id
             group.reassign_owner(
-                GroupOwnerKindEnum.USER, replacement, operator_id)
+                GroupOwnerKindEnum.USER, replacement.value, operator_id)
             await self.group_repo.update(group)
             await self.event_bus.publish(
                 GroupOwnerChanged(group_id=group.id.value))
@@ -361,13 +359,13 @@ class UserCleanupService:
                         group.id.value, user_id, replacement)
 
     async def _resolve_manager_replacements(
-            self, groups: Sequence[Group]) -> dict[GroupId, UUID]:
+            self, groups: Sequence[Group]) -> dict[GroupId, UserId]:
         """每个组的首选接管人：最早加入、且仍然存在的 manager。
 
         批量硬删时同批另一个 manager 可能也已被物理删除，故用目录批量确认仍在。
         已解散组不取成员（成员行随解散软删），直接走超管兜底。
         """
-        candidates: dict[GroupId, list[UUID]] = {}
+        candidates: dict[GroupId, list[UserId]] = {}
         for group in groups:
             if group.is_deleted:
                 continue
@@ -384,7 +382,7 @@ class UserCleanupService:
         user_ids = {user_id for ids in candidates.values() for user_id in ids}
         existing = {ref.id for ref in
                     await self.user_directory.get_users(list(user_ids))}
-        replacements: dict[GroupId, UUID] = {}
+        replacements: dict[GroupId, UserId] = {}
         for group_id, ids in candidates.items():
             for user_id in ids:
                 if user_id in existing:
@@ -392,8 +390,8 @@ class UserCleanupService:
                     break
         return replacements
 
-    async def _remove_memberships(self, user_id: UUID,
-                                  operator_id: UUID) -> None:
+    async def _remove_memberships(self, user_id: UserId,
+                                  operator_id: UserId) -> None:
         members = await self.member_repo.get_by_user_id(user_id)
         for member in members:
             member.delete(operator_id)
@@ -401,7 +399,7 @@ class UserCleanupService:
             await self.event_bus.publish(GroupMemberChanged(
                 group_id=member.group_id.value, user_id=user_id))
 
-    async def _revoke_shares(self, user_id: UUID, operator_id: UUID) -> None:
+    async def _revoke_shares(self, user_id: UserId, operator_id: UserId) -> None:
         shares = await self.share_repo.get_by_target_user(user_id)
         resources: dict[tuple[str, str, UUID], None] = {}
         for share in shares:

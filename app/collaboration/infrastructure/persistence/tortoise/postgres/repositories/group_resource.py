@@ -38,11 +38,11 @@ def to_model_fields(resource: GroupResource) -> dict:
         'resource_id': resource.resource_id,
         'resource_created_at': resource.resource_created_at,
         'created_at': resource.created_at,
-        'created_by': resource.created_by,
+        'created_by': resource.created_by.value,
         'updated_at': resource.updated_at,
-        'updated_by': resource.updated_by,
+        'updated_by': resource.updated_by.value if resource.updated_by is not None else None,
         'deleted_at': resource.deleted_at,
-        'deleted_by': resource.deleted_by,
+        'deleted_by': resource.deleted_by.value if resource.deleted_by is not None else None,
     }
 
 

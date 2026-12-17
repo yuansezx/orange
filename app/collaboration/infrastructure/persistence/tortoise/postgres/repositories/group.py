@@ -1,5 +1,4 @@
 """Group 聚合的 tortoise 仓储实现。"""
-from uuid import UUID
 
 from tortoise.expressions import Q
 
@@ -9,6 +8,7 @@ from app.collaboration.domain.group.repositories import GroupRepository, SearchG
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, SortOrderEnum
 from app.collaboration.domain.shared.value_objects import GroupId
 from app.collaboration.infrastructure.persistence.tortoise.postgres.models import GroupModel
+from app.contracts.iam import UserId
 from app.core.utils.schemas import PageResult
 
 _SORT_COLUMNS = {
@@ -44,11 +44,11 @@ def to_model_fields(g: Group) -> dict:
         'owner_id': g.owner_id,
         'status': g.status,
         'created_at': g.created_at,
-        'created_by': g.created_by,
+        'created_by': g.created_by.value,
         'updated_at': g.updated_at,
-        'updated_by': g.updated_by,
+        'updated_by': g.updated_by.value if g.updated_by is not None else None,
         'deleted_at': g.deleted_at,
-        'deleted_by': g.deleted_by,
+        'deleted_by': g.deleted_by.value if g.deleted_by is not None else None,
     }
 
 
@@ -134,11 +134,11 @@ class GroupRepositoryTortoiseImpl(GroupRepository):
             qs = qs.filter(deleted_at__isnull=True)
         return [to_domain(m) for m in await qs]
 
-    async def get_owned_by_user(self, user_id: UUID, *,
+    async def get_owned_by_user(self, user_id: UserId, *,
                                 include_deleted: bool = False) -> list[Group]:
         qs = GroupModel.filter(
             owner_kind=GroupOwnerKindEnum.USER,
-            owner_id=user_id,
+            owner_id=user_id.value,
         )
         if not include_deleted:
             qs = qs.filter(deleted_at__isnull=True)

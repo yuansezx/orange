@@ -130,8 +130,9 @@ async def test_group_access_has_no_super_admin_bypass() -> None:
         admin, group_id, GroupCapabilityEnum.GROUP_UPDATE)
     assert await access.resolve_role(admin, group_id) is None
     assert not await access.can_capability(
-        admin.user_id.value, group_id, GroupCapabilityEnum.GROUP_UPDATE)
-    assert await access.resolve_role_for_user(admin.user_id.value, group_id) is None
+        admin.user_id, group_id, GroupCapabilityEnum.GROUP_UPDATE)
+    assert await access.resolve_role_for_user(
+        admin.user_id, group_id) is None
 
 
 async def test_group_access_scope_assembles_roles() -> None:
@@ -145,7 +146,7 @@ async def test_group_access_scope_assembles_roles() -> None:
         direct_ids={group1},
     )
     access = GroupAccessService(_NoopGroupRepo(), authz)
-    user_id = uuid4()
+    user_id = UserId(uuid4())
 
     scope = await access.resolve_scope(user_id)
 
@@ -161,7 +162,7 @@ async def test_group_access_scope_assembles_roles() -> None:
 
 
 async def test_group_access_delegates_resource_and_participant_queries() -> None:
-    user_id, resource_id = uuid4(), uuid4()
+    user_id, resource_id = UserId(uuid4()), uuid4()
     group_id = GroupId.new()
     authz = _FakeAuthz(
         can_result=True,

@@ -18,6 +18,7 @@ from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupResourceTransferId,
 )
+from app.contracts.iam import UserId
 from app.core.application.dto import RequestMeta
 
 
@@ -56,9 +57,9 @@ class GroupResourceTransferOut(BaseModel):
     description: str | None = None
     invalid_reason: str | None = None
     resolved_at: datetime | None = None
-    resolved_by: UUID | None = None
+    resolved_by: UserId | None = None
     created_at: datetime
-    created_by: UUID
+    created_by: UserId
     updated_at: datetime | None = None
 
     @classmethod

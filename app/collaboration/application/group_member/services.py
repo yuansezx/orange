@@ -1,6 +1,5 @@
 """组成员用例：列表 / 添加 / 改角色 / 移除 / 退出。"""
 from typing import Any
-from uuid import UUID
 
 from app.collaboration.application.common.decorators import (
     requires_permission,
@@ -31,7 +30,7 @@ from app.collaboration.domain.group_member.events import GroupMemberChanged
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
 from app.collaboration.domain.shared.enums import GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
-from app.contracts.iam import CurrentUser
+from app.contracts.iam import CurrentUser, UserId
 from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
@@ -112,7 +111,7 @@ class GroupMemberApplicationService:
             if existing is not None and not existing.is_deleted:
                 raise GroupMemberAlreadyExistsException('该用户已是组成员')
             if existing is not None:
-                existing.activate(role, current_user.user_id.value)
+                existing.activate(role, current_user.user_id)
                 member = await self.member_repo.update(existing)
             else:
                 try:
@@ -120,7 +119,7 @@ class GroupMemberApplicationService:
                         group_id=group.id,
                         user_id=data.user_id,
                         role=role,
-                        created_by=current_user.user_id.value,
+                        created_by=current_user.user_id,
                     ))
                 except UniqueConstraintException as exc:
                     raise GroupMemberAlreadyExistsException('该用户已是组成员') from exc
@@ -157,7 +156,7 @@ class GroupMemberApplicationService:
             )
             if member.role is not role:
                 before = member.role
-                member.change_role(role, current_user.user_id.value)
+                member.change_role(role, current_user.user_id)
                 await self.member_repo.update(member)
                 await self.event_bus.publish(GroupMemberChanged(
                 group_id=group.id.value, user_id=member.user_id))
@@ -169,7 +168,7 @@ class GroupMemberApplicationService:
         return GroupMemberOut.from_domain(member, user=users.get(member.user_id))
 
     @requires_permission('collaboration:group:read')
-    async def remove_member(self, group_id: GroupId, user_id: UUID,
+    async def remove_member(self, group_id: GroupId, user_id: UserId,
                             current_user: CurrentUser,
                             request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
@@ -186,7 +185,7 @@ class GroupMemberApplicationService:
                 else GroupCapabilityEnum.GROUP_MANAGE_MEMBERS,
             )
             before = member.role
-            member.delete(current_user.user_id.value)
+            member.delete(current_user.user_id)
             await self.member_repo.update(member)
             await self.event_bus.publish(GroupMemberChanged(
                 group_id=group.id.value, user_id=member.user_id))
@@ -199,17 +198,17 @@ class GroupMemberApplicationService:
                           request_meta: RequestMeta | None = None) -> None:
         async with self.in_transaction():
             group = await self.access.load(group_id)
-            if group.is_owned_by_user(current_user.user_id.value):
+            if group.is_owned_by_user(current_user.user_id):
                 raise GroupOwnerMustTransferException('群主需先转让才能退出组')
             member = await self.member_repo.get_by_group_and_user(
-                group.id, current_user.user_id.value)
+                group.id, current_user.user_id)
             if member is None:
                 # 通过 owner 组 / 参与关系获得角色的派生成员没有直接成员行，不能直接退出
                 raise GroupMemberNotFoundException('你不在该组中')
             await self.access.require(
                 current_user, group.id, GroupCapabilityEnum.GROUP_LEAVE)
             before = member.role
-            member.delete(current_user.user_id.value)
+            member.delete(current_user.user_id)
             await self.member_repo.update(member)
             await self.event_bus.publish(GroupMemberChanged(
                 group_id=group.id.value, user_id=member.user_id))

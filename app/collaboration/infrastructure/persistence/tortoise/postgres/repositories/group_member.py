@@ -1,5 +1,4 @@
 """GroupMember 仓储的 tortoise 实现。"""
-from uuid import UUID
 
 from tortoise.exceptions import IntegrityError
 
@@ -9,6 +8,7 @@ from app.collaboration.domain.shared.value_objects import GroupId, GroupMemberId
 from app.collaboration.infrastructure.persistence.tortoise.postgres.models import (
     GroupMemberModel,
 )
+from app.contracts.iam import UserId
 from app.core.exceptions import UniqueConstraintException
 
 
@@ -31,14 +31,14 @@ def to_model_fields(member: GroupMember) -> dict:
     return {
         'id': member.id.value,
         'group_id': member.group_id.value,
-        'user_id': member.user_id,
+        'user_id': member.user_id.value,
         'role': member.role,
         'created_at': member.created_at,
-        'created_by': member.created_by,
+        'created_by': member.created_by.value,
         'updated_at': member.updated_at,
-        'updated_by': member.updated_by,
+        'updated_by': member.updated_by.value if member.updated_by is not None else None,
         'deleted_at': member.deleted_at,
-        'deleted_by': member.deleted_by,
+        'deleted_by': member.deleted_by.value if member.deleted_by is not None else None,
     }
 
 
@@ -76,9 +76,9 @@ class GroupMemberRepositoryTortoiseImpl(GroupMemberRepository):
                else [entity_ids.value])
         return await GroupMemberModel.filter(id__in=ids).delete()
 
-    async def get_by_group_and_user(self, group_id: GroupId, user_id: UUID, *,
+    async def get_by_group_and_user(self, group_id: GroupId, user_id: UserId, *,
                                     include_deleted: bool = False) -> GroupMember | None:
-        qs = GroupMemberModel.filter(group_id=group_id.value, user_id=user_id)
+        qs = GroupMemberModel.filter(group_id=group_id.value, user_id=user_id.value)
         if not include_deleted:
             qs = qs.filter(deleted_at__isnull=True)
         model = await qs.first()
@@ -91,9 +91,9 @@ class GroupMemberRepositoryTortoiseImpl(GroupMemberRepository):
             qs = qs.filter(deleted_at__isnull=True)
         return [to_domain(m) for m in await qs]
 
-    async def get_by_user_id(self, user_id: UUID, *,
+    async def get_by_user_id(self, user_id: UserId, *,
                              include_deleted: bool = False) -> list[GroupMember]:
-        qs = GroupMemberModel.filter(user_id=user_id)
+        qs = GroupMemberModel.filter(user_id=user_id.value)
         if not include_deleted:
             qs = qs.filter(deleted_at__isnull=True)
         return [to_domain(m) for m in await qs]

@@ -7,6 +7,7 @@ from app.collaboration.domain.group_resource.exceptions import (
     InvalidGroupResourceException,
 )
 from app.collaboration.domain.shared.value_objects import GroupId, GroupResourceId
+from app.contracts.iam import UserId
 from app.core.domain.entities import AuditableEntity
 
 MODULE_CODE_MAX_LENGTH = 64
@@ -29,7 +30,7 @@ def _clean_code(value: str, label: str) -> str:
     return value
 
 
-class GroupResource(AuditableEntity[UUID]):
+class GroupResource(AuditableEntity[UserId]):
     """组资源索引（模块写入的**薄投影**：类型化引用）。
 
     - 权威记录仍在业务模块；这里只保留平台判断所需的最小字段；
@@ -59,7 +60,7 @@ class GroupResource(AuditableEntity[UUID]):
     def create(cls, *, group_id: GroupId, module_code: str,
                resource_type: str, resource_id: UUID,
                resource_created_at: datetime,
-               created_by: UUID) -> 'GroupResource':
+               created_by: UserId) -> 'GroupResource':
         return cls(
             id=GroupResourceId.new(),
             group_id=group_id,
@@ -71,14 +72,14 @@ class GroupResource(AuditableEntity[UUID]):
             created_by=created_by,
         )
 
-    def sync(self, *, group_id: GroupId, operator_id: UUID) -> None:
+    def sync(self, *, group_id: GroupId, operator_id: UserId) -> None:
         """同步归属：转移组 / 恢复后调用；若之前被标记删除则复活。"""
         self.group_id = group_id
         self.deleted_at = None
         self.deleted_by = None
         self._stamp(operator_id)
 
-    def remove(self, operator_id: UUID | None) -> None:
+    def remove(self, operator_id: UserId | None) -> None:
         """跟随资源软删；幂等。"""
         if self.is_deleted:
             return
@@ -86,6 +87,6 @@ class GroupResource(AuditableEntity[UUID]):
         self.deleted_by = operator_id
         self._stamp(operator_id)
 
-    def _stamp(self, operator_id: UUID | None) -> None:
+    def _stamp(self, operator_id: UserId | None) -> None:
         self.updated_by = operator_id
         self.updated_at = _now()

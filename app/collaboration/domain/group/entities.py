@@ -10,6 +10,7 @@ from app.collaboration.domain.group.exceptions import (
 )
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupStatusEnum
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.contracts.iam import UserId
 from app.core.domain.entities import AuditableEntity
 
 GROUP_NAME_MAX_LENGTH = 64
@@ -19,7 +20,7 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-class Group(AuditableEntity[UUID]):
+class Group(AuditableEntity[UserId]):
     """协作容器（聚合根）。
 
     - 所有容器同构 group，不设 team / project 类型；
@@ -56,7 +57,7 @@ class Group(AuditableEntity[UUID]):
 
     @classmethod
     def create(cls, *, name: str, owner_kind: GroupOwnerKindEnum, owner_id: UUID,
-               created_by: UUID, description: str | None = None) -> 'Group':
+               created_by: UserId, description: str | None = None) -> 'Group':
         return cls(
             id=GroupId.new(),
             name=name,
@@ -79,21 +80,22 @@ class Group(AuditableEntity[UUID]):
             return None
         return GroupId(self.owner_id)
 
-    def is_owned_by_user(self, user_id: UUID) -> bool:
-        return self.owner_kind is GroupOwnerKindEnum.USER and self.owner_id == user_id
+    def is_owned_by_user(self, user_id: UserId) -> bool:
+        return (self.owner_kind is GroupOwnerKindEnum.USER
+                and self.owner_id == user_id.value)
 
     def is_owned_by_group(self, group_id: GroupId) -> bool:
         return (self.owner_kind is GroupOwnerKindEnum.GROUP
                 and self.owner_id == group_id.value)
 
-    def change_profile(self, name: str, description: str | None, operator_id: UUID) -> None:
+    def change_profile(self, name: str, description: str | None, operator_id: UserId) -> None:
         """改名称 / 描述；归档组仍允许（归档只冻结内容）。"""
         self._ensure_not_deleted()
         self.name = self._validate_name(name)
         self.description = description
         self._stamp(operator_id)
 
-    def archive(self, operator_id: UUID) -> None:
+    def archive(self, operator_id: UserId) -> None:
         """归档：只冻结内容（建 / 改 / 执行 / 软删恢复 / 转移），管理操作不受影响。"""
         self._ensure_not_deleted()
         if self.is_archived:
@@ -101,7 +103,7 @@ class Group(AuditableEntity[UUID]):
         self.status = GroupStatusEnum.ARCHIVED
         self._stamp(operator_id)
 
-    def unarchive(self, operator_id: UUID) -> None:
+    def unarchive(self, operator_id: UserId) -> None:
         self._ensure_not_deleted()
         if not self.is_archived:
             raise InvalidGroupStateException('组未归档')
@@ -109,7 +111,7 @@ class Group(AuditableEntity[UUID]):
         self._stamp(operator_id)
 
     def transfer_owner(self, owner_kind: GroupOwnerKindEnum, owner_id: UUID,
-                       operator_id: UUID) -> None:
+                       operator_id: UserId) -> None:
         """改 owner principal。
 
         这里只做局部校验（不能 owner 自己）；owner 目标是否存在、用户是否为成员、
@@ -123,7 +125,7 @@ class Group(AuditableEntity[UUID]):
         self._stamp(operator_id)
 
     def reassign_owner(self, owner_kind: GroupOwnerKindEnum, owner_id: UUID,
-                       operator_id: UUID) -> None:
+                       operator_id: UserId) -> None:
         """系统清理改 owner（当前 owner 用户被彻底删除时）。
 
         与 `transfer_owner` 的区别是**允许已解散组**：组在回收站里仍应指向存活主体，
@@ -135,14 +137,14 @@ class Group(AuditableEntity[UUID]):
         self.owner_id = owner_id
         self._stamp(operator_id)
 
-    def dissolve(self, operator_id: UUID) -> None:
+    def dissolve(self, operator_id: UserId) -> None:
         """解散 = 软删；资源 / 成员 / 关系的级联由应用层在同一事务内编排。"""
         self._ensure_not_deleted()
         self.deleted_at = _now()
         self.deleted_by = operator_id
         self._stamp(operator_id)
 
-    def restore(self, operator_id: UUID) -> None:
+    def restore(self, operator_id: UserId) -> None:
         """恢复：清删除痕迹，status 原样保留（是否「必须已删」由用例层判定）。"""
         self.deleted_at = None
         self.deleted_by = None
@@ -175,6 +177,6 @@ class Group(AuditableEntity[UUID]):
         if self.is_deleted:
             raise InvalidGroupStateException('组已解散')
 
-    def _stamp(self, operator_id: UUID) -> None:
+    def _stamp(self, operator_id: UserId) -> None:
         self.updated_by = operator_id
         self.updated_at = _now()

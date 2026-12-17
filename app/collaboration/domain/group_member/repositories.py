@@ -1,8 +1,8 @@
 from abc import abstractmethod
-from uuid import UUID
 
 from app.collaboration.domain.group_member.entities import GroupMember
 from app.collaboration.domain.shared.value_objects import GroupId, GroupMemberId
+from app.contracts.iam import UserId
 from app.core.domain.repositories import BaseRepository
 
 
@@ -13,7 +13,7 @@ class GroupMemberRepository(BaseRepository[GroupMemberId, GroupMember]):
     """
 
     @abstractmethod
-    async def get_by_group_and_user(self, group_id: GroupId, user_id: UUID, *,
+    async def get_by_group_and_user(self, group_id: GroupId, user_id: UserId, *,
                                     include_deleted: bool = False) -> GroupMember | None: ...
 
     @abstractmethod
@@ -21,7 +21,7 @@ class GroupMemberRepository(BaseRepository[GroupMemberId, GroupMember]):
                               include_deleted: bool = False) -> list[GroupMember]: ...
 
     @abstractmethod
-    async def get_by_user_id(self, user_id: UUID, *,
+    async def get_by_user_id(self, user_id: UserId, *,
                              include_deleted: bool = False) -> list[GroupMember]:
         """该用户在所有组的成员行（用户彻底删除后的清理用）。"""
         ...

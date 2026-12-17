@@ -17,6 +17,7 @@ from app.collaboration.domain.shared.value_objects import (
 from app.collaboration.infrastructure.persistence.tortoise.postgres.models import (
     GroupResourceShareModel,
 )
+from app.contracts.iam import UserId
 from app.core.exceptions import UniqueConstraintException
 
 
@@ -46,11 +47,11 @@ def to_model_fields(share: GroupResourceShare) -> dict:
         'target_kind': share.target_kind,
         'target_id': share.target_id,
         'created_at': share.created_at,
-        'created_by': share.created_by,
+        'created_by': share.created_by.value,
         'updated_at': share.updated_at,
-        'updated_by': share.updated_by,
+        'updated_by': share.updated_by.value if share.updated_by is not None else None,
         'deleted_at': share.deleted_at,
-        'deleted_by': share.deleted_by,
+        'deleted_by': share.deleted_by.value if share.deleted_by is not None else None,
     }
 
 
@@ -119,11 +120,11 @@ class GroupResourceShareRepositoryTortoiseImpl(GroupResourceShareRepository):
         return [to_domain(m) for m in await qs]
 
     async def get_by_target_user(
-            self, user_id: UUID, *,
+            self, user_id: UserId, *,
             include_deleted: bool = False) -> list[GroupResourceShare]:
         qs = GroupResourceShareModel.filter(
             target_kind=ResourceShareTargetKindEnum.USER,
-            target_id=user_id,
+            target_id=user_id.value,
         )
         if not include_deleted:
             qs = qs.filter(deleted_at__isnull=True)

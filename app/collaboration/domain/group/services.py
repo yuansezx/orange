@@ -12,6 +12,7 @@ from app.collaboration.domain.group.repositories import GroupRepository
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.contracts.iam import UserId
 
 
 class GroupOwnershipService:
@@ -41,7 +42,8 @@ class GroupOwnershipService:
             return
         await self.ensure_owner_exists(owner_kind, owner_id)
         if owner_kind is GroupOwnerKindEnum.USER:
-            member = await self.member_repo.get_by_group_and_user(group.id, owner_id)
+            member = await self.member_repo.get_by_group_and_user(
+                group.id, UserId(owner_id))
             if member is None:
                 raise GroupOwnerTargetNotMemberException('转让群主的目标用户必须是该组直接成员')
             if member.role is GroupRoleEnum.GUEST:

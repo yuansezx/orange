@@ -11,6 +11,7 @@ from app.collaboration.domain.shared.enums import (
     SortOrderEnum,
 )
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.contracts.iam import UserId
 from app.core.domain.repositories import BaseRepository
 from app.core.utils.schemas import PageResult
 
@@ -53,7 +54,7 @@ class GroupRepository(BaseRepository[GroupId, Group]):
         ...
 
     @abstractmethod
-    async def get_owned_by_user(self, user_id: UUID, *,
+    async def get_owned_by_user(self, user_id: UserId, *,
                                 include_deleted: bool = False) -> list[Group]:
         """owner 是该用户的组（用户彻底删除后的 owner 转移用）。"""
         ...

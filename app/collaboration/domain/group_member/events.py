@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import Field
 
+from app.contracts.iam import UserId
 from app.core.domain.events import BaseEvent, EventDeliveryEnum
 from app.core.domain.value_objects import EventId
 
@@ -15,4 +16,4 @@ class GroupMemberChanged(BaseEvent):
     delivery: ClassVar[EventDeliveryEnum] = EventDeliveryEnum.AT_LEAST_ONCE
     id: EventId = Field(default_factory=EventId.new)
     group_id: UUID
-    user_id: UUID
+    user_id: UserId

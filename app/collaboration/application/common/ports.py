@@ -12,7 +12,7 @@ from app.collaboration.domain.shared.enums import (
     GroupVisibilityEnum,
 )
 from app.collaboration.domain.shared.value_objects import GroupId
-from app.contracts.iam import CurrentUser
+from app.contracts.iam import CurrentUser, UserId
 from app.core.application.dto import RequestMeta
 from app.core.exceptions import InfrastructureBaseException
 
@@ -28,10 +28,10 @@ class UserDirectoryPort(ABC):
     """批量用户展示信息（跨模块只读，按页批量解析，避免 N+1）。"""
 
     @abstractmethod
-    async def get_users(self, user_ids: list[UUID]) -> list[UserRefOut]: ...
+    async def get_users(self, user_ids: list[UserId]) -> list[UserRefOut]: ...
 
     @abstractmethod
-    async def get_super_admin_id(self) -> UUID | None:
+    async def get_super_admin_id(self) -> UserId | None:
         """平台超管 id；用于用户彻底删除后无人可接的组 owner 兜底。"""
 
 
@@ -76,35 +76,35 @@ class GroupAuthzPort(ABC):
         """幂等写入 collaboration 持有的 schema。"""
 
     @abstractmethod
-    async def can(self, user_id: UUID, group_id: GroupId,
+    async def can(self, user_id: UserId, group_id: GroupId,
                   capability: GroupCapabilityEnum) -> bool:
         """用户是否具备组内的具体能力（能力名即引擎 permission）。"""
 
     @abstractmethod
-    async def resolve_role(self, user_id: UUID,
+    async def resolve_role(self, user_id: UserId,
                            group_id: GroupId) -> GroupRoleEnum | None:
         """按 owner → manager → member → guest 查最强有效角色（仅展示）。"""
 
     @abstractmethod
-    async def list_group_ids(self, user_id: UUID,
+    async def list_group_ids(self, user_id: UserId,
                              capability: GroupCapabilityEnum) -> set[GroupId]:
         """用户具备某能力的组（LookupResources）。"""
 
     @abstractmethod
-    async def list_group_ids_by_role(self, user_id: UUID,
+    async def list_group_ids_by_role(self, user_id: UserId,
                                      role: GroupRoleEnum) -> set[GroupId]:
         """用户的某档有效角色所在组（含派生、多层）。"""
 
     @abstractmethod
-    async def list_direct_group_ids(self, user_id: UUID) -> set[GroupId]:
+    async def list_direct_group_ids(self, user_id: UserId) -> set[GroupId]:
         """用户具有**直接角色**的组（`direct_view`，不含派生）。"""
 
     @abstractmethod
-    async def participants(self, group_id: GroupId) -> set[UUID]:
+    async def participants(self, group_id: GroupId) -> set[UserId]:
         """组成员的有效参与者闭包（`participant = is_guest`）。"""
 
     @abstractmethod
-    async def can_resource(self, user_id: UUID, *,
+    async def can_resource(self, user_id: UserId, *,
                            module_code: str, resource_type: str,
                            resource_id: UUID,
                            permission: ResourcePermissionEnum) -> bool:
@@ -112,7 +112,7 @@ class GroupAuthzPort(ABC):
 
     @abstractmethod
     async def list_allowed_resources(
-            self, user_id: UUID, *, module_code: str, resource_type: str,
+            self, user_id: UserId, *, module_code: str, resource_type: str,
             permission: ResourcePermissionEnum) -> set[UUID]:
         """用户在某模块资源类型下具备权限的资源 id 集合。"""
 
@@ -125,7 +125,7 @@ class GroupAuthzPort(ABC):
         """替换 owner principal（建组 / 转让）：读出现有 owner 边，删除后写新。"""
 
     @abstractmethod
-    async def set_group_member(self, group_id: GroupId, user_id: UUID,
+    async def set_group_member(self, group_id: GroupId, user_id: UserId,
                                role: GroupRoleEnum | None) -> None:
         """写直接成员角色；`None` = 移除。只清理 guest/member/manager 直接边。"""
 
@@ -139,7 +139,7 @@ class GroupAuthzPort(ABC):
     async def sync_group_resource(
             self, *, group_id: GroupId, previous_group_id: GroupId | None,
             module_code: str, resource_type: str, resource_id: UUID,
-            created_by: UUID, previous_created_by: UUID | None,
+            created_by: UserId, previous_created_by: UserId | None,
             visibility: GroupVisibilityEnum) -> None:
         """同步资源归属 / 创建者 / 可见性关系（`visible_to_*`）；
         显式共享的 `viewer_user` / `viewer_group` 不在此处增删。"""
@@ -147,7 +147,7 @@ class GroupAuthzPort(ABC):
     @abstractmethod
     async def sync_resource_shares(
             self, *, module_code: str, resource_type: str, resource_id: UUID,
-            user_ids: set[UUID], group_ids: set[GroupId]) -> None:
+            user_ids: set[UserId], group_ids: set[GroupId]) -> None:
         """按当前共享事实重写 `viewer_user` / `viewer_group` 边（幂等、可乱序）。"""
 
     @abstractmethod
@@ -167,7 +167,7 @@ class GroupAuthzPort(ABC):
         """
 
     @abstractmethod
-    async def delete_user(self, user_id: UUID) -> None:
+    async def delete_user(self, user_id: UserId) -> None:
         """删除引擎中以该用户为 subject 的全部关系（幂等）。
 
         覆盖组 owner / 直接成员 / 资源 creator / viewer_user。

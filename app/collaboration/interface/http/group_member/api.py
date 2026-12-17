@@ -16,7 +16,7 @@ from app.collaboration.interface.http.group_member.schemas import (
     GroupMemberListResp,
     GroupMemberResp,
 )
-from app.contracts.iam import CurrentUser
+from app.contracts.iam import CurrentUser, UserId
 from app.core.application.dto import RequestMeta
 from app.core.interface.http.dependencies import get_request_meta
 
@@ -58,7 +58,7 @@ async def change_member_role(
     request_meta: RequestMeta = Depends(get_request_meta),
     app_service: GroupMemberApplicationService = Depends(get_group_member_app_service),
 ) -> GroupMemberResp:
-    data = ChangeGroupMemberRoleIn(user_id=user_id, role=body.role)
+    data = ChangeGroupMemberRoleIn(user_id=UserId(user_id), role=body.role)
     member = await app_service.change_member_role(
         GroupId(group_id), data, current_user, request_meta)
     return GroupMemberResp(**member.model_dump())
@@ -74,7 +74,7 @@ async def remove_member(
     app_service: GroupMemberApplicationService = Depends(get_group_member_app_service),
 ) -> None:
     await app_service.remove_member(
-        GroupId(group_id), user_id, current_user, request_meta)
+        GroupId(group_id), UserId(user_id), current_user, request_meta)
 
 
 @group_member_router.post('/{group_id}/leave', status_code=status.HTTP_204_NO_CONTENT,

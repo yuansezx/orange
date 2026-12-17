@@ -34,6 +34,7 @@ from app.collaboration.domain.group_resource_share.repositories import (
     GroupResourceShareRepository,
 )
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.contracts.iam import UserId
 from app.core.domain.event_bus import EventHandler
 from app.core.domain.events import BaseEvent
 
@@ -160,7 +161,7 @@ class GroupAuthzProjectionHandler(EventHandler):
             module_code=event.module_code,
             resource_type=event.resource_type,
             resource_id=event.resource_id,
-            user_ids={share.target_id for share in shares
+            user_ids={UserId(share.target_id) for share in shares
                       if share.target_kind is ResourceShareTargetKindEnum.USER},
             group_ids={GroupId(share.target_id) for share in shares
                        if share.target_kind is ResourceShareTargetKindEnum.GROUP},

@@ -120,7 +120,7 @@ class GroupResourceTransferApplicationService:
                         source_group_id=resource.group_id,
                         target_group_id=target.id,
                         description=data.description,
-                        created_by=operator.user_id.value,
+                        created_by=operator.user_id,
                     ))
                 await self._audit(
                     request, 'initiate', '发起资源转移请求',
@@ -147,10 +147,10 @@ class GroupResourceTransferApplicationService:
     ) -> list[GroupResourceTransferOut]:
         operator = await self.operator_context.build(data.operator)
         approvable = list(await self.access.list_group_ids(
-            operator.user_id.value,
+            operator.user_id,
             GroupCapabilityEnum.RESOURCE_TRANSFER_APPROVE))
         initiable = list(await self.access.list_group_ids(
-            operator.user_id.value,
+            operator.user_id,
             GroupCapabilityEnum.RESOURCE_TRANSFER_INITIATE))
 
         match data.view:
@@ -202,13 +202,13 @@ class GroupResourceTransferApplicationService:
                 invalidated = '目标组不可转移'
 
             if invalidated is not None:
-                request.invalidate(invalidated, operator.user_id.value)
+                request.invalidate(invalidated, operator.user_id)
                 await self.transfer_repo.update(request)
                 await self._audit(
                     request, 'invalidate', '资源转移请求失效',
                     operator, data.request_meta)
             else:
-                request.accept(operator.user_id.value)
+                request.accept(operator.user_id)
                 await self.transfer_repo.update(request)
                 await self.event_bus.publish(GroupResourceTransferApproved(
                     request_id=request.id.value,
@@ -217,7 +217,7 @@ class GroupResourceTransferApplicationService:
                     resource_id=request.resource_id,
                     source_group_id=request.source_group_id.value,
                     target_group_id=request.target_group_id.value,
-                    operator_id=operator.user_id.value,
+                    operator_id=operator.user_id,
                 ))
                 await self._audit(
                     request, 'accept', '通过资源转移请求',
@@ -234,7 +234,7 @@ class GroupResourceTransferApplicationService:
             await self.access.require(
                 operator, request.target_group_id,
                 GroupCapabilityEnum.RESOURCE_TRANSFER_APPROVE)
-            request.reject(operator.user_id.value)
+            request.reject(operator.user_id)
             await self.transfer_repo.update(request)
             await self._audit(
                 request, 'reject', '拒绝资源转移请求',
@@ -250,7 +250,7 @@ class GroupResourceTransferApplicationService:
             await self.access.require(
                 operator, request.source_group_id,
                 GroupCapabilityEnum.RESOURCE_TRANSFER_INITIATE)
-            request.cancel(operator.user_id.value)
+            request.cancel(operator.user_id)
             await self.transfer_repo.update(request)
             await self._audit(
                 request, 'cancel', '撤销资源转移请求',

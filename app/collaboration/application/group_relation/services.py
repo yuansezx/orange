@@ -93,7 +93,7 @@ class GroupRelationApplicationService:
             if existing is not None and not existing.is_deleted:
                 raise GroupRelationAlreadyExistsException('参与关系已存在')
             if existing is not None:
-                existing.activate(data.role, current_user.user_id.value)
+                existing.activate(data.role, current_user.user_id)
                 relation = await self.relation_repo.update(existing)
             else:
                 try:
@@ -101,7 +101,7 @@ class GroupRelationApplicationService:
                         source_group_id=source.id,
                         target_group_id=target.id,
                         role=data.role,
-                        created_by=current_user.user_id.value,
+                        created_by=current_user.user_id,
                     ))
                 except UniqueConstraintException as exc:
                     raise GroupRelationAlreadyExistsException('参与关系已存在') from exc
@@ -134,7 +134,7 @@ class GroupRelationApplicationService:
             if relation is None:
                 raise GroupRelationNotFoundException('参与关系不存在')
             before = relation.role
-            relation.change_role(data.role, current_user.user_id.value)
+            relation.change_role(data.role, current_user.user_id)
             await self.relation_repo.update(relation)
             await self.event_bus.publish(GroupRelationChanged(
                 source_group_id=relation.source_group_id.value,
@@ -168,7 +168,7 @@ class GroupRelationApplicationService:
             if relation is None:
                 raise GroupRelationNotFoundException('参与关系不存在')
             before = relation.role
-            relation.delete(current_user.user_id.value)
+            relation.delete(current_user.user_id)
             await self.relation_repo.update(relation)
             await self.event_bus.publish(GroupRelationChanged(
                 source_group_id=relation.source_group_id.value,

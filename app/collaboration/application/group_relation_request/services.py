@@ -129,7 +129,7 @@ class GroupRelationRequestApplicationService:
                     direction=data.direction,
                     proposed_role=data.proposed_role,
                     description=data.description,
-                    created_by=current_user.user_id.value,
+                    created_by=current_user.user_id,
                 ))
                 await self._audit(
                     request, 'create', '发起组参与关系请求', current_user, request_meta)
@@ -156,7 +156,7 @@ class GroupRelationRequestApplicationService:
             request.change_material(
                 description=data.description,
                 proposed_role=data.proposed_role,
-                operator_id=current_user.user_id.value,
+                operator_id=current_user.user_id,
             )
             await self.request_repo.update(request)
             await self._audit(
@@ -172,7 +172,7 @@ class GroupRelationRequestApplicationService:
         async with self.in_transaction():
             request = await self._load(request_id)
             await self._require_initiator(current_user, request)
-            request.resubmit(current_user.user_id.value)
+            request.resubmit(current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
                 request, 'resubmit', '重新提交组参与关系请求',
@@ -186,7 +186,7 @@ class GroupRelationRequestApplicationService:
         async with self.in_transaction():
             request = await self._load(request_id)
             await self._require_initiator(current_user, request)
-            request.cancel(current_user.user_id.value)
+            request.cancel(current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
                 request, 'cancel', '撤销组参与关系请求', current_user, request_meta)
@@ -200,7 +200,7 @@ class GroupRelationRequestApplicationService:
         async with self.in_transaction():
             request = await self._load(request_id)
             await self._require_initiator(current_user, request)
-            request.delete(current_user.user_id.value)
+            request.delete(current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
                 request, 'delete', '删除已撤销的组参与关系请求',
@@ -217,7 +217,7 @@ class GroupRelationRequestApplicationService:
         async with self.in_transaction():
             request = await self._load(request_id)
             await self._require_approver(current_user, request)
-            request.return_for_changes(data.reason, current_user.user_id.value)
+            request.return_for_changes(data.reason, current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
                 request, 'return', '退回组参与关系请求修改',
@@ -241,7 +241,7 @@ class GroupRelationRequestApplicationService:
                     request.source_group_id, request.target_group_id)
                 if existing is not None:
                     # 关系已被其他请求 / 直接添加建立：本次审批失效，保留记录
-                    request.invalidate('参与关系已存在，本次审批失效', current_user.user_id.value)
+                    request.invalidate('参与关系已存在，本次审批失效', current_user.user_id)
                     await self.request_repo.update(request)
                     await self._audit(
                         request, 'invalidate', '参与关系已存在，审批失效',
@@ -250,9 +250,9 @@ class GroupRelationRequestApplicationService:
                     invalidated = True
                 else:
                     granted_role = data.granted_role or request.proposed_role
-                    request.accept(granted_role, current_user.user_id.value)
+                    request.accept(granted_role, current_user.user_id)
                     relation = await self._upsert_relation(
-                        request, granted_role, current_user.user_id.value)
+                        request, granted_role, current_user.user_id)
                     await self.request_repo.update(request)
                     invalidated_ids = await self._invalidate_others(
                         request, current_user, request_meta)
@@ -279,7 +279,7 @@ class GroupRelationRequestApplicationService:
         async with self.in_transaction():
             request = await self._load(request_id)
             await self._require_approver(current_user, request)
-            request.reject(current_user.user_id.value)
+            request.reject(current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
                 request, 'reject', '拒绝组参与关系请求', current_user, request_meta)
@@ -311,7 +311,7 @@ class GroupRelationRequestApplicationService:
             request = await self._load(request_id)
             if not request.is_active:
                 return
-            request.invalidate('参与关系已存在，本次审批失效', current_user.user_id.value)
+            request.invalidate('参与关系已存在，本次审批失效', current_user.user_id)
             await self.request_repo.update(request)
             await self._audit(
                 request, 'invalidate', '参与关系已存在，审批失效',
@@ -328,7 +328,7 @@ class GroupRelationRequestApplicationService:
         for other in others:
             if other.id == accepted.id:
                 continue
-            other.invalidate('参与关系已被其他审批通过', current_user.user_id.value)
+            other.invalidate('参与关系已被其他审批通过', current_user.user_id)
             await self.request_repo.update(other)
             await self._audit(
                 other, 'invalidate', '参与关系请求因其他审批通过而失效',
@@ -385,9 +385,9 @@ class GroupRelationRequestApplicationService:
                            current_user: CurrentUser,
                            request_meta: RequestMeta | None) -> None:
         """发起者同时具备两侧 authority：发起即通过并保留请求记录。"""
-        request.auto_accept(current_user.user_id.value)
+        request.auto_accept(current_user.user_id)
         relation = await self._upsert_relation(
-            request, request.proposed_role, current_user.user_id.value)
+            request, request.proposed_role, current_user.user_id)
         await self.request_repo.update(request)
         invalidated_ids = await self._invalidate_others(
             request, current_user, request_meta)

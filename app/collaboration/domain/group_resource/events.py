@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import Field
 
 from app.collaboration.domain.shared.enums import GroupVisibilityEnum
+from app.contracts.iam import UserId
 from app.core.domain.events import BaseEvent, EventDeliveryEnum
 from app.core.domain.value_objects import EventId
 
@@ -24,7 +25,7 @@ class GroupResourceChanged(BaseEvent):
     revision: datetime
     visibility: GroupVisibilityEnum
     previous_group_id: UUID | None = None
-    previous_created_by: UUID | None = None
+    previous_created_by: UserId | None = None
 
 
 class GroupResourceRemoved(BaseEvent):

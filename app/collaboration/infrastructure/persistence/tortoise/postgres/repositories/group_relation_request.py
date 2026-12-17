@@ -58,16 +58,18 @@ def to_model_fields(request: GroupRelationRequest) -> dict:
         'status': request.status,
         'return_reason': request.return_reason,
         'returned_at': request.returned_at,
-        'returned_by': request.returned_by,
+        'returned_by': (request.returned_by.value
+                        if request.returned_by is not None else None),
         'invalid_reason': request.invalid_reason,
         'resolved_at': request.resolved_at,
-        'resolved_by': request.resolved_by,
+        'resolved_by': (request.resolved_by.value
+                        if request.resolved_by is not None else None),
         'created_at': request.created_at,
-        'created_by': request.created_by,
+        'created_by': request.created_by.value,
         'updated_at': request.updated_at,
-        'updated_by': request.updated_by,
+        'updated_by': request.updated_by.value if request.updated_by is not None else None,
         'deleted_at': request.deleted_at,
-        'deleted_by': request.deleted_by,
+        'deleted_by': request.deleted_by.value if request.deleted_by is not None else None,
     }
 
 

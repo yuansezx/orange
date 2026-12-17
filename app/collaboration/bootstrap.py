@@ -12,6 +12,7 @@ from app.collaboration.interface.dependences import (
     get_group_authz_projection_handler,
     get_user_cleanup_service,
 )
+from app.contracts.iam import UserId
 from app.core import get_event_bus
 from app.core.infrastructure import persistence
 from app.iam.interface.python import (
@@ -48,7 +49,8 @@ COLLABORATION_RESOURCE_DECLARATIONS: list[RegisterResourceReq] = [
 
 async def _cleanup_hard_deleted_user(user_id: UUID, operator_id: UUID) -> None:
     """iam `UserHardDeleted` 订阅回调：清理该用户的组 owner / 成员 / 共享 / 引擎边。"""
-    await get_user_cleanup_service().cleanup(user_id, operator_id)
+    await get_user_cleanup_service().cleanup(
+        UserId(user_id), UserId(operator_id))
 
 
 async def bootstrap() -> None:

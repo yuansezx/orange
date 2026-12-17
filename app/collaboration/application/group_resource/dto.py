@@ -7,15 +7,16 @@ from app.collaboration.application.common.dto import UserRefOut
 from app.collaboration.domain.group_resource.entities import GroupResource
 from app.collaboration.domain.shared.enums import GroupVisibilityEnum
 from app.collaboration.domain.shared.value_objects import GroupId, GroupResourceId
+from app.contracts.iam import UserId
 
 
 class UpsertGroupResourceIn(BaseModel):
-    """模块写入 / 同步一条资源引用（跨模块调用，`created_by` 为资源创建人裸 UUID）。"""
+    """模块写入 / 同步一条资源引用（跨模块调用，`created_by` 为资源创建人）。"""
     group_id: GroupId
     module_code: str
     resource_type: str
     resource_id: UUID
-    created_by: UUID
+    created_by: UserId
     resource_created_at: datetime
     # 用户侧可见性只进引擎；薄索引不存
     visibility: GroupVisibilityEnum = GroupVisibilityEnum.SELF
@@ -26,7 +27,7 @@ class RemoveGroupResourceIn(BaseModel):
     module_code: str
     resource_type: str
     resource_id: UUID
-    operator_id: UUID | None = None
+    operator_id: UserId | None = None
 
 
 class GetGroupResourcesIn(BaseModel):
