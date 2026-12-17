@@ -38,7 +38,7 @@ async def get_group_refs(group_ids: list[UUID]) -> list[GroupRefResp]:
         [GroupId(group_id) for group_id in group_ids])
     return [
         GroupRefResp(
-            id=ref.id.value,
+            id=ref.id,
             name=ref.name,
             status=ref.status,
             deleted=ref.deleted,
@@ -85,17 +85,13 @@ async def get_group_scope(user_id: UUID) -> GroupScopeResp:
     """解析用户直接 / 派生 / 治理组、participants 可达组与有效角色。"""
     scope = await get_group_access_service().resolve_scope(UserId(user_id))
     return GroupScopeResp(
-        user_id=scope.user_id.value,
-        direct_group_ids=frozenset(
-            group_id.value for group_id in scope.direct_group_ids),
-        effective_group_ids=frozenset(
-            group_id.value for group_id in scope.effective_group_ids),
-        governance_group_ids=frozenset(
-            group_id.value for group_id in scope.governance_group_ids),
-        participant_group_ids=frozenset(
-            group_id.value for group_id in scope.participant_group_ids),
+        user_id=scope.user_id,
+        direct_group_ids=scope.direct_group_ids,
+        effective_group_ids=scope.effective_group_ids,
+        governance_group_ids=scope.governance_group_ids,
+        participant_group_ids=scope.participant_group_ids,
         roles=[
-            GroupRoleItemResp(group_id=item.group_id.value, role=item.role)
+            GroupRoleItemResp(group_id=item.group_id, role=item.role)
             for item in scope.roles
         ],
     )
@@ -105,7 +101,7 @@ async def resolve_roles(user_id: UUID) -> list[GroupRoleItemResp]:
     """用户在各组的有效角色（展示值；授权判定仍按能力）。"""
     roles = await get_group_access_service().resolve_roles(UserId(user_id))
     return [
-        GroupRoleItemResp(group_id=group_id.value, role=role)
+        GroupRoleItemResp(group_id=group_id, role=role)
         for group_id, role in roles.items()
     ]
 
@@ -118,9 +114,10 @@ async def get_participants(group_id: UUID) -> list[UUID]:
 
 async def get_group_role(user_id: UUID, group_id: UUID) -> GroupRoleResp:
     """单组有效角色；不存在 / 无角色 → None。"""
+    group_id_vo = GroupId(group_id)
     role = await get_group_access_service().resolve_role_for_user(
-        UserId(user_id), GroupId(group_id))
-    return GroupRoleResp(group_id=group_id, role=role)
+        UserId(user_id), group_id_vo)
+    return GroupRoleResp(group_id=group_id_vo, role=role)
 
 
 # ---------------- 生命周期事件订阅（组解散） ----------------

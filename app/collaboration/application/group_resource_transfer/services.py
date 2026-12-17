@@ -52,7 +52,6 @@ from app.collaboration.domain.group_resource_transfer.repositories import (
     GroupResourceTransferRepository,
 )
 from app.collaboration.domain.shared.value_objects import (
-    GroupId,
     GroupResourceTransferId,
 )
 from app.contracts.iam import CurrentUser
@@ -95,10 +94,10 @@ class GroupResourceTransferApplicationService:
                     operator, resource.group_id,
                     GroupCapabilityEnum.RESOURCE_TRANSFER_INITIATE)
 
-                if data.target_group_id == resource.group_id.value:
+                if data.target_group_id == resource.group_id:
                     raise InvalidGroupResourceTransferException(
                         '目标组不能是当前归属组')
-                target = await self.group_repo.get(GroupId(data.target_group_id))
+                target = await self.group_repo.get(data.target_group_id)
                 if target is None:
                     raise InvalidGroupResourceTransferException(
                         '目标组不存在或已解散')

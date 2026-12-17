@@ -28,7 +28,6 @@ from app.collaboration.domain.group_resource_transfer.events import (
 )
 from app.collaboration.domain.shared.value_objects import (
     GroupId,
-    GroupResourceShareId,
     GroupResourceTransferId,
 )
 from app.collaboration.interface.dependences import (
@@ -66,7 +65,7 @@ def _operator(req: OperatorReq) -> OperatorIn:
 async def upsert_group_resource(req: UpsertGroupResourceReq) -> None:
     """创建 / 更新资源引用；转移组、恢复、visibility 变更都走这里。"""
     await get_group_resource_app_service().upsert_resource(UpsertGroupResourceIn(
-        group_id=GroupId(req.group_id),
+        group_id=req.group_id,
         module_code=req.module_code,
         resource_type=req.resource_type,
         resource_id=req.resource_id,
@@ -102,7 +101,7 @@ async def share_resource(req: ShareResourceReq) -> ResourceShareResp:
 async def unshare_resource(req: UnshareResourceReq) -> None:
     await get_group_resource_share_app_service().unshare_resource(
         UnshareGroupResourceIn(
-            share_id=GroupResourceShareId(req.share_id),
+            share_id=req.share_id,
             operator=_operator(req.operator),
             request_meta=req.request_meta,
         ))
@@ -144,7 +143,7 @@ async def decide_resource_transfer(
         req: DecideResourceTransferReq) -> ResourceTransferResp:
     request = await get_group_resource_transfer_app_service().decide_transfer(
         DecideGroupResourceTransferIn(
-            request_id=GroupResourceTransferId(req.request_id),
+            request_id=req.request_id,
             action=req.action,
             reason=req.reason,
             operator=_operator(req.operator),
@@ -182,13 +181,13 @@ class _ResourceTransferApprovedCallbackHandler(EventHandler):
     async def handle(self, event: BaseEvent) -> None:
         approved = cast(GroupResourceTransferApproved, event)
         await self._callback(ResourceTransferApprovedResp(
-            request_id=approved.request_id,
+            request_id=GroupResourceTransferId(approved.request_id),
             module_code=approved.module_code,
             resource_type=approved.resource_type,
             resource_id=approved.resource_id,
-            source_group_id=approved.source_group_id,
-            target_group_id=approved.target_group_id,
-            operator_id=approved.operator_id.value,
+            source_group_id=GroupId(approved.source_group_id),
+            target_group_id=GroupId(approved.target_group_id),
+            operator_id=approved.operator_id,
         ))
 
 

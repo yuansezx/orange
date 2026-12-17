@@ -26,7 +26,7 @@ class InitiateGroupResourceTransferIn(BaseModel):
     module_code: str
     resource_type: str
     resource_id: UUID
-    target_group_id: UUID
+    target_group_id: GroupId
     description: str | None = None
     operator: OperatorIn
     request_meta: RequestMeta | None = None
