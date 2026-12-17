@@ -1,8 +1,8 @@
 """审计写入防腐适配器：collaboration 调用方上下文 → monitor 公开写入 DTO。"""
 from typing import Any
 
-from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.ports import AuditLogWriterPort
+from app.contracts.iam import CurrentUser
 from app.core.application.dto import RequestMeta
 from app.monitor.interface.python.audit_log import (
     AuditLogReq as MonitorAuditLogReq,
@@ -35,7 +35,7 @@ class AuditLogWriterAdapter(AuditLogWriterPort):
             target_type=target_type,
             target_id=target_id,
             target_name=target_name,
-            operator_id=current_user.user_id if current_user else None,
+            operator_id=current_user.user_id.value if current_user else None,
             operator_username=current_user.username if current_user else None,
             operator_nickname=current_user.nickname if current_user else None,
             auth_method=method.value if method else None,

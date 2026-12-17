@@ -6,7 +6,6 @@
 from typing import Any
 
 from app.collaboration.application.common.decorators import requires_permission
-from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.exceptions import (
     CollaborationPermissionDeniedException,
 )
@@ -31,6 +30,7 @@ from app.collaboration.domain.group_relation.events import GroupRelationChanged
 from app.collaboration.domain.group_relation.exceptions import InvalidGroupRelationException
 from app.collaboration.domain.group_relation.repositories import GroupRelationRepository
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.contracts.iam import CurrentUser
 from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
@@ -93,7 +93,7 @@ class GroupRelationApplicationService:
             if existing is not None and not existing.is_deleted:
                 raise GroupRelationAlreadyExistsException('参与关系已存在')
             if existing is not None:
-                existing.activate(data.role, current_user.user_id)
+                existing.activate(data.role, current_user.user_id.value)
                 relation = await self.relation_repo.update(existing)
             else:
                 try:
@@ -101,7 +101,7 @@ class GroupRelationApplicationService:
                         source_group_id=source.id,
                         target_group_id=target.id,
                         role=data.role,
-                        created_by=current_user.user_id,
+                        created_by=current_user.user_id.value,
                     ))
                 except UniqueConstraintException as exc:
                     raise GroupRelationAlreadyExistsException('参与关系已存在') from exc
@@ -134,7 +134,7 @@ class GroupRelationApplicationService:
             if relation is None:
                 raise GroupRelationNotFoundException('参与关系不存在')
             before = relation.role
-            relation.change_role(data.role, current_user.user_id)
+            relation.change_role(data.role, current_user.user_id.value)
             await self.relation_repo.update(relation)
             await self.event_bus.publish(GroupRelationChanged(
                 source_group_id=relation.source_group_id.value,
@@ -168,7 +168,7 @@ class GroupRelationApplicationService:
             if relation is None:
                 raise GroupRelationNotFoundException('参与关系不存在')
             before = relation.role
-            relation.delete(current_user.user_id)
+            relation.delete(current_user.user_id.value)
             await self.relation_repo.update(relation)
             await self.event_bus.publish(GroupRelationChanged(
                 source_group_id=relation.source_group_id.value,

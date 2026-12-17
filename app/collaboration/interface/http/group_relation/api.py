@@ -3,7 +3,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.group_relation.dto import ChangeGroupRelationRoleIn
 from app.collaboration.application.group_relation.enums import GroupRelationSideEnum
 from app.collaboration.application.group_relation.services import (
@@ -17,6 +16,7 @@ from app.collaboration.interface.http.group_relation.schemas import (
     ChangeGroupRelationRoleReq,
     GroupRelationResp,
 )
+from app.contracts.iam import CurrentUser
 from app.core.application.dto import RequestMeta
 from app.core.interface.http.dependencies import get_request_meta
 

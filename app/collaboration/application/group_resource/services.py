@@ -10,7 +10,6 @@ from app.collaboration.application.common.decorators import (
     requires_permission,
     requires_session,
 )
-from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.services import (
     GroupAccessService,
     UserRefService,
@@ -40,6 +39,7 @@ from app.collaboration.domain.group_resource_transfer.repositories import (
     GroupResourceTransferRepository,
 )
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.contracts.iam import CurrentUser
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
 from app.core.utils.schemas import PageResult

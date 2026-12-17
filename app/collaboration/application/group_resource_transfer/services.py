@@ -11,8 +11,6 @@ from collections.abc import Iterable
 from typing import Any
 from uuid import UUID
 
-from app.collaboration.application.common.dto import CurrentUser
-from app.collaboration.application.common.enums import UserTypeEnum
 from app.collaboration.application.common.ports import AuditLogWriterPort
 from app.collaboration.application.common.services import (
     GroupAccessService,
@@ -59,6 +57,7 @@ from app.collaboration.domain.shared.value_objects import (
     GroupId,
     GroupResourceTransferId,
 )
+from app.contracts.iam import CurrentUser, UserTypeEnum
 from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
@@ -123,7 +122,7 @@ class GroupResourceTransferApplicationService:
                         source_group_id=resource.group_id,
                         target_group_id=target.id,
                         description=data.description,
-                        created_by=operator.user_id,
+                        created_by=operator.user_id.value,
                     ))
                 await self._audit(
                     request, 'initiate', '发起资源转移请求',
@@ -152,11 +151,11 @@ class GroupResourceTransferApplicationService:
         is_super_admin = operator.user_type is UserTypeEnum.SUPER_ADMIN
         approvable = (None if is_super_admin
                       else self._group_ids(await self.access.list_group_ids(
-                          operator.user_id,
+                          operator.user_id.value,
                           GroupCapabilityEnum.RESOURCE_TRANSFER_APPROVE)))
         initiable = (None if is_super_admin
                      else self._group_ids(await self.access.list_group_ids(
-                         operator.user_id,
+                         operator.user_id.value,
                          GroupCapabilityEnum.RESOURCE_TRANSFER_INITIATE)))
 
         match data.view:
@@ -208,13 +207,13 @@ class GroupResourceTransferApplicationService:
                 invalidated = '目标组不可转移'
 
             if invalidated is not None:
-                request.invalidate(invalidated, operator.user_id)
+                request.invalidate(invalidated, operator.user_id.value)
                 await self.transfer_repo.update(request)
                 await self._audit(
                     request, 'invalidate', '资源转移请求失效',
                     operator, data.request_meta)
             else:
-                request.accept(operator.user_id)
+                request.accept(operator.user_id.value)
                 await self.transfer_repo.update(request)
                 await self.event_bus.publish(GroupResourceTransferApproved(
                     request_id=request.id.value,
@@ -223,7 +222,7 @@ class GroupResourceTransferApplicationService:
                     resource_id=request.resource_id,
                     source_group_id=request.source_group_id.value,
                     target_group_id=request.target_group_id.value,
-                    operator_id=operator.user_id,
+                    operator_id=operator.user_id.value,
                 ))
                 await self._audit(
                     request, 'accept', '通过资源转移请求',
@@ -240,7 +239,7 @@ class GroupResourceTransferApplicationService:
             await self.access.require(
                 operator, request.target_group_id,
                 GroupCapabilityEnum.RESOURCE_TRANSFER_APPROVE)
-            request.reject(operator.user_id)
+            request.reject(operator.user_id.value)
             await self.transfer_repo.update(request)
             await self._audit(
                 request, 'reject', '拒绝资源转移请求',
@@ -256,7 +255,7 @@ class GroupResourceTransferApplicationService:
             await self.access.require(
                 operator, request.source_group_id,
                 GroupCapabilityEnum.RESOURCE_TRANSFER_INITIATE)
-            request.cancel(operator.user_id)
+            request.cancel(operator.user_id.value)
             await self.transfer_repo.update(request)
             await self._audit(
                 request, 'cancel', '撤销资源转移请求',

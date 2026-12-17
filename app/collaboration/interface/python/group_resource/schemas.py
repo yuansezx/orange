@@ -7,7 +7,6 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.collaboration.application.common.enums import AuthMethodEnum
 from app.collaboration.application.group_resource_transfer.enums import (
     GroupResourceTransferActionEnum,
     GroupResourceTransferViewEnum,
@@ -19,6 +18,7 @@ from app.collaboration.domain.group_resource_transfer.enums import (
     GroupResourceTransferStatusEnum,
 )
 from app.collaboration.domain.shared.enums import GroupVisibilityEnum
+from app.contracts.iam import AuthMethodEnum
 from app.core.application.dto import RequestMeta
 
 

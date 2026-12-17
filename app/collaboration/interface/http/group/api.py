@@ -4,7 +4,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.group.dto import TransferGroupOwnerIn, UpdateGroupIn
 from app.collaboration.application.group.services import GroupApplicationService
 from app.collaboration.application.group_member.services import (
@@ -34,6 +33,7 @@ from app.collaboration.interface.http.group_member.schemas import GroupMemberLis
 from app.collaboration.interface.http.group_resource.schemas import (
     GroupResourceSummaryResp,
 )
+from app.contracts.iam import CurrentUser
 from app.core.application.dto import RequestMeta
 from app.core.interface.http.dependencies import get_request_meta
 from app.core.utils.schemas import PageResult

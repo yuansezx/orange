@@ -9,14 +9,11 @@ from uuid import UUID
 from loguru import logger
 
 from app.collaboration.application.common.dto import (
-    AuthContext,
-    CurrentUser,
     GroupOwnerOut,
     GroupRefOut,
     OperatorIn,
     UserRefOut,
 )
-from app.collaboration.application.common.enums import UserTypeEnum
 from app.collaboration.application.common.exceptions import (
     CollaborationPermissionDeniedException,
     CollaborationSuperAdminNotFoundException,
@@ -37,6 +34,14 @@ from app.collaboration.domain.group_resource_share.repositories import (
 )
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.contracts.iam import (
+    ApiKeyId,
+    AuthContext,
+    CurrentUser,
+    DataScopeSpec,
+    UserId,
+    UserTypeEnum,
+)
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
 
@@ -68,15 +73,24 @@ class OperatorContextService:
     async def build(self, operator: OperatorIn) -> CurrentUser:
         refs = await self.user_refs.build([operator.user_id])
         ref = refs.get(operator.user_id)
-        auth = (AuthContext(method=operator.auth_method,
-                            api_key_id=operator.api_key_id)
-                if operator.auth_method is not None else None)
+        user_id = UserId(operator.user_id)
+        auth = (
+            AuthContext(
+                method=operator.auth_method,
+                api_key_id=(ApiKeyId(operator.api_key_id)
+                            if operator.api_key_id is not None else None),
+            ) if operator.auth_method is not None else None
+        )
         return CurrentUser(
-            user_id=operator.user_id,
+            user_id=user_id,
             username=ref.username if ref else '',
             nickname=ref.nickname if ref else '',
             user_type=(UserTypeEnum.SUPER_ADMIN if operator.is_super_admin
                        else UserTypeEnum.ADMIN_CREATED),
+            # Python API 调用方上下文不涉及 iam 数据范围；占位满足快照契约
+            data_scope_spec=(DataScopeSpec.all() if operator.is_super_admin
+                             else DataScopeSpec.own(user_id)),
+            dept=None,
             auth=auth,
         )
 
@@ -174,7 +188,7 @@ class GroupAccessService:
         if self._is_super_admin(current_user):
             # 超管具备全部能力；展示上按 owner 呈现，便于前端显示管理入口
             return GroupRoleEnum.OWNER
-        return await self.authz.resolve_role(current_user.user_id, group_id.value)
+        return await self.authz.resolve_role(current_user.user_id.value, group_id.value)
 
     async def resolve_roles(self, user_id: UUID) -> dict[GroupId, GroupRoleEnum]:
         """用户的全部有效角色（4 次 LookupResources；最强角色优先）。"""
@@ -197,7 +211,7 @@ class GroupAccessService:
         if self._is_super_admin(current_user):
             return True
         return await self.authz.can(
-            current_user.user_id, group_id.value, capability)
+            current_user.user_id.value, group_id.value, capability)
 
     async def require(self, current_user: CurrentUser, group_id: GroupId,
                       capability: GroupCapabilityEnum) -> None:

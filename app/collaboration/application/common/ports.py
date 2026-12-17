@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 from uuid import UUID
 
-from app.collaboration.application.common.dto import CurrentUser, UserRefOut
+from app.collaboration.application.common.dto import UserRefOut
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
 from app.collaboration.domain.group_resource.enums import ResourcePermissionEnum
 from app.collaboration.domain.shared.enums import (
@@ -11,6 +11,7 @@ from app.collaboration.domain.shared.enums import (
     GroupRoleEnum,
     GroupVisibilityEnum,
 )
+from app.contracts.iam import CurrentUser
 from app.core.application.dto import RequestMeta
 from app.core.exceptions import InfrastructureBaseException
 

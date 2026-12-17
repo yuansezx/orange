@@ -4,7 +4,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.group_resource.dto import GetGroupResourcesIn
 from app.collaboration.application.group_resource.services import (
     GroupResourceApplicationService,
@@ -17,6 +16,7 @@ from app.collaboration.interface.http.group_resource.schemas import (
     GroupResourceResp,
     GroupResourceSummaryResp,
 )
+from app.contracts.iam import CurrentUser
 from app.core.utils.schemas import PageResult
 
 group_resource_router = APIRouter(prefix='/groups', tags=['协作组资源'])

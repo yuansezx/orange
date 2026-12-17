@@ -7,7 +7,6 @@
 """
 from typing import Any
 
-from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.ports import AuditLogWriterPort
 from app.collaboration.application.common.services import (
     GroupAccessService,
@@ -43,6 +42,7 @@ from app.collaboration.domain.group_resource_share.repositories import (
     GroupResourceShareRepository,
 )
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.contracts.iam import CurrentUser
 from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
@@ -86,7 +86,7 @@ class GroupResourceShareApplicationService:
                     resource.resource_id,
                     data.target_kind, data.target_id, include_deleted=True)
                 if existing is not None:
-                    existing.revive(operator.user_id)
+                    existing.revive(operator.user_id.value)
                     share = await self.share_repo.update(existing)
                 else:
                     share = await self.share_repo.create(GroupResourceShare.create(
@@ -95,7 +95,7 @@ class GroupResourceShareApplicationService:
                         resource_id=resource.resource_id,
                         target_kind=data.target_kind,
                         target_id=data.target_id,
-                        created_by=operator.user_id,
+                        created_by=operator.user_id.value,
                     ))
                 await self.event_bus.publish(GroupResourceShareChanged(
                     module_code=share.module_code,
@@ -125,7 +125,7 @@ class GroupResourceShareApplicationService:
                 share.module_code, share.resource_type, share.resource_id)
             await self.access.require(
                 operator, resource.group_id, self._capability(share.target_kind))
-            share.revoke(operator.user_id)
+            share.revoke(operator.user_id.value)
             await self.share_repo.update(share)
             await self.event_bus.publish(GroupResourceShareChanged(
                 module_code=share.module_code,

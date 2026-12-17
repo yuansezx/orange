@@ -5,12 +5,12 @@
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.collaboration.application.common.dto import CurrentUser
 from app.collaboration.application.common.exceptions import (
     CollaborationUnauthenticatedException,
 )
 from app.collaboration.application.common.ports import AuthenticationPort
 from app.collaboration.interface.dependences import get_authentication
+from app.contracts.iam import CurrentUser
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 

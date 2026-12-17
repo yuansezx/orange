@@ -7,7 +7,7 @@ from app.collaboration.application.common.decorators import (
     requires_permission,
     requires_session,
 )
-from app.collaboration.application.common.dto import CurrentUser, GroupOwnerOut
+from app.collaboration.application.common.dto import GroupOwnerOut
 from app.collaboration.application.common.ports import AuditLogWriterPort
 from app.collaboration.application.common.services import (
     GroupAccessService,
@@ -60,6 +60,7 @@ from app.collaboration.domain.group_resource_transfer.repositories import (
 )
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
 from app.collaboration.domain.shared.value_objects import GroupId
+from app.contracts.iam import CurrentUser
 from app.core.application.dto import RequestMeta
 from app.core.domain.event_bus import EventBus
 from app.core.domain.units_of_work import InTransactionType
@@ -104,7 +105,7 @@ class GroupApplicationService:
                          current_user: CurrentUser) -> PageResult[GroupOut]:
         """我可见的组（引擎 `group_view`，含归档、不含已解散）。"""
         visible_ids = await self.access.list_group_ids(
-            current_user.user_id, GroupCapabilityEnum.GROUP_VIEW)
+            current_user.user_id.value, GroupCapabilityEnum.GROUP_VIEW)
         search = SearchGroup(
             keyword=data.keyword,
             status=data.status,
@@ -116,7 +117,7 @@ class GroupApplicationService:
         groups = result.data or []
         owners = await self.owner_refs.build_many(groups)
         roles = await self.access.resolve_roles_for_groups(
-            current_user.user_id, [group.id for group in groups])
+            current_user.user_id.value, [group.id for group in groups])
         return PageResult(
             page=result.page,
             page_size=result.page_size,
@@ -191,8 +192,8 @@ class GroupApplicationService:
                 name=data.name,
                 description=data.description,
                 owner_kind=GroupOwnerKindEnum.USER,
-                owner_id=current_user.user_id,
-                created_by=current_user.user_id,
+                owner_id=current_user.user_id.value,
+                created_by=current_user.user_id.value,
             ))
             await self.event_bus.publish(GroupOwnerChanged(group_id=group.id.value))
             await self._audit(
@@ -202,7 +203,7 @@ class GroupApplicationService:
         if owner.name is None:
             owner = GroupOwnerOut(
                 kind=GroupOwnerKindEnum.USER,
-                id=current_user.user_id,
+                id=current_user.user_id.value,
                 name=current_user.nickname,
             )
         return GroupOut.from_domain(
@@ -222,7 +223,7 @@ class GroupApplicationService:
             new_description = (
                 data.description if 'description' in provided else group.description)
             before = {'name': group.name, 'description': group.description}
-            group.change_profile(new_name, new_description, current_user.user_id)
+            group.change_profile(new_name, new_description, current_user.user_id.value)
             await self.group_repo.update(group)
             after = {'name': group.name, 'description': group.description}
             await self._audit(
@@ -243,7 +244,7 @@ class GroupApplicationService:
             group = await self.access.load(group_id)
             await self.access.require(
                 current_user, group.id, GroupCapabilityEnum.GROUP_ARCHIVE)
-            group.archive(current_user.user_id)
+            group.archive(current_user.user_id.value)
             await self.group_repo.update(group)
             await self._audit(
                 group, 'archive', f'归档协作组 {group.name}', current_user, request_meta)
@@ -258,7 +259,7 @@ class GroupApplicationService:
             group = await self.access.load(group_id)
             await self.access.require(
                 current_user, group.id, GroupCapabilityEnum.GROUP_UNARCHIVE)
-            group.unarchive(current_user.user_id)
+            group.unarchive(current_user.user_id.value)
             await self.group_repo.update(group)
             await self._audit(
                 group, 'unarchive', f'取消归档协作组 {group.name}',
@@ -280,7 +281,7 @@ class GroupApplicationService:
             previous_kind = group.owner_kind
             previous_id = group.owner_id
             before = {'kind': previous_kind.value, 'id': str(previous_id)}
-            group.transfer_owner(data.owner_kind, data.owner_id, current_user.user_id)
+            group.transfer_owner(data.owner_kind, data.owner_id, current_user.user_id.value)
             await self.group_repo.update(group)
             await self.event_bus.publish(GroupOwnerChanged(group_id=group.id.value))
             await self._audit(
@@ -302,7 +303,7 @@ class GroupApplicationService:
 
         跨模块资源（工具产物等）的级联留给资源模块通过事件接入，不在此硬编码。
         """
-        operator = current_user.user_id
+        operator = current_user.user_id.value
         async with self.in_transaction():
             group = await self.access.load(group_id)
             await self.access.require(
@@ -393,7 +394,7 @@ class GroupApplicationService:
             # 先恢复组行；两阶段处理让 owner 校验与级联判定能看到本批其他组已复活
             dissolved_at = {group.id: group.deleted_at for group in groups}
             for group in groups:
-                group.restore(current_user.user_id)
+                group.restore(current_user.user_id.value)
                 await self.group_repo.update(group)
 
             for group in groups:
@@ -414,7 +415,7 @@ class GroupApplicationService:
                 for member in members:
                     if (member.is_deleted and member.deleted_at is not None
                             and member.deleted_at >= deleted_at):
-                        member.restore(current_user.user_id)
+                        member.restore(current_user.user_id.value)
                         await self.member_repo.update(member)
                         restored_members += 1
 
@@ -438,7 +439,7 @@ class GroupApplicationService:
                         else relation.source_group_id)
                     if await self.group_repo.get(other_group_id) is None:
                         continue
-                    relation.restore(current_user.user_id)
+                    relation.restore(current_user.user_id.value)
                     await self.relation_repo.update(relation)
                     restored_relations += 1
 
@@ -452,7 +453,7 @@ class GroupApplicationService:
             # 引擎投影按当前 DB 事实重放 owner / 成员 / 关系；模块可自行复活资源
             for group in groups:
                 await self.event_bus.publish(GroupRestored(
-                    group_id=group.id.value, operator_id=current_user.user_id))
+                    group_id=group.id.value, operator_id=current_user.user_id.value))
 
     @requires_permission('collaboration:group:admin_hard_delete')
     @requires_session
@@ -583,7 +584,7 @@ class GroupApplicationService:
                 # 组本身 + 外部资源共享给该组的 viewer_group 边：幂等 purge
                 for group in groups:
                     await self.event_bus.publish(GroupHardDeleted(
-                        group_id=group.id.value, operator_id=current_user.user_id))
+                        group_id=group.id.value, operator_id=current_user.user_id.value))
         except BusinessBaseException as exc:
             await self._write_batch_failure_audit(
                 'hard_delete', ids, current_user, request_meta, exc, failed_id)
