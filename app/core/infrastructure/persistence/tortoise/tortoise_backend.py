@@ -12,9 +12,17 @@ from app.core.infrastructure.persistence.tortoise.outbox import TortoiseEventOut
 from app.core.infrastructure.settings import CORE_SETTINGS
 
 
-def module_connection(module: str) -> str:
-    """模块声明的逻辑连接名（`DB_CONNECTION`，缺省 default）。"""
-    return getattr(import_module(f'app.{module}'), 'DB_CONNECTION', 'default')
+def module_connection(module: str) -> str | None:
+    """模块声明的逻辑连接名（`DB_CONNECTION`）；缺失或为 None 表示该模块不用持久化。"""
+    return getattr(import_module(f'app.{module}'), 'DB_CONNECTION', None)
+
+
+def _require_connection(module: str) -> str:
+    connection = module_connection(module)
+    if connection is None:
+        raise RuntimeError(
+            f"模块 {module!r} 未声明持久化连接（DB_CONNECTION 缺失或为 None）")
+    return connection
 
 
 def _load_dialect(backend: str):
@@ -25,7 +33,7 @@ def _load_dialect(backend: str):
 
 def module_backend(module: str) -> str:
     """某模块所用连接名（`DB_CONNECTION`）对应的 backend（连接的引擎/方言）。"""
-    return CORE_SETTINGS.persistence.connections[module_connection(module)]['backend']
+    return CORE_SETTINGS.persistence.connections[_require_connection(module)]['backend']
 
 
 def infra_module(module: str, sub: str):
@@ -48,7 +56,8 @@ def event_outbox_store(model):
 def _build_apps() -> dict:
     """按约定 app.{模块}.infrastructure.persistence.{orm}.{backend}.models 汇总各模块的模型。
 
-    每个模块用哪个连接，由模块自己的 `DB_CONNECTION` 声明（缺省 'default'）；
+    每个模块用哪个连接，由模块自己的 `DB_CONNECTION` 声明；缺失或为 None 表示不用持久化，
+    跳过该模块（不要求模型路径、不占 aerich app）。
     连接名→物理库由 config 的 `persistence.connections` 绑定；`{backend}` 由该连接声明。
 
     aerich.models（迁移追踪表）在每个模块里都列一份：tortoise 内部按 _meta.app 去重，
@@ -58,6 +67,8 @@ def _build_apps() -> dict:
     apps = {}
     for m in CORE_SETTINGS.modules:
         connection = module_connection(m)
+        if connection is None:
+            continue
         apps[m] = {
             'models': [
                 f'app.{m}.infrastructure.persistence.{orm}.{module_backend(m)}.models',
@@ -154,5 +165,5 @@ class TortoiseTransactionContext(TransactionContext):
 
 def get_in_transaction(module: str | None = None) -> InTransactionType:
     """事务工厂：绑定模块的连接名；不传 module 则用默认连接。"""
-    connection = module_connection(module) if module else None
+    connection = _require_connection(module) if module else None
     return partial(TortoiseTransactionContext, connection)

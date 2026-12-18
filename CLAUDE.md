@@ -156,7 +156,7 @@ app/                               # 后端（本文件详述）；仓库根另�
   - 抽象层：`core/infrastructure/persistence/__init__.py`（`start/stop_persistence`、`get_in_transaction`）
   - 具体后端：`core/infrastructure/persistence/{orm}/{orm}_backend.py`
   - DB 方言：`core/infrastructure/persistence/{orm}/{backend}/{backend}_backend.py`（由**连接声明的 `backend`** 选；把连接拼成 ORM 认的连接，补 `engine`）——**不同连接可用不同引擎**
-  - **每模块连接**：模块在自己 `__init__.py` 声明 `DB_CONNECTION`（缺省 `'default'`），core 读取作该模块 app 的 `default_connection`；连接名→物理库由 config 的 `persistence.connections` 绑定（**连接名 = dev 与 ops 的契约**）
+  - **每模块连接**：模块在自己 `__init__.py` 声明 `DB_CONNECTION`；**缺失或为 `None` 表示该模块不用持久化**（跳过 Tortoise app / 迁移，不要求模型路径）；声明了连接名则 core 读取作该模块 app 的 `default_connection`；连接名→物理库由 config 的 `persistence.connections` 绑定（**连接名 = dev 与 ops 的契约**）
   - **模块基础设施按方言分目录**：`app.{模块}.infrastructure.persistence.{orm}.{backend}/{models,repositories,queries}`；`{backend}` 由该模块连接的 `backend` 决定（**models/queries/repositories 都按方言拆开**）。模型须在 `{backend}/models/__init__.py` 汇总导出（否则 Tortoise 发现不到）
   - 组合根取方言实现：`core.infrastructure.persistence.module_infra(模块, 子模块)`（按模块的连接解析 backend、动态导入）；组合根**不硬编码方言**
   - 迁移：aerich，`migrations/` **不入库**（版本账本在数据库 `aerich` 表）；`auto_migrate` 控制启动期是否迁移。按模块逐个 app 执行时须清空 aerich 的**类级** `Migrate.upgrade_operators/downgrade_operators`——它们不会随 `Command` 重置，否则上一个模块的 DDL 会被写进下一个模块的迁移
