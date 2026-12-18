@@ -20,6 +20,14 @@ def _import_platform_modules() -> None:
             importlib.import_module(info.name)
 
 
+def _is_platform_module(cls: type) -> bool:
+    """只检查平台模块定义的异常；链接进来的非平台模块（如 tools）有自持命名空间。"""
+    module = cls.__module__
+    return any(
+        module == name or module.startswith(f'{name}.')
+        for name in PLATFORM_MODULES)
+
+
 def _business_exceptions() -> list[type[BusinessBaseException]]:
     found: list[type[BusinessBaseException]] = []
     stack = list(BusinessBaseException.__subclasses__())
@@ -27,6 +35,8 @@ def _business_exceptions() -> list[type[BusinessBaseException]]:
         cls = stack.pop()
         stack.extend(cls.__subclasses__())
         if cls.__name__.endswith('BusinessBaseException'):
+            continue
+        if not _is_platform_module(cls):
             continue
         found.append(cls)
     return found
