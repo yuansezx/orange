@@ -1,4 +1,5 @@
 import ast
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -7,6 +8,9 @@ from app.collaboration.domain.group.enums import (
 )
 from app.collaboration.domain.group_resource.enums import (
     ResourcePermissionEnum as ProviderResourcePermissionEnum,
+)
+from app.collaboration.domain.group_resource_share.enums import (
+    ResourceShareTargetKindEnum as ProviderShareTargetKindEnum,
 )
 from app.collaboration.domain.shared.enums import (
     GroupRoleEnum as ProviderRoleEnum,
@@ -18,6 +22,9 @@ from app.collaboration.interface.python.group.schemas import (
     GroupRoleItemResp,
     GroupScopeResp,
 )
+from app.collaboration.interface.python.group_resource.schemas import (
+    ResourceShareResp,
+)
 from app.contracts.collaboration import (
     GroupCapabilityEnum,
     GroupId,
@@ -28,6 +35,9 @@ from app.contracts.collaboration import (
     GroupStatusEnum,
     GroupVisibilityEnum,
     ResourcePermissionEnum,
+    ResourceShare,
+    ResourceShareId,
+    ResourceShareTargetKindEnum,
 )
 from app.contracts.iam import UserId
 
@@ -42,6 +52,7 @@ def test_enum_values_match_provider() -> None:
     assert _values(GroupRoleEnum) == _values(ProviderRoleEnum)
     assert _values(GroupStatusEnum) == _values(ProviderStatusEnum)
     assert _values(GroupVisibilityEnum) == _values(ProviderVisibilityEnum)
+    assert _values(ResourceShareTargetKindEnum) == _values(ProviderShareTargetKindEnum)
 
 
 def test_group_ref_maps_from_provider_response() -> None:
@@ -83,6 +94,33 @@ def test_group_scope_maps_from_provider_response() -> None:
         GroupRoleEntry(group_id=GroupId(group1), role=GroupRoleEnum.OWNER),
         GroupRoleEntry(group_id=GroupId(group2), role=GroupRoleEnum.MEMBER),
     ]
+
+
+def test_resource_share_maps_from_provider_response() -> None:
+    share_id, resource_id, target_id, creator_id = (
+        uuid4(), uuid4(), uuid4(), uuid4())
+    created_at = datetime.now(UTC)
+    resp = ResourceShareResp(
+        id=share_id,
+        module_code='tools',
+        resource_type='task',
+        resource_id=resource_id,
+        target_kind='group',
+        target_id=target_id,
+        created_at=created_at,
+        created_by=creator_id,
+    )
+
+    share = ResourceShare.model_validate(resp.model_dump())
+
+    assert isinstance(share.id, ResourceShareId)
+    assert share.id.value == share_id
+    assert isinstance(share.target_kind, ResourceShareTargetKindEnum)
+    assert share.target_kind is ResourceShareTargetKindEnum.GROUP
+    assert share.resource_id == resource_id
+    assert share.target_id == target_id
+    assert isinstance(share.created_by, UserId)
+    assert share.created_by.value == creator_id
 
 
 def test_contract_has_no_provider_or_infra_imports() -> None:

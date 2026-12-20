@@ -53,6 +53,21 @@ class GroupCapabilityEnum(str, Enum):
 
 
 class ResourcePermissionEnum(str, Enum):
-    """资源对象上的鉴权入口（与引擎 `resource` 定义的 permission 同名）。"""
+    """资源对象上的权限入口（与引擎 `resource` 定义的 permission 同名）。
+
+    `view` / `edit` 是模块鉴权入口；`shared` 表示经共享（`viewer_user` /
+    `viewer_group->direct_view`）可见，用于 `list_allowed` 查「共享给我的资源 id」。
+    """
     VIEW = 'view'
     EDIT = 'edit'
+    SHARED = 'shared'
+
+
+class ResourceShareTargetKindEnum(str, Enum):
+    """资源共享受众类型（只读、不传递）。
+
+    - `user`：个人（引擎 `viewer_user`）；
+    - `group`：组，按目标组 `direct_view` 展开（引擎 `viewer_group`）。
+    """
+    USER = 'user'
+    GROUP = 'group'

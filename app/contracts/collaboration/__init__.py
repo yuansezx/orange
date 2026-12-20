@@ -23,6 +23,7 @@ from app.contracts.collaboration.application.common.dto import (
     GroupRef,
     GroupRoleEntry,
     GroupScope,
+    ResourceShare,
 )
 from app.contracts.collaboration.application.common.enums import (
     GroupCapabilityEnum,
@@ -30,8 +31,12 @@ from app.contracts.collaboration.application.common.enums import (
     GroupStatusEnum,
     GroupVisibilityEnum,
     ResourcePermissionEnum,
+    ResourceShareTargetKindEnum,
 )
-from app.contracts.collaboration.domain.shared.value_objects import GroupId
+from app.contracts.collaboration.domain.shared.value_objects import (
+    GroupId,
+    ResourceShareId,
+)
 
 __all__ = [
     'GroupCapabilityEnum',
@@ -43,4 +48,7 @@ __all__ = [
     'GroupStatusEnum',
     'GroupVisibilityEnum',
     'ResourcePermissionEnum',
+    'ResourceShare',
+    'ResourceShareId',
+    'ResourceShareTargetKindEnum',
 ]

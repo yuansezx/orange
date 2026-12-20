@@ -18,23 +18,25 @@
 app/contracts/collaboration/
 ├── __init__.py                        # 唯一公开面
 ├── application/common/
-│   ├── dto.py                         # GroupRef / GroupRoleEntry / GroupScope
+│   ├── dto.py                         # GroupRef / GroupRoleEntry / GroupScope / ResourceShare
 │   └── enums.py                       # GroupStatusEnum / GroupRoleEnum / GroupVisibilityEnum
 │                                      # GroupCapabilityEnum / ResourcePermissionEnum
+│                                      # ResourceShareTargetKindEnum
 └── domain/shared/
-    └── value_objects.py               # GroupId
+    └── value_objects.py               # GroupId / ResourceShareId
 ```
 
 - **`GroupId` 是共享词汇**：消费模块直接 import 同一个 `GroupId` 使用（如 domain 实体字段 `Task.group_id: GroupId | None`）；不要复制、子类化或退回裸 UUID。
 - **`GroupRoleEnum` / `GroupStatusEnum` / `GroupVisibilityEnum`**：组的领域词汇（角色展示值、生命周期状态、资源内容可见性）；
-- **`GroupCapabilityEnum` / `ResourcePermissionEnum`**：调 collaboration 判定 API 的授权调用词汇（provider 全量能力 / `view` / `edit`）；
+- **`GroupCapabilityEnum` / `ResourcePermissionEnum`**：调 collaboration 判定 API 的权限调用词汇（provider 全量能力；`view` / `edit`，以及 `shared`——经共享可见，用于 `list_allowed` 查「共享给我的资源 id」）；
 - **`GroupRef`**：`{ id: GroupId, name, status, deleted }`（含已删组，`deleted` 供消费方判断是否还能作为归属 / 共享目标）；
-- **`GroupScope` / `GroupRoleEntry`**：`get_group_scope` / `resolve_roles` 对应的消费侧标准模型（`GroupScope.user_id` 使用共享词汇 `contracts.iam.UserId`）。
+- **`GroupScope` / `GroupRoleEntry`**：`get_group_scope` / `resolve_roles` 对应的消费侧标准模型（`GroupScope.user_id` 使用共享词汇 `contracts.iam.UserId`）；
+- **`ResourceShare` / `ResourceShareId` / `ResourceShareTargetKindEnum`**：资源共享记录（只读、不传递）与受众类型（`user` / `group`）；对应 `list_resource_shares` / `share_resource` 的消费模型。
 
 ### 契约里没有什么
 
-- 分享 / 转移相关枚举与 DTO——tools 尚未接入分享 / 转移，接入时再扩；
-- collaboration `interface/python` 的 wire DTO（`GroupRefResp`、`GroupScopeResp`、`GroupRoleResp`、`UpsertGroupResourceReq`、`OperatorReq` 等）；
+- 转移相关枚举与 DTO——尚未接入，接入时再扩；
+- collaboration `interface/python` 的 wire DTO（`GroupRefResp`、`GroupScopeResp`、`GroupRoleResp`、`UpsertGroupResourceReq`、`OperatorReq`、`ShareResourceReq` 等）；
 - `GroupOwnerKindEnum` 等暂无消费方的词汇；
 - 任何判定函数、权限公式、`can` 的本地实现、超管旁路开关；
 - 模块自己的异常类与错误码。
@@ -222,9 +224,16 @@ async def _on_group_dissolved(group_id: UUID, operator_id: UUID) -> None:
 - 回调参数是裸 `(group_id, operator_id)` UUID；adapter / bootstrap 边界包成 `GroupId` / `UserId` 后再进模块；
 - 投递保证是 at-least-once（outbox + relay），**回调必须幂等**；乱序/重试安全；
 - `GroupDissolved` / `GroupRestored` / `GroupHardDeleted` 的语义：解散软删资源、恢复按模块保留期决定是否复活、硬删物理清理模块资源（collaboration 不跨模块删模块数据）；
-- 资源转移通过事件 `register_resource_transfer_approved_listener` 的回调载荷是提供方 schema（字段为提供方 VO），在 adapter 边界按 `model_dump()` / `.value` 取值后转模块自己的类型；分享 / 转移消费模型待接入时再扩契约。
+- 资源转移通过事件 `register_resource_transfer_approved_listener` 的回调载荷是提供方 schema（字段为提供方 VO），在 adapter 边界按 `model_dump()` / `.value` 取值后转模块自己的类型；转移消费模型待接入时再扩契约。
 
-### 4.6 域 / 应用层如何写组能力判断
+### 4.6 资源共享（只读）与复制（模块功能）
+
+- **共享**：`share_resource` / `unshare_resource` / `list_resource_shares`（公开 Python API），共享是**本体可见、只读、不传递**；只有资源**归属组的 manager/owner** 可发起、撤销（`resource_share` / `resource_share_group` 能力）与查看（`resource_manage_any`）。共享行持久化、按 `(module_code, resource_type, resource_id, target_kind, target_id)` 唯一，撤销软删、重加复活；审计在 collaboration 侧写。
+- **「共享给我」**：`list_allowed(..., permission='shared')`（引擎 `resource.shared` = `viewer_user + viewer_group->direct_view`）返回经共享可见的资源 id；模块可据此在列表/详情上标注「共享」来源。它只表示查看路径，不授予编辑权。
+- **分享（复制）**：平台不设「分享」流程或表；collaboration 只提供源侧能力 `resource_copy`（归属组 manager/owner）。复制本身是**模块功能**——模块在模块自己的创建权限下新建资源（自带归属组/创建者/可见性），复制哪些内容、复制到哪里由模块决定；同组另存同理，不写 `viewer_*` 边。
+- 发起调用的 `operator` 用 `OperatorReq(user_id, auth_method, api_key_id)`（字段类型与契约 `contracts.iam` 一致）；调用传裸值，响应用 `ResourceShare.model_validate(resp.model_dump())` 映射。
+
+### 4.7 域 / 应用层如何写组能力判断
 
 推荐把能力判断统一收在模块的组协作端口 / 服务方法里，参数用契约类型，避免业务代码里出现字符串能力名或裸 group id：
 
@@ -248,4 +257,4 @@ if not await self.group_collab.can_create_resource(
 - 契约由 collaboration 定义维护；修改共享词汇或标准模型须同步契约测试与各模块映射；
 - 契约不得 import `app.collaboration` 或服务依赖；可依赖 `app.contracts.iam`（共享 `UserId` 等词汇）；
 - 独立进程 / HTTP / SDK 版本化需求出现后再扩展 transport 与 wire DTO，不在契约里预建；
-- 分享 / 转移在模块真实接入时，再把对应枚举与消费侧标准模型加进契约（只放词汇 / 标准模型，判定仍集中调 collaboration）。
+- 分享 / 转移在模块真实接入时，再把对应枚举与消费侧标准模型加进契约（只放词汇 / 标准模型，判定仍集中调 collaboration）；共享已随 tools 接入扩入契约（`ResourceShare*`）。
