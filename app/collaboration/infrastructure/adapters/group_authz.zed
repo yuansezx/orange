@@ -37,7 +37,8 @@ definition group {
   permission resource_share_group = is_manager
   permission resource_transfer_initiate = is_manager
   permission resource_transfer_approve = is_manager
-  permission resource_copy = is_member
+  // 复制（分享）是模块功能，collaboration 只提供源侧资格：归属组管理层。
+  permission resource_copy = is_manager
 
   // 直接成员（group 可见性用）：仅直接角色，不含 owner 组 / 参与关系派生。
   permission direct_view = owner + manager + member + guest

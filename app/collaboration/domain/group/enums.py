@@ -31,4 +31,4 @@ class GroupCapabilityEnum(str, Enum):
     RESOURCE_SHARE_GROUP = 'resource_share_group'      # 组级共享 / 撤销（manager+）
     RESOURCE_TRANSFER_INITIATE = 'resource_transfer_initiate'  # 发起转移（manager+）
     RESOURCE_TRANSFER_APPROVE = 'resource_transfer_approve'    # 审批转入（manager+）
-    RESOURCE_COPY = 'resource_copy'                    # 复制（member+）
+    RESOURCE_COPY = 'resource_copy'                    # 复制 / 分享（manager+）

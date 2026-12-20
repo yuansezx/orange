@@ -57,7 +57,7 @@ async def can(user_id: UUID, group_id: UUID, capability: str) -> bool:
 
 async def can_resource(*, user_id: UUID, module_code: str, resource_type: str,
                        resource_id: UUID, permission: str) -> bool:
-    """用户能否查看 / 编辑某资源；`permission` 为 `view` / `edit`。"""
+    """用户能否查看 / 编辑某资源，或经共享可见；`permission` 为 `view` / `edit` / `shared`。"""
     return await get_group_access_service().can_resource(
         UserId(user_id),
         module_code=module_code,
@@ -69,7 +69,10 @@ async def can_resource(*, user_id: UUID, module_code: str, resource_type: str,
 
 async def list_allowed(*, user_id: UUID, module_code: str, resource_type: str,
                        permission: str) -> list[UUID]:
-    """用户在某模块资源类型下具备权限的资源 id（Authorize-then-Fetch 用）。"""
+    """用户在某模块资源类型下具备权限的资源 id（Authorize-then-Fetch 用）。
+
+    `permission` 为 `view` / `edit` / `shared`；传 `shared` 得到经共享可见的资源 id。
+    """
     resource_ids = await get_group_access_service().list_allowed_resources(
         UserId(user_id),
         module_code=module_code,
