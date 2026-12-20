@@ -5,7 +5,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.collaboration.application.group_resource_transfer.enums import (
     GroupResourceTransferActionEnum,
@@ -63,12 +63,15 @@ class ShareResourceReq(BaseModel):
     target_kind: ResourceShareTargetKindEnum
     target_id: UUID
     operator: OperatorReq
+    # 仅用于审计 target_name（collaboration 不存资源名）；由模块在边界提供
+    resource_name: str | None = Field(default=None, max_length=255)
     request_meta: RequestMeta | None = None
 
 
 class UnshareResourceReq(BaseModel):
     share_id: GroupResourceShareId
     operator: OperatorReq
+    resource_name: str | None = Field(default=None, max_length=255)
     request_meta: RequestMeta | None = None
 
 

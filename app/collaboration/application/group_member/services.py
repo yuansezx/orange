@@ -126,8 +126,8 @@ class GroupMemberApplicationService:
             await self.event_bus.publish(GroupMemberChanged(
                 group_id=group.id.value, user_id=member.user_id))
             await self._audit(
-                group, member, 'add', f'添加组成员 {data.user_id}', current_user,
-                request_meta, detail={'role': role.value})
+                group, member, 'add', current_user, request_meta,
+                detail={'role': role.value})
         users = await self.user_refs.build([member.user_id])
         return GroupMemberOut.from_domain(member, user=users.get(member.user_id))
 
@@ -161,8 +161,7 @@ class GroupMemberApplicationService:
                 await self.event_bus.publish(GroupMemberChanged(
                 group_id=group.id.value, user_id=member.user_id))
                 await self._audit(
-                    group, member, 'change_role', f'调整组成员角色 {data.user_id}',
-                    current_user, request_meta,
+                    group, member, 'change_role', current_user, request_meta,
                     detail={'before': before.value, 'after': role.value})
         users = await self.user_refs.build([member.user_id])
         return GroupMemberOut.from_domain(member, user=users.get(member.user_id))
@@ -190,7 +189,7 @@ class GroupMemberApplicationService:
             await self.event_bus.publish(GroupMemberChanged(
                 group_id=group.id.value, user_id=member.user_id))
             await self._audit(
-                group, member, 'remove', f'移除组成员 {user_id}', current_user,
+                group, member, 'remove', current_user,
                 request_meta, detail={'role': before.value})
 
     @requires_permission('collaboration:group:read')
@@ -213,12 +212,22 @@ class GroupMemberApplicationService:
             await self.event_bus.publish(GroupMemberChanged(
                 group_id=group.id.value, user_id=member.user_id))
             await self._audit(
-                group, member, 'leave', f'退出协作组 {group.name}', current_user,
+                group, member, 'leave', current_user,
                 request_meta, detail={'role': before.value})
 
-    async def _audit(self, group: Group, member: GroupMember, action: str, summary: str,
+    async def _audit(self, group: Group, member: GroupMember, action: str,
                      current_user: CurrentUser, request_meta: RequestMeta | None,
                      detail: dict[str, Any] | None = None) -> None:
+        users = await self.user_refs.build([member.user_id])
+        ref = users.get(member.user_id)
+        member_name = (ref.nickname or ref.username) if ref else None
+        label = member_name or str(member.user_id)
+        summary = {
+            'add': f'添加组成员 {label}',
+            'change_role': f'调整组成员角色 {label}',
+            'remove': f'移除组成员 {label}',
+            'leave': f'退出协作组 {group.name}',
+        }[action]
         await self.audit_log_writer.write(
             resource='group_member',
             action=action,
@@ -227,6 +236,7 @@ class GroupMemberApplicationService:
             request_meta=request_meta,
             target_type='group_member',
             target_id=str(member.id.value),
+            target_name=label,
             detail={
                 'group_id': str(group.id.value),
                 'user_id': str(member.user_id),

@@ -103,7 +103,8 @@ class GroupResourceShareApplicationService:
                     resource_id=share.resource_id,
                 ))
                 await self._audit(
-                    share, 'share', '共享资源', operator, data.request_meta)
+                    share, 'share', '共享资源', operator, data.request_meta,
+                    resource_name=data.resource_name)
         except UniqueConstraintException as exc:
             # 并发创建同一共享：另一事务已写入，读当前事实返回
             existing = await self.share_repo.get_by_target(
@@ -133,7 +134,8 @@ class GroupResourceShareApplicationService:
                 resource_id=share.resource_id,
             ))
             await self._audit(
-                share, 'unshare', '撤销资源分享', operator, data.request_meta)
+                share, 'unshare', '撤销资源分享', operator, data.request_meta,
+                resource_name=data.resource_name)
 
     async def get_resource_shares(
             self, data: GetGroupResourceSharesIn) -> list[GroupResourceShareOut]:
@@ -182,7 +184,8 @@ class GroupResourceShareApplicationService:
     async def _audit(self, share: GroupResourceShare, action: str, summary: str,
                      current_user: CurrentUser,
                      request_meta: RequestMeta | None,
-                     detail: dict[str, Any] | None = None) -> None:
+                     detail: dict[str, Any] | None = None,
+                     resource_name: str | None = None) -> None:
         await self.audit_log_writer.write(
             resource='group_resource',
             action=action,
@@ -191,6 +194,7 @@ class GroupResourceShareApplicationService:
             request_meta=request_meta,
             target_type='group_resource',
             target_id=f'{share.module_code}/{share.resource_type}/{share.resource_id}',
+            target_name=resource_name,
             detail={
                 'share_id': str(share.id.value),
                 'target_kind': share.target_kind.value,

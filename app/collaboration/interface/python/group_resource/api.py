@@ -93,6 +93,7 @@ async def share_resource(req: ShareResourceReq) -> ResourceShareResp:
             target_kind=req.target_kind,
             target_id=req.target_id,
             operator=_operator(req.operator),
+            resource_name=req.resource_name,
             request_meta=req.request_meta,
         ))
     return _to_share_resp(share)
@@ -103,6 +104,7 @@ async def unshare_resource(req: UnshareResourceReq) -> None:
         UnshareGroupResourceIn(
             share_id=req.share_id,
             operator=_operator(req.operator),
+            resource_name=req.resource_name,
             request_meta=req.request_meta,
         ))
 

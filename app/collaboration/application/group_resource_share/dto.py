@@ -14,19 +14,24 @@ from app.core.application.dto import RequestMeta
 
 
 class ShareGroupResourceIn(BaseModel):
-    """共享资源给用户 / 组（模块经 Python API 调用）。"""
+    """共享资源给用户 / 组（模块经 Python API 调用）。
+
+    `resource_name` 只用于审计 `target_name`（collaboration 不存资源名），可缺省。
+    """
     module_code: str
     resource_type: str
     resource_id: UUID
     target_kind: ResourceShareTargetKindEnum
     target_id: UUID
     operator: OperatorIn
+    resource_name: str | None = None
     request_meta: RequestMeta | None = None
 
 
 class UnshareGroupResourceIn(BaseModel):
     share_id: GroupResourceShareId
     operator: OperatorIn
+    resource_name: str | None = None
     request_meta: RequestMeta | None = None
 
 

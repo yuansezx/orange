@@ -228,7 +228,7 @@ async def _on_group_dissolved(group_id: UUID, operator_id: UUID) -> None:
 
 ### 4.6 资源共享（只读）与复制（模块功能）
 
-- **共享**：`share_resource` / `unshare_resource` / `list_resource_shares`（公开 Python API），共享是**本体可见、只读、不传递**；只有资源**归属组的 manager/owner** 可发起、撤销（`resource_share` / `resource_share_group` 能力）与查看（`resource_manage_any`）。共享行持久化、按 `(module_code, resource_type, resource_id, target_kind, target_id)` 唯一，撤销软删、重加复活；审计在 collaboration 侧写。
+- **共享**：`share_resource` / `unshare_resource` / `list_resource_shares`（公开 Python API），共享是**本体可见、只读、不传递**；只有资源**归属组的 manager/owner** 可发起、撤销（`resource_share` / `resource_share_group` 能力）与查看（`resource_manage_any`）。共享行持久化、按 `(module_code, resource_type, resource_id, target_kind, target_id)` 唯一，撤销软删、重加复活；审计在 collaboration 侧写，`ShareResourceReq` / `UnshareResourceReq` 可带 `resource_name` 仅用于审计 `target_name`（collaboration 不存资源名；不传则审计目标只显示复合引用）。
 - **「共享给我」**：`list_allowed(..., permission='shared')`（引擎 `resource.shared` = `viewer_user + viewer_group->direct_view`）返回经共享可见的资源 id；模块可据此在列表/详情上标注「共享」来源。它只表示查看路径，不授予编辑权。
 - **分享（复制）**：平台不设「分享」流程或表；collaboration 只提供源侧能力 `resource_copy`（归属组 manager/owner）。复制本身是**模块功能**——模块在模块自己的创建权限下新建资源（自带归属组/创建者/可见性），复制哪些内容、复制到哪里由模块决定；同组另存同理，不写 `viewer_*` 边。
 - 发起调用的 `operator` 用 `OperatorReq(user_id, auth_method, api_key_id)`（字段类型与契约 `contracts.iam` 一致）；调用传裸值，响应用 `ResourceShare.model_validate(resp.model_dump())` 映射。
