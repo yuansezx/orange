@@ -32,6 +32,8 @@ const MyApiKeysPage = lazy(() => import('./apiKey/MyApiKeysPage'))
 export const feature: FeatureModule = {
   name: 'iam',
   label: '权限管理',
+  // 后台管理 sidebar 分组排序：权限管理 0（与 ADMIN_WORKSPACE 的 0 作用于不同列表）。
+  order: 0,
   icon: createElement(IconShieldLock, { size: 20 }),
   settings: [
     {

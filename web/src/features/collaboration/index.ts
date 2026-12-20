@@ -14,11 +14,13 @@ const AdminGroupsPage = lazy(() => import('./groups/admin/AdminGroupsPage'))
 export const feature: FeatureModule = {
   name: 'collaboration',
   label: '协作',
+  order: 1,
   icon: createElement(IconUsers, { size: 20 }),
   workspace: {
     key: 'collab',
     label: '协作组',
     basePath: 'collab',
+    order: 1,
     systemSidebarBehavior: 'push',
     layout: CollaborationWorkspaceLayout,
   },

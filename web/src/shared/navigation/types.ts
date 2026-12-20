@@ -56,6 +56,11 @@ export interface WorkspaceRef {
   label: string
   basePath: string
   /**
+   * 系统侧栏排序：数值越小越靠前；平台保留 0–9，模块仓从 10 起；
+   * 缺省排最后；同号按 workspace key 字母序。
+   */
+  order?: number
+  /**
    * workspace 内容与系统栏的关系：`push` 挤占 / `overlay` 悬浮。
    * 系统栏的三态与默认值归系统统一管理，workspace 不参与。
    */
@@ -74,6 +79,7 @@ export const ADMIN_WORKSPACE: WorkspaceRef = {
   key: 'admin',
   label: '后台管理',
   basePath: 'admin',
+  order: 0,
   systemSidebarBehavior: 'push',
 }
 
@@ -89,6 +95,11 @@ export interface FeatureModule {
   name: string
   /** 模块级展示名（workspace 内部菜单用）；缺省回退到首个分组名或 name。 */
   label?: string
+  /**
+   * 菜单模块排序：同时作用于所在 workspace 内的 feature 分组与后台管理 sidebar；
+   * 数值越小越靠前，平台保留 0–9，模块仓从 10 起；缺省排最后；同号按模块 name 字母序。
+   */
+  order?: number
   icon?: ReactNode
   /** 归属的用户视角 workspace；缺省自成一 workspace。 */
   workspace?: WorkspaceRef
