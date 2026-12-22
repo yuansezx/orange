@@ -1,13 +1,17 @@
 import { createElement, lazy } from 'react'
 
 import type { FeatureModule } from '@shared/navigation'
-import { IconShieldLock, IconUsers } from '@shared/ui'
+import { IconSearch, IconShieldLock, IconUsers } from '@shared/ui'
 
 const CollaborationWorkspaceLayout = lazy(
   () => import('./groups/CollaborationWorkspaceLayout'),
 )
 const GroupsIndexPage = lazy(() => import('./groups/GroupsIndexPage'))
 const GroupDetailPage = lazy(() => import('./groups/GroupDetailPage'))
+const DiscoverGroupsPage = lazy(() => import('./groups/DiscoverGroupsPage'))
+const DiscoverGroupDetailPage = lazy(
+  () => import('./groups/DiscoverGroupDetailPage'),
+)
 const AdminGroupsPage = lazy(() => import('./groups/admin/AdminGroupsPage'))
 
 /** collaboration 模块门面：自成一 workspace，用户侧入口为协作组工作台。 */
@@ -45,6 +49,22 @@ export const feature: FeatureModule = {
           hidden: true,
           permission: 'collaboration:group:read',
           element: createElement(GroupDetailPage),
+        },
+        {
+          key: 'collaboration-discover',
+          label: '发现协作组',
+          path: 'groups/discover',
+          permission: 'collaboration:group:read',
+          icon: createElement(IconSearch, { size: 16 }),
+          element: createElement(DiscoverGroupsPage),
+        },
+        {
+          key: 'collaboration-discover-detail',
+          label: '协作组预览',
+          path: 'groups/discover/:groupId',
+          hidden: true,
+          permission: 'collaboration:group:read',
+          element: createElement(DiscoverGroupDetailPage),
         },
       ],
     },

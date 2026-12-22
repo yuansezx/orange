@@ -23,6 +23,7 @@ import {
   IconLogout,
   IconRestore,
   IconTrashX,
+  IconWorld,
   SourceTag,
   UserAvatar,
 } from '@shared/ui'
@@ -33,9 +34,13 @@ import {
   GROUP_ROLE_LABEL,
   GROUP_STATUS_COLOR,
   GROUP_STATUS_LABEL,
+  JOIN_MODE_COLOR,
+  JOIN_MODE_LABEL,
 } from '../constants'
 import { useCollabMutation, useGroupResourceSummary, useMembers } from '../hooks'
 import type { Group, GroupMember, TransferOwnerBody } from '../types'
+import { AccessPolicyModal } from './AccessPolicyModal'
+import { GroupJoinRequestPanel } from './GroupJoinRequestPanel'
 import { GroupSelect } from './GroupSelect'
 import { MemberPanel } from './MemberPanel'
 import { RelationPanel } from './RelationPanel'
@@ -101,6 +106,9 @@ export function GroupDetailPanel({ group, groups, tab, onTabChange, onDissolved 
         <Space wrap>
           {canManage && (
             <EditGroupButton group={group} />
+          )}
+          {isOwner && (
+            <AccessPolicyButton group={group} />
           )}
           {group.status === 'active' && isOwner && (
             <Button size="small" icon={<IconArchive size={16} />}
@@ -169,6 +177,11 @@ export function GroupDetailPanel({ group, groups, tab, onTabChange, onDissolved 
             label: '参与请求',
             children: <RequestPanel group={group} groups={groups} />,
           },
+          ...(canManage ? [{
+            key: 'join-requests',
+            label: '入组申请',
+            children: <GroupJoinRequestPanel group={group} />,
+          }] : []),
         ]}
       />
     </Card>
@@ -216,6 +229,18 @@ function GroupOverview({ group }: { group: Group }) {
             {GROUP_STATUS_LABEL[group.status]}
           </Tag>,
         },
+        {
+          key: 'searchable',
+          label: '可被发现',
+          children: group.searchable ? '是' : '否',
+        },
+        {
+          key: 'join_mode',
+          label: '加入方式',
+          children: <Tag color={JOIN_MODE_COLOR[group.join_mode]}>
+            {JOIN_MODE_LABEL[group.join_mode]}
+          </Tag>,
+        },
         { key: 'description', label: '描述', children: group.description || '—', span: 2 },
         {
           key: 'created_at',
@@ -242,6 +267,18 @@ function EditGroupButton({ group }: { group: Group }) {
         编辑
       </Button>
       <EditGroupModal group={group} open={open} onClose={() => setOpen(false)} />
+    </>
+  )
+}
+
+function AccessPolicyButton({ group }: { group: Group }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button size="small" icon={<IconWorld size={16} />} onClick={() => setOpen(true)}>
+        发现与加入
+      </Button>
+      <AccessPolicyModal group={group} open={open} onClose={() => setOpen(false)} />
     </>
   )
 }

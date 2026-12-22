@@ -7,6 +7,15 @@ export type GrantableRole = 'manager' | 'member' | 'guest'
 /** 直接成员可授予的角色（guest = 只读访客）。 */
 export type MemberRole = 'manager' | 'member' | 'guest'
 export type GroupStatus = 'active' | 'archived'
+/** 组对外加入方式（与 searchable 正交）。 */
+export type JoinMode = 'disabled' | 'approval' | 'direct'
+export type JoinRequestStatus =
+  | 'pending'
+  | 'accepted'
+  | 'rejected'
+  | 'cancelled'
+  | 'invalidated'
+export type JoinOutcome = 'joined' | 'pending' | 'already_member'
 export type GroupSortField = 'name' | 'created_at' | 'updated_at'
 export type SortOrder = 'asc' | 'desc'
 export type RelationSide = 'outgoing' | 'incoming'
@@ -40,10 +49,45 @@ export interface Group {
   description: string | null
   owner: GroupOwner
   status: GroupStatus
+  searchable: boolean
+  join_mode: JoinMode
   my_role: GroupRole | null
   created_at: string
   updated_at: string | null
   deleted_at: string | null
+}
+
+/** 组公开精简信息（发现列表 / preview 共用）。 */
+export interface GroupPreview {
+  id: string
+  name: string
+  description: string | null
+  owner: GroupOwner
+  status: GroupStatus
+  member_count: number
+  join_mode: JoinMode
+  is_member: boolean
+  has_pending_request: boolean
+}
+
+export interface GroupJoinRequest {
+  id: string
+  group_id: string
+  group: GroupRef | null
+  user_id: string
+  applicant: UserRef | null
+  message: string | null
+  status: JoinRequestStatus
+  invalid_reason: string | null
+  resolved_at: string | null
+  resolved_by: string | null
+  created_at: string
+  updated_at: string | null
+}
+
+export interface JoinGroupResult {
+  status: JoinOutcome
+  request: GroupJoinRequest | null
 }
 
 export interface GroupRef {
@@ -151,6 +195,25 @@ export interface CreateGroupBody {
 export interface UpdateGroupBody {
   name?: string | null
   description?: string | null
+}
+
+export interface UpdateAccessPolicyBody {
+  searchable: boolean
+  join_mode: JoinMode
+}
+
+export interface JoinGroupBody {
+  message?: string | null
+}
+
+export interface GetDiscoverGroupsQuery {
+  page?: number
+  page_size?: number
+  keyword?: string
+}
+
+export interface GetJoinRequestsQuery {
+  status?: JoinRequestStatus
 }
 
 export interface TransferOwnerBody {

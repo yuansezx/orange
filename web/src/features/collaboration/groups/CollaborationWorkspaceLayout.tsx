@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import { Outlet, useMatch, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 
 import { usePermission } from '@features/auth'
 import type { WorkspaceDescriptor } from '@shared/navigation'
@@ -38,8 +38,12 @@ export default function CollaborationWorkspaceLayout({ workspace }: Props) {
 
 function DesktopLayout({ workspace }: Props) {
   const basePath = `/${workspace.basePath}/${FEATURE_PATH}`
+  const discoverPath = `${basePath}/discover`
+  const location = useLocation()
+  const isDiscover = location.pathname === discoverPath
+    || location.pathname.startsWith(`${discoverPath}/`)
   const match = useMatch(`${basePath}/:groupId`)
-  const selectedId = match?.params.groupId
+  const selectedId = isDiscover ? undefined : match?.params.groupId
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { can } = usePermission()
@@ -59,10 +63,10 @@ function DesktopLayout({ workspace }: Props) {
   // MVP：默认选中第一个组（当前按创建时间倒序）；后续改为最近活动 / 记住上次访问。
   // 等列表刷新完成再选，避免解散 / 退出后把已失效的组又选回来。
   useEffect(() => {
-    if (!selectedId && !isFetching && groups.length > 0) {
+    if (!selectedId && !isDiscover && !isFetching && groups.length > 0) {
       navigate(`${basePath}/${groups[0].id}`, { replace: true })
     }
-  }, [selectedId, isFetching, groups, basePath, navigate])
+  }, [selectedId, isDiscover, isFetching, groups, basePath, navigate])
 
   const selectGroup = (groupId: string) => {
     navigate(`${basePath}/${groupId}`)
@@ -96,6 +100,8 @@ function DesktopLayout({ workspace }: Props) {
           selectedId={selectedId}
           keyword={keyword}
           canCreate={canCreate}
+          discoverActive={isDiscover}
+          onDiscover={() => navigate(discoverPath)}
           onSearch={(value) => {
             setKeyword(value)
             setPage(1)

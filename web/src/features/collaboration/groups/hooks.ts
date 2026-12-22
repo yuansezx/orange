@@ -11,7 +11,9 @@ import { ApiError } from '@shared/api'
 import * as api from './api'
 import type {
   GetAdminGroupsQuery,
+  GetDiscoverGroupsQuery,
   GetGroupsQuery,
+  JoinRequestStatus,
   RelationSide,
   RequestView,
 } from './types'
@@ -124,6 +126,42 @@ export function useIamUsers(keyword: string) {
     queryFn: () => api.searchIamUsers(keyword),
     retry: false,
     staleTime: 30_000,
+  })
+}
+
+// ---------------- 发现 / 入组申请 ----------------
+
+export function useDiscoverGroups(query: GetDiscoverGroupsQuery) {
+  return useQuery({
+    queryKey: ['collab', 'discover', query],
+    queryFn: () => api.discoverGroups(query),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useGroupPreview(groupId?: string) {
+  return useQuery({
+    queryKey: ['collab', 'group-preview', groupId],
+    queryFn: () => api.getGroupPreview(groupId!),
+    enabled: Boolean(groupId),
+    retry: false,
+  })
+}
+
+export function useJoinRequests(groupId: string, status?: JoinRequestStatus) {
+  return useQuery({
+    queryKey: ['collab', 'join-requests', groupId, status],
+    queryFn: () => api.listJoinRequests(groupId, status),
+    retry: retryAuthorizationLag,
+    retryDelay: authorizationLagRetryDelay,
+  })
+}
+
+export function useMyJoinRequests(status?: JoinRequestStatus) {
+  return useQuery({
+    queryKey: ['collab', 'my-join-requests', status],
+    queryFn: () => api.listMyJoinRequests(status),
+    retry: false,
   })
 }
 

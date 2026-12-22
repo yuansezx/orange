@@ -8,17 +8,24 @@ import type {
   CreateGroupBody,
   CreateRequestBody,
   GetAdminGroupsQuery,
+  GetDiscoverGroupsQuery,
   GetGroupsQuery,
   Group,
+  GroupJoinRequest,
   GroupMember,
   GroupMemberList,
+  GroupPreview,
   GroupRelation,
   GroupRelationRequest,
   GroupResourceSummary,
   IamUserItem,
+  JoinGroupBody,
+  JoinGroupResult,
+  JoinRequestStatus,
   RelationSide,
   RequestView,
   TransferOwnerBody,
+  UpdateAccessPolicyBody,
   UpdateGroupBody,
 } from './types'
 
@@ -42,6 +49,72 @@ export function createGroup(body: CreateGroupBody): Promise<Group> {
 
 export function updateGroup(groupId: string, body: UpdateGroupBody): Promise<Group> {
   return put<Group>(groupUrl(groupId), body)
+}
+
+export function updateAccessPolicy(
+  groupId: string,
+  body: UpdateAccessPolicyBody,
+): Promise<Group> {
+  return put<Group>(`${groupUrl(groupId)}/access-policy`, body)
+}
+
+// ---------------- 发现 / 入组申请 ----------------
+
+export async function discoverGroups(
+  query: GetDiscoverGroupsQuery,
+): Promise<PageResult<GroupPreview>> {
+  const page = await get<PageResult<GroupPreview>>(`${BASE}/groups/discover`, query)
+  return { ...page, data: page.data ?? [] }
+}
+
+export function getGroupPreview(groupId: string): Promise<GroupPreview> {
+  return get<GroupPreview>(`${groupUrl(groupId)}/preview`)
+}
+
+export function joinGroup(
+  groupId: string,
+  body: JoinGroupBody = {},
+): Promise<JoinGroupResult> {
+  return post<JoinGroupResult>(`${groupUrl(groupId)}/join`, body)
+}
+
+export function listJoinRequests(
+  groupId: string,
+  status?: JoinRequestStatus,
+): Promise<GroupJoinRequest[]> {
+  return get<GroupJoinRequest[]>(
+    `${groupUrl(groupId)}/join-requests`, status ? { status } : undefined)
+}
+
+export function approveJoinRequest(
+  groupId: string,
+  requestId: string,
+): Promise<GroupJoinRequest> {
+  return post<GroupJoinRequest>(
+    `${groupUrl(groupId)}/join-requests/${requestId}/approve`)
+}
+
+export function rejectJoinRequest(
+  groupId: string,
+  requestId: string,
+): Promise<GroupJoinRequest> {
+  return post<GroupJoinRequest>(
+    `${groupUrl(groupId)}/join-requests/${requestId}/reject`)
+}
+
+export function cancelJoinRequest(
+  groupId: string,
+  requestId: string,
+): Promise<GroupJoinRequest> {
+  return post<GroupJoinRequest>(
+    `${groupUrl(groupId)}/join-requests/${requestId}/cancel`)
+}
+
+export function listMyJoinRequests(
+  status?: JoinRequestStatus,
+): Promise<GroupJoinRequest[]> {
+  return get<GroupJoinRequest[]>(
+    `${BASE}/groups/join-requests/mine`, status ? { status } : undefined)
 }
 
 export function archiveGroup(groupId: string): Promise<Group> {

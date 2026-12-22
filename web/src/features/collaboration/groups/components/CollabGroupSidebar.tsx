@@ -1,7 +1,7 @@
 import { Button, Empty, Input, Pagination, Spin, Tag, theme } from 'antd'
 import { useState } from 'react'
 
-import { IconPlus } from '@shared/ui'
+import { IconPlus, IconSearch } from '@shared/ui'
 import { layoutTokens } from '@shared/theme/layout'
 import { useWorkspacePalette } from '@shared/theme/workspacePaletteContext'
 
@@ -18,6 +18,8 @@ interface Props {
   selectedId?: string
   keyword: string
   canCreate: boolean
+  discoverActive?: boolean
+  onDiscover: () => void
   onSearch: (keyword: string) => void
   onPageChange: (page: number) => void
   onSelect: (groupId: string) => void
@@ -34,6 +36,8 @@ export function CollabGroupSidebar({
   selectedId,
   keyword,
   canCreate,
+  discoverActive,
+  onDiscover,
   onSearch,
   onPageChange,
   onSelect,
@@ -69,16 +73,26 @@ export function CollabGroupSidebar({
         }}
       >
         <span>协作组</span>
-        {canCreate && (
+        <div style={{ display: 'flex', gap: 4 }}>
           <Button
-            type="text"
+            type={discoverActive ? 'primary' : 'text'}
             size="small"
-            icon={<IconPlus size={16} />}
-            onClick={() => setCreateOpen(true)}
+            icon={<IconSearch size={16} />}
+            onClick={onDiscover}
           >
-            新建
+            发现
           </Button>
-        )}
+          {canCreate && (
+            <Button
+              type="text"
+              size="small"
+              icon={<IconPlus size={16} />}
+              onClick={() => setCreateOpen(true)}
+            >
+              新建
+            </Button>
+          )}
+        </div>
       </div>
 
       <div style={{ padding: 12, flexShrink: 0 }}>

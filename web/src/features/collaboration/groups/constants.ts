@@ -2,6 +2,8 @@ import type {
   GrantableRole,
   GroupRole,
   GroupStatus,
+  JoinMode,
+  JoinRequestStatus,
   MemberRole,
   RelationSide,
   RequestDirection,
@@ -79,3 +81,37 @@ export const MEMBER_ROLE_OPTIONS: { value: MemberRole; label: string }[] = [
   { value: 'member', label: '成员' },
   { value: 'guest', label: '访客' },
 ]
+
+export const JOIN_MODE_LABEL: Record<JoinMode, string> = {
+  disabled: '不开放加入',
+  approval: '需审批',
+  direct: '可直接加入',
+}
+
+export const JOIN_MODE_COLOR: Record<JoinMode, string> = {
+  disabled: 'default',
+  approval: 'gold',
+  direct: 'green',
+}
+
+export const JOIN_MODE_OPTIONS: { value: JoinMode; label: string; hint: string }[] = [
+  { value: 'disabled', label: '不开放加入', hint: '只能由管理员直接添加成员（默认）' },
+  { value: 'approval', label: '需要审批', hint: '用户提交申请，管理员通过后加入' },
+  { value: 'direct', label: '可直接加入', hint: '用户点击即可加入成为成员' },
+]
+
+export const JOIN_REQUEST_STATUS_LABEL: Record<JoinRequestStatus, string> = {
+  pending: '待审批',
+  accepted: '已通过',
+  rejected: '已拒绝',
+  cancelled: '已取消',
+  invalidated: '已失效',
+}
+
+export const JOIN_REQUEST_STATUS_COLOR: Record<JoinRequestStatus, string> = {
+  pending: 'gold',
+  accepted: 'green',
+  rejected: 'red',
+  cancelled: 'default',
+  invalidated: 'default',
+}

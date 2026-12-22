@@ -34,6 +34,7 @@ export {
   IconPlus,
   IconRefresh,
   IconRestore,
+  IconSearch,
   IconShieldLock,
   IconSitemap,
   IconTerminal2,
