@@ -4,11 +4,16 @@ from uuid import UUID
 from pydantic import field_validator, model_validator
 
 from app.collaboration.domain.group.exceptions import (
+    GroupJoinDisabledException,
     GroupOwnerCycleException,
     InvalidGroupNameException,
     InvalidGroupStateException,
 )
-from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupStatusEnum
+from app.collaboration.domain.shared.enums import (
+    GroupJoinModeEnum,
+    GroupOwnerKindEnum,
+    GroupStatusEnum,
+)
 from app.collaboration.domain.shared.value_objects import GroupId
 from app.contracts.iam import UserId
 from app.core.domain.entities import AuditableEntity
@@ -38,6 +43,11 @@ class Group(AuditableEntity[UserId]):
     # 统一放裸 UUID 避免落库/序列化分叉；需要 GroupId 时用 owner_group_id。
     owner_id: UUID
     status: GroupStatusEnum = GroupStatusEnum.ACTIVE
+    # 发现与加入策略（与 status / deleted_at 正交）：
+    # - searchable：是否出现在「发现协作组」列表；
+    # - join_mode：对外加入方式（默认不开放，私有）。
+    searchable: bool = False
+    join_mode: GroupJoinModeEnum = GroupJoinModeEnum.DISABLED
 
     @field_validator('name')
     @classmethod
@@ -102,6 +112,23 @@ class Group(AuditableEntity[UserId]):
             raise InvalidGroupStateException('组已归档')
         self.status = GroupStatusEnum.ARCHIVED
         self._stamp(operator_id)
+
+    def change_access_policy(self, searchable: bool, join_mode: GroupJoinModeEnum,
+                             operator_id: UserId) -> None:
+        """修改发现与加入设置（两轴正交，可搜但暂不开放加入也合法）。"""
+        self._ensure_not_deleted()
+        self.searchable = searchable
+        self.join_mode = join_mode
+        self._stamp(operator_id)
+
+    def ensure_accepts_join(self) -> None:
+        """加入闸门：已解散 / 已归档 / 不开放加入时拒绝。"""
+        if self.is_deleted:
+            raise InvalidGroupStateException('组已解散，不能加入')
+        if self.is_archived:
+            raise InvalidGroupStateException('组已归档，暂不接受加入')
+        if self.join_mode is GroupJoinModeEnum.DISABLED:
+            raise GroupJoinDisabledException('该组未开放加入')
 
     def unarchive(self, operator_id: UserId) -> None:
         self._ensure_not_deleted()

@@ -27,3 +27,7 @@ class GroupResourceShareId(BaseEntityId):
 
 class GroupResourceTransferId(BaseEntityId):
     pass
+
+
+class GroupJoinRequestId(BaseEntityId):
+    pass

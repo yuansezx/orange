@@ -9,7 +9,10 @@ from app.collaboration.application.group.dto import (
     GetGroupsIn,
     GroupOut,
 )
-from app.collaboration.domain.shared.enums import GroupOwnerKindEnum
+from app.collaboration.domain.shared.enums import (
+    GroupJoinModeEnum,
+    GroupOwnerKindEnum,
+)
 from app.collaboration.domain.shared.value_objects import GroupId
 
 
@@ -21,6 +24,12 @@ class UpdateGroupReq(BaseModel):
     """更新协作组请求——id 来自路径；用 exclude_unset 区分未传 / 显式 null。"""
     name: str | None = None
     description: str | None = None
+
+
+class UpdateAccessPolicyReq(BaseModel):
+    """更新发现与加入设置（owner-only）。两轴正交。"""
+    searchable: bool
+    join_mode: GroupJoinModeEnum
 
 
 class TransferGroupOwnerReq(BaseModel):

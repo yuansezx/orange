@@ -5,6 +5,7 @@
 """
 from .event_outbox import CollaborationEventOutboxModel
 from .group import GroupModel
+from .group_join_request import GroupJoinRequestModel
 from .group_member import GroupMemberModel
 from .group_relation import GroupRelationModel
 from .group_relation_request import GroupRelationRequestModel
@@ -14,6 +15,7 @@ from .group_resource_transfer import GroupResourceTransferModel
 
 __all__ = [
     'CollaborationEventOutboxModel',
+    'GroupJoinRequestModel',
     'GroupMemberModel',
     'GroupModel',
     'GroupRelationModel',

@@ -26,6 +26,18 @@ class GroupStatusEnum(str, Enum):
     ARCHIVED = 'archived'
 
 
+class GroupJoinModeEnum(str, Enum):
+    """组对外加入方式（与 `searchable` 正交）。
+
+    - `disabled`：不开放加入（默认，私有；只能由 owner / manager 直接添加）；
+    - `approval`：提交申请，由 manager+ 审批；
+    - `direct`：可直接加入成为 member。
+    """
+    DISABLED = 'disabled'
+    APPROVAL = 'approval'
+    DIRECT = 'direct'
+
+
 class GroupRoleEnum(str, Enum):
     """用户在某个 group 中的**有效角色**（展示值，由引擎推导）。
 

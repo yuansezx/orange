@@ -27,6 +27,12 @@ from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
 from app.collaboration.domain.group.events import GroupOwnerChanged
 from app.collaboration.domain.group.repositories import GroupRepository
+from app.collaboration.domain.group_join_request.enums import (
+    GroupJoinRequestStatusEnum,
+)
+from app.collaboration.domain.group_join_request.repositories import (
+    GroupJoinRequestRepository,
+)
 from app.collaboration.domain.group_member.events import GroupMemberChanged
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
 from app.collaboration.domain.group_resource.enums import ResourcePermissionEnum
@@ -308,6 +314,7 @@ class UserCleanupService:
     def __init__(self, *, in_transaction: InTransactionType,
                  group_repo: GroupRepository,
                  member_repo: GroupMemberRepository,
+                 join_request_repo: GroupJoinRequestRepository,
                  share_repo: GroupResourceShareRepository,
                  authz: GroupAuthzPort,
                  event_bus: EventBus,
@@ -315,6 +322,7 @@ class UserCleanupService:
         self.in_transaction = in_transaction
         self.group_repo = group_repo
         self.member_repo = member_repo
+        self.join_request_repo = join_request_repo
         self.share_repo = share_repo
         self.authz = authz
         self.event_bus = event_bus
@@ -324,6 +332,7 @@ class UserCleanupService:
         async with self.in_transaction():
             await self._transfer_owned_groups(user_id, operator_id)
             await self._remove_memberships(user_id, operator_id)
+            await self._invalidate_join_requests(user_id, operator_id)
             await self._revoke_shares(user_id, operator_id)
 
         # DB 事实已提交；引擎兜底 purge（没有投影事件覆盖的 creator 边也在这里移除）。
@@ -398,6 +407,15 @@ class UserCleanupService:
             await self.member_repo.update(member)
             await self.event_bus.publish(GroupMemberChanged(
                 group_id=member.group_id.value, user_id=user_id))
+
+    async def _invalidate_join_requests(self, user_id: UserId,
+                                        operator_id: UserId) -> None:
+        """用户被彻底删除：其待审批入组申请自动失效（防止审批后写入悬空成员）。"""
+        pendings = await self.join_request_repo.get_by_user(
+            user_id, status=GroupJoinRequestStatusEnum.PENDING)
+        for request in pendings:
+            request.invalidate('用户已删除', operator_id)
+            await self.join_request_repo.update(request)
 
     async def _revoke_shares(self, user_id: UserId, operator_id: UserId) -> None:
         shares = await self.share_repo.get_by_target_user(user_id)

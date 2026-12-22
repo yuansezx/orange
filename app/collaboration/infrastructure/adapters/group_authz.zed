@@ -24,6 +24,8 @@ definition group {
   permission group_manage_members = is_manager
   permission group_manage_managers = is_owner
   permission group_manage_relations = is_manager
+  // 发现与加入设置（searchable / join_mode）仅 owner 可改。
+  permission group_manage_access = is_owner
   permission group_archive = is_owner
   permission group_unarchive = is_manager
   permission group_dissolve = is_owner

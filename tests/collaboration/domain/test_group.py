@@ -4,11 +4,16 @@ import pytest
 
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.exceptions import (
+    GroupJoinDisabledException,
     GroupOwnerCycleException,
     InvalidGroupNameException,
     InvalidGroupStateException,
 )
-from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupStatusEnum
+from app.collaboration.domain.shared.enums import (
+    GroupJoinModeEnum,
+    GroupOwnerKindEnum,
+    GroupStatusEnum,
+)
 from app.collaboration.domain.shared.value_objects import GroupId
 from tests.factories import NOW, make_group
 
@@ -92,3 +97,42 @@ def test_content_gates() -> None:
         dissolved.ensure_accepts_inbound_share()
     with pytest.raises(InvalidGroupStateException):
         dissolved.ensure_transferable()
+
+
+def test_access_policy_defaults_are_private() -> None:
+    group = make_group()
+    assert group.searchable is False
+    assert group.join_mode is GroupJoinModeEnum.DISABLED
+    with pytest.raises(GroupJoinDisabledException):
+        group.ensure_accepts_join()
+
+
+def test_change_access_policy_axes_are_orthogonal() -> None:
+    group = make_group()
+    operator = uuid4()
+    # 可搜但暂不开放加入：合法组合
+    group.change_access_policy(True, GroupJoinModeEnum.DISABLED, operator)
+    assert group.searchable is True
+    assert group.join_mode is GroupJoinModeEnum.DISABLED
+    group.change_access_policy(True, GroupJoinModeEnum.APPROVAL, operator)
+    group.ensure_accepts_join()
+    assert group.updated_by == operator
+
+    group.dissolve(operator)
+    with pytest.raises(InvalidGroupStateException):
+        group.change_access_policy(False, GroupJoinModeEnum.DIRECT, operator)
+
+
+def test_ensure_accepts_join_rejects_archived() -> None:
+    group = make_group(
+        status=GroupStatusEnum.ARCHIVED,
+        join_mode=GroupJoinModeEnum.DIRECT)
+    with pytest.raises(InvalidGroupStateException):
+        group.ensure_accepts_join()
+
+
+def test_ensure_accepts_join_rejects_dissolved() -> None:
+    group = make_group(join_mode=GroupJoinModeEnum.DIRECT)
+    group.dissolve(uuid4())
+    with pytest.raises(InvalidGroupStateException):
+        group.ensure_accepts_join()

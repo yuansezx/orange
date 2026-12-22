@@ -38,6 +38,12 @@ class GroupHasOwnedGroupsException(CollaborationBusinessBaseException):
     kind = ErrorKindEnum.CONFLICT
 
 
+class GroupJoinDisabledException(CollaborationBusinessBaseException):
+    """该组未开放加入（`join_mode = disabled`）。"""
+    code = 'COLLABORATION_GROUP_JOIN_DISABLED'
+    kind = ErrorKindEnum.CONFLICT
+
+
 class GroupPermissionDeniedException(CollaborationBusinessBaseException):
     """当前角色不具备该 capability（组内授权；与 iam 功能权限码无关）。"""
     code = 'COLLABORATION_GROUP_PERMISSION_DENIED'

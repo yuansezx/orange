@@ -7,6 +7,7 @@ from app.collaboration.application.common.dto import GroupOwnerOut
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupSortFieldEnum
 from app.collaboration.domain.shared.enums import (
+    GroupJoinModeEnum,
     GroupOwnerKindEnum,
     GroupRoleEnum,
     GroupStatusEnum,
@@ -25,6 +26,13 @@ class UpdateGroupIn(BaseModel):
     id: GroupId
     name: str | None = None
     description: str | None = None
+
+
+class UpdateGroupAccessPolicyIn(BaseModel):
+    """修改发现与加入设置（owner-only capability）。"""
+    id: GroupId
+    searchable: bool
+    join_mode: GroupJoinModeEnum
 
 
 class TransferGroupOwnerIn(BaseModel):
@@ -61,6 +69,8 @@ class GroupOut(BaseModel):
     description: str | None = None
     owner: GroupOwnerOut
     status: GroupStatusEnum
+    searchable: bool = False
+    join_mode: GroupJoinModeEnum = GroupJoinModeEnum.DISABLED
     my_role: GroupRoleEnum | None = None
     created_at: datetime
     updated_at: datetime | None = None
@@ -75,6 +85,8 @@ class GroupOut(BaseModel):
             description=group.description,
             owner=owner,
             status=group.status,
+            searchable=group.searchable,
+            join_mode=group.join_mode,
             my_role=my_role,
             created_at=group.created_at,
             updated_at=group.updated_at,

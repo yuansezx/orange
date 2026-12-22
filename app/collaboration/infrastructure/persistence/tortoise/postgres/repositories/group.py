@@ -26,6 +26,8 @@ def to_domain(m: GroupModel) -> Group:
         owner_kind=m.owner_kind,
         owner_id=m.owner_id,
         status=m.status,
+        searchable=m.searchable,
+        join_mode=m.join_mode,
         created_at=m.created_at,
         created_by=m.created_by,
         updated_at=m.updated_at,
@@ -43,6 +45,8 @@ def to_model_fields(g: Group) -> dict:
         'owner_kind': g.owner_kind,
         'owner_id': g.owner_id,
         'status': g.status,
+        'searchable': g.searchable,
+        'join_mode': g.join_mode,
         'created_at': g.created_at,
         'created_by': g.created_by.value,
         'updated_at': g.updated_at,
@@ -100,6 +104,8 @@ class GroupRepositoryTortoiseImpl(GroupRepository):
             qs = qs.filter(id__in=[g.value for g in search_by.group_ids])
         if search_by.status is not None:
             qs = qs.filter(status=search_by.status)
+        if search_by.searchable is not None:
+            qs = qs.filter(searchable=search_by.searchable)
         if search_by.owner_kind is not None:
             qs = qs.filter(owner_kind=search_by.owner_kind)
         if search_by.owner_id is not None:

@@ -4,7 +4,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.collaboration.application.group.dto import TransferGroupOwnerIn, UpdateGroupIn
+from app.collaboration.application.group.dto import (
+    TransferGroupOwnerIn,
+    UpdateGroupAccessPolicyIn,
+    UpdateGroupIn,
+)
 from app.collaboration.application.group.services import GroupApplicationService
 from app.collaboration.application.group_member.services import (
     GroupMemberApplicationService,
@@ -27,6 +31,7 @@ from app.collaboration.interface.http.group.schemas import (
     HardDeleteGroupsReq,
     RestoreGroupsReq,
     TransferGroupOwnerReq,
+    UpdateAccessPolicyReq,
     UpdateGroupReq,
 )
 from app.collaboration.interface.http.group_member.schemas import GroupMemberListResp
@@ -88,6 +93,20 @@ async def update_group(
 ) -> GroupResp:
     data = UpdateGroupIn(id=GroupId(group_id), **body.model_dump(exclude_unset=True))
     updated = await app_service.update_group(data, current_user, request_meta)
+    return GroupResp(**updated.model_dump())
+
+
+@group_router.put('/{group_id}/access-policy', response_model=GroupResp,
+                  summary='更新协作组发现与加入设置（群主）')
+async def update_group_access_policy(
+    group_id: UUID,
+    body: UpdateAccessPolicyReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    request_meta: RequestMeta = Depends(get_request_meta),
+    app_service: GroupApplicationService = Depends(get_group_app_service),
+) -> GroupResp:
+    data = UpdateGroupAccessPolicyIn(id=GroupId(group_id), **body.model_dump())
+    updated = await app_service.update_access_policy(data, current_user, request_meta)
     return GroupResp(**updated.model_dump())
 
 

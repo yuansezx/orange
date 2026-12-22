@@ -1,6 +1,9 @@
 """GroupMember 仓储的 tortoise 实现。"""
 
+from collections.abc import Sequence
+
 from tortoise.exceptions import IntegrityError
+from tortoise.functions import Count
 
 from app.collaboration.domain.group_member.entities import GroupMember
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
@@ -97,3 +100,20 @@ class GroupMemberRepositoryTortoiseImpl(GroupMemberRepository):
         if not include_deleted:
             qs = qs.filter(deleted_at__isnull=True)
         return [to_domain(m) for m in await qs]
+
+    async def count_by_group_ids(
+            self, group_ids: Sequence[GroupId]) -> dict[GroupId, int]:
+        ids = [group_id.value for group_id in group_ids]
+        if not ids:
+            return {}
+        rows = await (
+            GroupMemberModel.filter(
+                group_id__in=ids, deleted_at__isnull=True)
+            .annotate(count=Count('id'))
+            .group_by('group_id')
+            .values('group_id', 'count')
+        )
+        return {
+            GroupId(row['group_id']): row['count']
+            for row in rows
+        }

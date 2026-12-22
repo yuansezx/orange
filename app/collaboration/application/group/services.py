@@ -19,6 +19,7 @@ from app.collaboration.application.group.dto import (
     GetGroupsIn,
     GroupOut,
     TransferGroupOwnerIn,
+    UpdateGroupAccessPolicyIn,
     UpdateGroupIn,
 )
 from app.collaboration.application.group.exceptions import (
@@ -40,6 +41,12 @@ from app.collaboration.domain.group.exceptions import (
 )
 from app.collaboration.domain.group.repositories import GroupRepository, SearchGroup
 from app.collaboration.domain.group.services import GroupOwnershipService
+from app.collaboration.domain.group_join_request.enums import (
+    GroupJoinRequestStatusEnum,
+)
+from app.collaboration.domain.group_join_request.repositories import (
+    GroupJoinRequestRepository,
+)
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
 from app.collaboration.domain.group_relation.repositories import GroupRelationRepository
 from app.collaboration.domain.group_relation_request.repositories import (
@@ -58,7 +65,11 @@ from app.collaboration.domain.group_resource_transfer.enums import (
 from app.collaboration.domain.group_resource_transfer.repositories import (
     GroupResourceTransferRepository,
 )
-from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupRoleEnum
+from app.collaboration.domain.shared.enums import (
+    GroupJoinModeEnum,
+    GroupOwnerKindEnum,
+    GroupRoleEnum,
+)
 from app.collaboration.domain.shared.value_objects import GroupId
 from app.contracts.iam import CurrentUser
 from app.core.application.dto import RequestMeta
@@ -74,6 +85,7 @@ class GroupApplicationService:
     def __init__(self, *, in_transaction: InTransactionType,
                  group_repo: GroupRepository,
                  member_repo: GroupMemberRepository,
+                 join_request_repo: GroupJoinRequestRepository,
                  relation_repo: GroupRelationRepository,
                  request_repo: GroupRelationRequestRepository,
                  transfer_repo: GroupResourceTransferRepository,
@@ -87,6 +99,7 @@ class GroupApplicationService:
         self.in_transaction = in_transaction
         self.group_repo = group_repo
         self.member_repo = member_repo
+        self.join_request_repo = join_request_repo
         self.relation_repo = relation_repo
         self.request_repo = request_repo
         self.transfer_repo = transfer_repo
@@ -238,6 +251,47 @@ class GroupApplicationService:
             my_role=await self.access.resolve_role(current_user, group.id))
 
     @requires_permission('collaboration:group:read')
+    async def update_access_policy(self, data: UpdateGroupAccessPolicyIn,
+                                   current_user: CurrentUser,
+                                   request_meta: RequestMeta | None = None) -> GroupOut:
+        """修改发现与加入设置（owner-only）；关闭加入时待审批申请自动失效。"""
+        async with self.in_transaction():
+            group = await self.access.load(data.id)
+            await self.access.require(
+                current_user, group.id, GroupCapabilityEnum.GROUP_MANAGE_ACCESS)
+            before = {
+                'searchable': group.searchable,
+                'join_mode': group.join_mode.value,
+            }
+            turning_off = (
+                group.join_mode is not GroupJoinModeEnum.DISABLED
+                and data.join_mode is GroupJoinModeEnum.DISABLED)
+            group.change_access_policy(
+                data.searchable, data.join_mode, current_user.user_id)
+            await self.group_repo.update(group)
+            invalidated = 0
+            if turning_off:
+                invalidated = await self._invalidate_join_requests(
+                    group.id, '组已关闭加入申请', current_user.user_id)
+            after = {
+                'searchable': group.searchable,
+                'join_mode': group.join_mode.value,
+            }
+            await self._audit(
+                group, 'update_access',
+                f'更新协作组 {group.name} 的发现与加入设置',
+                current_user, request_meta,
+                detail={
+                    'before': before,
+                    'after': after,
+                    'changed': [key for key in before if before[key] != after[key]],
+                    'invalidated_join_requests': invalidated,
+                })
+        return GroupOut.from_domain(
+            group, owner=await self.owner_refs.build(group),
+            my_role=await self.access.resolve_role(current_user, group.id))
+
+    @requires_permission('collaboration:group:read')
     async def archive_group(self, group_id: GroupId, current_user: CurrentUser,
                             request_meta: RequestMeta | None = None) -> GroupOut:
         async with self.in_transaction():
@@ -246,8 +300,11 @@ class GroupApplicationService:
                 current_user, group.id, GroupCapabilityEnum.GROUP_ARCHIVE)
             group.archive(current_user.user_id)
             await self.group_repo.update(group)
+            invalidated = await self._invalidate_join_requests(
+                group.id, '组已归档', current_user.user_id)
             await self._audit(
-                group, 'archive', f'归档协作组 {group.name}', current_user, request_meta)
+                group, 'archive', f'归档协作组 {group.name}', current_user, request_meta,
+                detail={'invalidated_join_requests': invalidated})
         return GroupOut.from_domain(
             group, owner=await self.owner_refs.build(group),
             my_role=await self.access.resolve_role(current_user, group.id))
@@ -355,6 +412,9 @@ class GroupApplicationService:
                 transfer.invalidate('组已解散', operator)
                 await self.transfer_repo.update(transfer)
 
+            invalidated_join_requests = await self._invalidate_join_requests(
+                group.id, '组已解散', operator)
+
             await self._audit(
                 group, 'dissolve', f'解散协作组 {group.name}', current_user, request_meta,
                 detail={
@@ -362,6 +422,7 @@ class GroupApplicationService:
                     'relations': len(relations),
                     'requests': len(requests),
                     'transfers': len(transfers),
+                    'join_requests': invalidated_join_requests,
                 })
 
             # 模块级联清理 + 引擎投影都订阅该事件；与解散同事务写入 outbox（at-least-once）
@@ -481,6 +542,7 @@ class GroupApplicationService:
                 member_ids: set = set()
                 relation_ids: set = set()
                 request_ids: set = set()
+                join_request_ids: set = set()
                 transfer_ids: set = set()
                 resource_ids: set = set()
                 share_ids: set = set()
@@ -509,6 +571,8 @@ class GroupApplicationService:
                                 group.id, include_deleted=True),
                         ]
                     }
+                    join_requests = await self.join_request_repo.get_by_group(
+                        group.id, include_deleted=True)
                     transfers = {
                         transfer.id: transfer
                         for transfer in [
@@ -534,6 +598,7 @@ class GroupApplicationService:
                     member_ids.update(member.id for member in members)
                     relation_ids.update(relations)
                     request_ids.update(requests)
+                    join_request_ids.update(request.id for request in join_requests)
                     transfer_ids.update(transfers)
                     resource_ids.update(resource.id for resource in resources)
                     resources_to_purge.update(
@@ -547,6 +612,8 @@ class GroupApplicationService:
                                          for relation_id in relations],
                         'request_ids': [str(request_id.value)
                                         for request_id in requests],
+                        'join_request_ids': [str(request_id.value)
+                                             for request_id in join_requests],
                         'transfer_ids': [str(transfer_id.value)
                                          for transfer_id in transfers],
                         'resource_ids': [str(resource.id.value)
@@ -560,6 +627,8 @@ class GroupApplicationService:
                     await self.relation_repo.hard_delete(list(relation_ids))
                 if request_ids:
                     await self.request_repo.hard_delete(list(request_ids))
+                if join_request_ids:
+                    await self.join_request_repo.hard_delete(list(join_request_ids))
                 if transfer_ids:
                     await self.transfer_repo.hard_delete(list(transfer_ids))
                 if resource_ids:
@@ -592,6 +661,16 @@ class GroupApplicationService:
 
     # ---------------- 内部 ----------------
 
+    async def _invalidate_join_requests(self, group_id: GroupId, reason: str,
+                                        operator_id) -> int:
+        """把组内全部 pending 入组申请置为失效，返回条数。"""
+        pendings = await self.join_request_repo.get_by_group(
+            group_id, status=GroupJoinRequestStatusEnum.PENDING)
+        for request in pendings:
+            request.invalidate(reason, operator_id)
+            await self.join_request_repo.update(request)
+        return len(pendings)
+
     async def _load_groups(self, ids: list[GroupId], *,
                            include_deleted: bool) -> list[Group]:
         groups = await self.group_repo.get_by_ids(ids, include_deleted=include_deleted)
@@ -623,6 +702,8 @@ class GroupApplicationService:
             'owner_kind': group.owner_kind.value,
             'owner_id': str(group.owner_id),
             'status': group.status.value,
+            'searchable': group.searchable,
+            'join_mode': group.join_mode.value,
             'created_at': group.created_at.isoformat(),
             'created_by': str(group.created_by),
             'updated_at': (group.updated_at.isoformat()

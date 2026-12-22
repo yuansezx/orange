@@ -25,6 +25,12 @@ from app.collaboration.application.group_member.exceptions import (
 )
 from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.group.enums import GroupCapabilityEnum
+from app.collaboration.domain.group_join_request.enums import (
+    GroupJoinRequestStatusEnum,
+)
+from app.collaboration.domain.group_join_request.repositories import (
+    GroupJoinRequestRepository,
+)
 from app.collaboration.domain.group_member.entities import GroupMember
 from app.collaboration.domain.group_member.events import GroupMemberChanged
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
@@ -42,6 +48,7 @@ class GroupMemberApplicationService:
 
     def __init__(self, *, in_transaction: InTransactionType,
                  member_repo: GroupMemberRepository,
+                 join_request_repo: GroupJoinRequestRepository,
                  access: GroupAccessService,
                  event_bus: EventBus,
                  owner_refs: GroupOwnerRefService,
@@ -49,6 +56,7 @@ class GroupMemberApplicationService:
                  audit_log_writer: AuditLogWriterPort) -> None:
         self.in_transaction = in_transaction
         self.member_repo = member_repo
+        self.join_request_repo = join_request_repo
         self.access = access
         self.event_bus = event_bus
         self.owner_refs = owner_refs
@@ -125,6 +133,12 @@ class GroupMemberApplicationService:
                     raise GroupMemberAlreadyExistsException('该用户已是组成员') from exc
             await self.event_bus.publish(GroupMemberChanged(
                 group_id=group.id.value, user_id=member.user_id))
+            # 被直接添加为成员：该用户在本组的待审批入组申请自动失效
+            pendings = await self.join_request_repo.get_by_group_and_user(
+                group.id, data.user_id, status=GroupJoinRequestStatusEnum.PENDING)
+            for pending in pendings:
+                pending.invalidate('用户已是组成员', current_user.user_id)
+                await self.join_request_repo.update(pending)
             await self._audit(
                 group, member, 'add', current_user, request_meta,
                 detail={'role': role.value})

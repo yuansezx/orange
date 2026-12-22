@@ -21,6 +21,9 @@ from app.collaboration.application.common.services import (
     UserRefService,
 )
 from app.collaboration.application.group.services import GroupApplicationService
+from app.collaboration.application.group_join_request.services import (
+    GroupJoinRequestApplicationService,
+)
 from app.collaboration.application.group_member.services import (
     GroupMemberApplicationService,
 )
@@ -41,6 +44,9 @@ from app.collaboration.application.group_resource_transfer.services import (
 )
 from app.collaboration.domain.group.repositories import GroupRepository
 from app.collaboration.domain.group.services import GroupOwnershipService
+from app.collaboration.domain.group_join_request.repositories import (
+    GroupJoinRequestRepository,
+)
 from app.collaboration.domain.group_member.repositories import GroupMemberRepository
 from app.collaboration.domain.group_relation.repositories import GroupRelationRepository
 from app.collaboration.domain.group_relation_request.repositories import (
@@ -73,6 +79,10 @@ def get_group_repo() -> GroupRepository:
 
 def get_group_member_repo() -> GroupMemberRepository:
     return _repos.GroupMemberRepositoryTortoiseImpl()
+
+
+def get_group_join_request_repo() -> GroupJoinRequestRepository:
+    return _repos.GroupJoinRequestRepositoryTortoiseImpl()
 
 
 def get_group_relation_repo() -> GroupRelationRepository:
@@ -161,6 +171,7 @@ def get_user_cleanup_service() -> UserCleanupService:
         in_transaction=get_in_transaction(),
         group_repo=get_group_repo(),
         member_repo=get_group_member_repo(),
+        join_request_repo=get_group_join_request_repo(),
         share_repo=get_group_resource_share_repo(),
         authz=get_group_authz(),
         event_bus=get_event_bus(),
@@ -180,6 +191,7 @@ def get_group_app_service() -> GroupApplicationService:
         in_transaction=get_in_transaction(),
         group_repo=get_group_repo(),
         member_repo=get_group_member_repo(),
+        join_request_repo=get_group_join_request_repo(),
         relation_repo=get_group_relation_repo(),
         request_repo=get_group_relation_request_repo(),
         transfer_repo=get_group_resource_transfer_repo(),
@@ -197,10 +209,26 @@ def get_group_member_app_service() -> GroupMemberApplicationService:
     return GroupMemberApplicationService(
         in_transaction=get_in_transaction(),
         member_repo=get_group_member_repo(),
+        join_request_repo=get_group_join_request_repo(),
         access=get_group_access_service(),
         event_bus=get_event_bus(),
         owner_refs=get_group_owner_refs(),
         user_refs=get_user_refs(),
+        audit_log_writer=get_audit_log_writer(),
+    )
+
+
+def get_group_join_request_app_service() -> GroupJoinRequestApplicationService:
+    return GroupJoinRequestApplicationService(
+        in_transaction=get_in_transaction(),
+        group_repo=get_group_repo(),
+        member_repo=get_group_member_repo(),
+        join_request_repo=get_group_join_request_repo(),
+        access=get_group_access_service(),
+        event_bus=get_event_bus(),
+        group_refs=get_group_refs(),
+        user_refs=get_user_refs(),
+        owner_refs=get_group_owner_refs(),
         audit_log_writer=get_audit_log_writer(),
     )
 

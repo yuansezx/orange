@@ -24,6 +24,7 @@ class SearchGroup(BaseModel):
     """
     keyword: str | None = None                                # name / description 模糊
     status: GroupStatusEnum | None = None
+    searchable: bool | None = None                             # 只筛「可被发现」策略
     owner_kind: GroupOwnerKindEnum | None = None
     owner_id: UUID | None = None
     group_ids: frozenset[GroupId] | None = None                # 可见范围（用户侧）

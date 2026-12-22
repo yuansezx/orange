@@ -1,7 +1,11 @@
 from future_uuid import uuid7
 from tortoise import fields
 
-from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupStatusEnum
+from app.collaboration.domain.shared.enums import (
+    GroupJoinModeEnum,
+    GroupOwnerKindEnum,
+    GroupStatusEnum,
+)
 from app.core.infrastructure.persistence.tortoise.models import AuditableModel
 
 
@@ -14,6 +18,9 @@ class GroupModel(AuditableModel):
     owner_kind = fields.CharEnumField(GroupOwnerKindEnum, max_length=32)
     owner_id = fields.UUIDField()
     status = fields.CharEnumField(GroupStatusEnum, max_length=32)
+    searchable = fields.BooleanField(default=False)
+    join_mode = fields.CharEnumField(
+        GroupJoinModeEnum, max_length=16, default=GroupJoinModeEnum.DISABLED)
 
     class Meta:
         table = 'collaboration_group'

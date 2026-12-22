@@ -35,6 +35,7 @@ class GroupCapabilityEnum(str, Enum):
     GROUP_MANAGE_MEMBERS = 'group_manage_members'
     GROUP_MANAGE_MANAGERS = 'group_manage_managers'
     GROUP_MANAGE_RELATIONS = 'group_manage_relations'
+    GROUP_MANAGE_ACCESS = 'group_manage_access'
     GROUP_ARCHIVE = 'group_archive'
     GROUP_UNARCHIVE = 'group_unarchive'
     GROUP_DISSOLVE = 'group_dissolve'
