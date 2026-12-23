@@ -16,6 +16,7 @@ export {
   IconChevronLeft,
   IconChevronRight,
   IconChevronsLeft,
+  IconCopy,
   IconDevices,
   IconDots,
   IconDownload,
