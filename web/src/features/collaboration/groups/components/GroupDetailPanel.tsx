@@ -24,8 +24,6 @@ import {
   IconRestore,
   IconTrashX,
   IconWorld,
-  SourceTag,
-  UserAvatar,
 } from '@shared/ui'
 
 import * as api from '../api'
@@ -43,6 +41,7 @@ import { AccessPolicyModal } from './AccessPolicyModal'
 import { GroupJoinRequestPanel } from './GroupJoinRequestPanel'
 import { GroupSelect } from './GroupSelect'
 import { MemberPanel } from './MemberPanel'
+import { OwnerLabel } from './OwnerLabel'
 import { RelationPanel } from './RelationPanel'
 import { RequestPanel } from './RequestPanel'
 import { ResourcePanel } from './ResourcePanel'
@@ -189,8 +188,6 @@ export function GroupDetailPanel({ group, groups, tab, onTabChange, onDissolved 
 }
 
 function GroupOverview({ group }: { group: Group }) {
-  const ownerName = group.owner.name ?? group.owner.id
-
   return (
     <Descriptions
       column={{ xs: 1, sm: 1, md: 2 }}
@@ -204,14 +201,7 @@ function GroupOverview({ group }: { group: Group }) {
         {
           key: 'owner',
           label: '群主',
-          children: group.owner.kind === 'group' ? (
-            <SourceTag kind="group">{ownerName}</SourceTag>
-          ) : (
-            <Space size={6}>
-              <UserAvatar name={ownerName} src={group.owner.avatar_url} size={20} />
-              {ownerName}
-            </Space>
-          ),
+          children: <OwnerLabel owner={group.owner} size={20} />,
         },
         {
           key: 'role',

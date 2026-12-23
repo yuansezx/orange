@@ -13,12 +13,13 @@ import {
 } from 'antd'
 
 import { usePermission } from '@features/auth'
-import { IconPlus, IconUserX, SourceTag, UserAvatar } from '@shared/ui'
+import { IconPlus, IconUserX, UserAvatar } from '@shared/ui'
 
 import * as api from '../api'
 import { GROUP_ROLE_COLOR, GROUP_ROLE_LABEL, MEMBER_ROLE_OPTIONS } from '../constants'
 import { useCollabMutation, useMembers } from '../hooks'
 import type { Group, GroupMember, MemberRole } from '../types'
+import { OwnerLabel } from './OwnerLabel'
 import { UserPicker } from './UserPicker'
 
 interface Props {
@@ -62,18 +63,7 @@ export function MemberPanel({ group }: Props) {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space wrap>
         <Tag color={GROUP_ROLE_COLOR.owner}>{GROUP_ROLE_LABEL.owner}</Tag>
-        {owner.kind === 'group' ? (
-          <SourceTag kind="group">{owner.name ?? owner.id}</SourceTag>
-        ) : (
-          <Space size={6}>
-            <UserAvatar
-              name={owner.name ?? owner.id}
-              src={owner.avatar_url}
-              size={20}
-            />
-            <Typography.Text>{owner.name ?? owner.id}</Typography.Text>
-          </Space>
-        )}
+        <OwnerLabel owner={owner} size={20} />
         {canManage && (
           <Button size="small" icon={<IconPlus size={16} />}
                   onClick={() => setAddOpen(true)}>

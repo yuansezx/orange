@@ -18,10 +18,10 @@ import {
   DetailDrawer,
   IconRestore,
   IconTrashX,
-  SourceTag,
   UserAvatar,
 } from '@shared/ui'
 
+import { OwnerLabel } from '../components/OwnerLabel'
 import {
   GROUP_ROLE_COLOR,
   GROUP_ROLE_LABEL,
@@ -36,6 +36,7 @@ import {
 import type {
   Group,
   GroupMemberList,
+  GroupOwner,
   GroupResourceSummary,
   GroupResourceSummaryItem,
   GroupRole,
@@ -58,7 +59,7 @@ interface MemberRow {
   key: string
   name: string
   avatar?: ReactNode
-  isGroupOwner?: boolean
+  owner?: GroupOwner
   role: GroupRole
   joined: string | null
 }
@@ -165,20 +166,7 @@ function AdminGroupOverview({ group }: { group: Group }) {
       <Descriptions.Item label="组名">{group.name}</Descriptions.Item>
       <Descriptions.Item label="描述">{group.description || '-'}</Descriptions.Item>
       <Descriptions.Item label="群主">
-        {group.owner.kind === 'group' ? (
-          <SourceTag kind="group">
-            {group.owner.name ?? group.owner.id}
-          </SourceTag>
-        ) : (
-          <Space size={6}>
-            <UserAvatar
-              name={group.owner.name ?? group.owner.id}
-              src={group.owner.avatar_url}
-              size={20}
-            />
-            <span>{group.owner.name ?? group.owner.id}</span>
-          </Space>
-        )}
+        <OwnerLabel owner={group.owner} size={20} />
       </Descriptions.Item>
       <Descriptions.Item label="状态">
         <Tag color={GROUP_STATUS_COLOR[group.status]}>
@@ -213,16 +201,7 @@ function AdminGroupMembers({
         {
           key: 'owner',
           name: data.owner.name ?? data.owner.id,
-          avatar: data.owner.kind === 'user'
-            ? (
-              <UserAvatar
-                name={data.owner.name ?? data.owner.id}
-                src={data.owner.avatar_url}
-                size={20}
-              />
-            )
-            : undefined,
-          isGroupOwner: data.owner.kind === 'group',
+          owner: data.owner,
           role: 'owner',
           joined: null,
         },
@@ -248,8 +227,8 @@ function AdminGroupMembers({
       title: '用户',
       dataIndex: 'name',
       render: (name: string, record) =>
-        record.isGroupOwner ? (
-          <SourceTag kind="group">{name}</SourceTag>
+        record.owner ? (
+          <OwnerLabel owner={record.owner} size={20} />
         ) : (
           <Space size={6}>
             {record.avatar}
