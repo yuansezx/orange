@@ -2,14 +2,18 @@ import { Alert, Button, Space, Table, Tag, Tooltip } from 'antd'
 import type { TableProps } from 'antd'
 import dayjs from 'dayjs'
 
-import { IconEdit, IconTrashX } from '@shared/ui'
+import { IconEdit, IconRestore, IconShieldLock, IconTrash, IconTrashX } from '@shared/ui'
 
 import { StatusSwitch } from '../../../components/StatusSwitch'
-import { STATUS_COLORS, STATUS_LABELS } from '../../../constants'
 import type { Status } from '../../../types'
-import { API_KEY_DATA_SCOPE_LABELS } from '../../constants'
+import {
+  API_KEY_DATA_SCOPE_LABELS,
+  API_KEY_STATE_COLORS,
+  API_KEY_STATE_LABELS,
+  isInvalidState,
+} from '../../constants'
 import type { ApiKeyRow } from '../../types'
-import { formatDate, isExpired } from '../../utils'
+import { formatDate } from '../../utils'
 
 interface Props {
   keys: ApiKeyRow[]
@@ -17,13 +21,22 @@ interface Props {
   error: Error | null
   /** 管理端：多一列所属用户。 */
   admin?: boolean
+  /** 回收站：展示删除时间，操作为恢复 / 彻底删除。 */
   recycleMode?: boolean
   canUpdate: boolean
+  canRevoke: boolean
   canDelete: boolean
+  canRestore?: boolean
+  canHardDelete?: boolean
+  selectedRowKeys?: string[]
+  onSelectionChange?: (ids: string[]) => void
   statusPendingId?: string
   onEdit?: (key: ApiKeyRow) => void
   onToggle: (key: ApiKeyRow, status: Status) => void
   onRevoke: (key: ApiKeyRow) => void
+  onDelete: (key: ApiKeyRow) => void
+  onRestore?: (key: ApiKeyRow) => void
+  onHardDelete?: (key: ApiKeyRow) => void
 }
 
 function dataScopeText(key: ApiKeyRow) {
@@ -41,11 +54,19 @@ export function ApiKeyTable({
   admin = false,
   recycleMode = false,
   canUpdate,
+  canRevoke,
   canDelete,
+  canRestore = false,
+  canHardDelete = false,
+  selectedRowKeys,
+  onSelectionChange,
   statusPendingId,
   onEdit,
   onToggle,
   onRevoke,
+  onDelete,
+  onRestore,
+  onHardDelete,
 }: Props) {
   if (error) {
     return <Alert type="error" message={error.message} showIcon />
@@ -89,19 +110,21 @@ export function ApiKeyTable({
     },
     {
       title: '状态',
-      key: 'status',
-      width: 110,
+      key: 'state',
+      width: 120,
       render: (_, key) => {
-        if (recycleMode) return <Tag>已吊销</Tag>
-        if (!canUpdate) {
-          return <Tag color={STATUS_COLORS[key.status]}>{STATUS_LABELS[key.status]}</Tag>
+        const editable = !recycleMode && !isInvalidState(key.state) && canUpdate
+        if (editable) {
+          return (
+            <StatusSwitch
+              status={key.status}
+              loading={statusPendingId === key.id}
+              onChange={(status) => onToggle(key, status)}
+            />
+          )
         }
         return (
-          <StatusSwitch
-            status={key.status}
-            loading={statusPendingId === key.id}
-            onChange={(status) => onToggle(key, status)}
-          />
+          <Tag color={API_KEY_STATE_COLORS[key.state]}>{API_KEY_STATE_LABELS[key.state]}</Tag>
         )
       },
     },
@@ -111,16 +134,7 @@ export function ApiKeyTable({
       width: 190,
       render: (_, key) => {
         if (!key.expires_at) return '永久'
-        return (
-          <span>
-            {dayjs(key.expires_at).format('YYYY-MM-DD HH:mm')}
-            {isExpired(key) && (
-              <Tag color="error" style={{ marginInlineStart: 6 }}>
-                已过期
-              </Tag>
-            )}
-          </span>
-        )
+        return dayjs(key.expires_at).format('YYYY-MM-DD HH:mm')
       },
     },
     {
@@ -129,15 +143,52 @@ export function ApiKeyTable({
       width: 120,
       render: (value: string | null) => formatDate(value),
     },
+    ...(recycleMode
+      ? [
+          {
+            title: '删除时间',
+            dataIndex: 'deleted_at',
+            width: 170,
+            render: (value: string | null) =>
+              value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '—',
+          },
+        ]
+      : []),
     {
       title: '操作',
       key: 'actions',
-      width: 100,
+      width: recycleMode ? 110 : 150,
       render: (_, key) => {
-        if (recycleMode) return '—'
+        if (recycleMode) {
+          const actions = (
+            <Space size={8}>
+              {canRestore && onRestore && (
+                <Tooltip title="恢复">
+                  <Button
+                    type="text"
+                    icon={<IconRestore size={16} />}
+                    onClick={() => onRestore(key)}
+                  />
+                </Tooltip>
+              )}
+              {canHardDelete && onHardDelete && (
+                <Tooltip title="彻底删除">
+                  <Button
+                    type="text"
+                    danger
+                    icon={<IconTrashX size={16} />}
+                    onClick={() => onHardDelete(key)}
+                  />
+                </Tooltip>
+              )}
+            </Space>
+          )
+          return canRestore || canHardDelete ? actions : '—'
+        }
+
         const actions = (
           <Space size={8}>
-            {onEdit && (
+            {onEdit && !isInvalidState(key.state) && (
               <Tooltip title="编辑">
                 <Button
                   type="text"
@@ -146,19 +197,39 @@ export function ApiKeyTable({
                 />
               </Tooltip>
             )}
+            {canRevoke && !isInvalidState(key.state) && (
+              <Tooltip title="吊销：凭据立即失效，记录保留">
+                <Button
+                  type="text"
+                  danger
+                  icon={<IconShieldLock size={16} />}
+                  onClick={() => onRevoke(key)}
+                />
+              </Tooltip>
+            )}
             {canDelete && (
-              <Tooltip title="吊销">
+              <Tooltip title="删除：进入回收站，可恢复">
+                <Button
+                  type="text"
+                  danger
+                  icon={<IconTrash size={16} />}
+                  onClick={() => onDelete(key)}
+                />
+              </Tooltip>
+            )}
+            {canHardDelete && onHardDelete && (
+              <Tooltip title="彻底删除：物理删除，不可恢复">
                 <Button
                   type="text"
                   danger
                   icon={<IconTrashX size={16} />}
-                  onClick={() => onRevoke(key)}
+                  onClick={() => onHardDelete(key)}
                 />
               </Tooltip>
             )}
           </Space>
         )
-        return onEdit || canDelete ? actions : '—'
+        return onEdit || canRevoke || canDelete || canHardDelete ? actions : '—'
       },
     },
   ]
@@ -166,12 +237,17 @@ export function ApiKeyTable({
   return (
     <Table<ApiKeyRow>
       rowKey="id"
+      rowSelection={onSelectionChange ? {
+        selectedRowKeys,
+        onChange: (keys) => onSelectionChange(keys.map(String)),
+        hideSelectAll: true,
+      } : undefined}
       size="small"
       loading={loading}
       columns={columns}
       dataSource={keys}
       pagination={false}
-      scroll={{ x: 1150 }}
+      scroll={{ x: 1250 }}
     />
   )
 }

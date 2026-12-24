@@ -2,6 +2,7 @@
 from loguru import logger
 
 from app.iam.interface.python import (
+    PermissionSurfaceEnum,
     RegisterPermissionReq,
     RegisterResourceReq,
     register_module_resources,
@@ -14,21 +15,29 @@ MONITOR_RESOURCE_DECLARATIONS: list[RegisterResourceReq] = [
         module=MONITOR_MODULE,
         code='audit_log',
         name='审计日志',
-        permissions=[RegisterPermissionReq(action='read', name='查看审计日志')],
+        permissions=[RegisterPermissionReq(
+            action='read', name='查看审计日志',
+            surface=PermissionSurfaceEnum.ADMIN)],
     ),
     RegisterResourceReq(
         module=MONITOR_MODULE,
         code='system',
         name='系统信息',
-        permissions=[RegisterPermissionReq(action='read', name='查看系统信息')],
+        permissions=[RegisterPermissionReq(
+            action='read', name='查看系统信息',
+            surface=PermissionSurfaceEnum.ADMIN)],
     ),
     RegisterResourceReq(
         module=MONITOR_MODULE,
         code='app_log',
         name='应用日志',
         permissions=[
-            RegisterPermissionReq(action='read', name='查看应用日志'),
-            RegisterPermissionReq(action='archive', name='触发日志归档'),
+            RegisterPermissionReq(
+                action='read', name='查看应用日志',
+                surface=PermissionSurfaceEnum.ADMIN),
+            RegisterPermissionReq(
+                action='archive', name='触发日志归档',
+                surface=PermissionSurfaceEnum.ADMIN),
         ],
     ),
 ]

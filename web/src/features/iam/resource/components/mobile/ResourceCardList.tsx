@@ -2,7 +2,7 @@ import { Button, Collapse, ErrorBlock, List, Switch, Tag } from 'antd-mobile'
 
 import { STATUS_LABELS } from '../../../constants'
 import type { Status } from '../../../types'
-import { SOURCE_LABELS } from '../../constants'
+import { SOURCE_LABELS, surfaceLabel } from '../../constants'
 import type { Resource, ResourcePermission } from '../../types'
 
 interface Props {
@@ -30,6 +30,12 @@ interface Props {
 function sourceTag(source: Resource['resource_type']) {
   return (
     <Tag color={source === 'system' ? 'primary' : 'success'}>{SOURCE_LABELS[source]}</Tag>
+  )
+}
+
+function surfaceTag(surface: ResourcePermission['surface']) {
+  return (
+    <Tag color={surface === 'admin' ? 'primary' : 'default'}>{surfaceLabel(surface)}</Tag>
   )
 }
 
@@ -156,6 +162,7 @@ export function ResourceCardList({
                       <span>{permission.name}</span>
                       <span style={{ color: '#999' }}>{permission.action}</span>
                       {sourceTag(permission.permission_type)}
+                      {surfaceTag(permission.surface)}
                     </div>
                     {!recycleMode && !isSystemPermission && !deleted && (
                       <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>

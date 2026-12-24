@@ -3,9 +3,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
+from app.contracts.iam import CurrentUser
 from app.core.utils.schemas import PageResult
 from app.monitor.application.audit_log.services import AuditLogApplicationService
-from app.monitor.application.common.dto import CurrentUser
 from app.monitor.interface.dependences import get_audit_log_app_service
 from app.monitor.interface.http.audit_log.schemas import AuditLogResp, GetAuditLogsReq
 from app.monitor.interface.http.dependencies import get_current_user

@@ -1,6 +1,8 @@
+import { createElement } from 'react'
 import type { ReactNode } from 'react'
 
 import { ADMIN_WORKSPACE } from '@shared/navigation'
+import { IconShieldLock } from '@shared/ui'
 import type {
   AccountSettingsGroup,
   FeatureModule,
@@ -37,6 +39,7 @@ export interface FeatureNav {
   key: string
   label: string
   icon?: ReactNode
+  order?: number
   groups: NavGroup[]
 }
 
@@ -49,6 +52,7 @@ export interface WorkspaceNav {
   label: string
   icon?: ReactNode
   basePath: string
+  order?: number
   systemSidebarBehavior?: SystemSidebarBehavior
   /** workspace 级配色覆盖（同一 workspace 多 feature 时浅合并，后者覆盖前者）。 */
   theme?: Partial<WorkspacePalette>
@@ -92,6 +96,7 @@ function ensureWorkspace(ref: WorkspaceRef, feature: FeatureModule): WorkspaceNa
       label: ref.label,
       icon: feature.icon,
       basePath: ref.basePath,
+      order: ref.order,
       systemSidebarBehavior: ref.systemSidebarBehavior,
       theme: ref.theme,
       layout: ref.layout,
@@ -125,6 +130,7 @@ for (const feature of features) {
       key: feature.name,
       label: feature.label ?? groups[0].label,
       icon: feature.icon,
+      order: feature.order,
       groups,
     })
   }
@@ -137,13 +143,37 @@ for (const feature of features) {
       key: feature.name,
       label: feature.label ?? groups[0].label,
       icon: feature.icon,
+      order: feature.order,
       groups,
     })
   }
 }
 
-/** 系统级 workspace 列表（含内部的 feature/菜单）。 */
+// 后台管理是平台统一入口，图标固定；否则会被首个贡献管理页的模块图标带偏
+// （例如 collaboration 排在最前时，后台管理与协作 workspace 会同图标）。
+const adminWorkspace = workspaceMap.get(ADMIN_WORKSPACE.key)
+if (adminWorkspace) {
+  adminWorkspace.icon = createElement(IconShieldLock, { size: 20 })
+}
+
+const DEFAULT_ORDER = Number.MAX_SAFE_INTEGER
+
+/** 排序键：order 升序（缺省排最后）；同号按 key 字母序。 */
+function compareOrderThenKey(
+  a: { order?: number; key: string },
+  b: { order?: number; key: string },
+): number {
+  const diff = (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
+  return diff !== 0 ? diff : a.key.localeCompare(b.key)
+}
+
+/** 系统级 workspace 列表（含内部的 feature/菜单）；workspace 与内部 feature 均按 order 排序。 */
 export const workspaces: WorkspaceNav[] = [...workspaceMap.values()]
+  .sort(compareOrderThenKey)
+  .map((workspace) => ({
+    ...workspace,
+    features: [...workspace.features].sort(compareOrderThenKey),
+  }))
 
 /** 拉平后的全部菜单项（路由注册/当前页匹配用）。 */
 export const menuLinks: NavLink[] = workspaces.flatMap((workspace) =>

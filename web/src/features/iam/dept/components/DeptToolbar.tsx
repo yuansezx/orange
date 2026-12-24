@@ -1,6 +1,6 @@
 import { Button, Input, Space } from 'antd'
 
-import { RecycleModeSwitch } from '../../components/RecycleModeSwitch'
+import { RecycleModeSwitch } from '@shared/ui'
 
 interface Props {
   keyword: string

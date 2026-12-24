@@ -8,7 +8,6 @@ from io import BytesIO
 
 import magic
 
-
 XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 ZIP_MIME = 'application/zip'
 

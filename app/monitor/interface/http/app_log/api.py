@@ -4,8 +4,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
+from app.contracts.iam import CurrentUser
 from app.monitor.application.app_log.services import AppLogApplicationService
-from app.monitor.application.common.dto import CurrentUser
 from app.monitor.interface.dependences import get_app_log_app_service
 from app.monitor.interface.http.app_log.schemas import AppLogFileResp, GetAppLogsReq
 from app.monitor.interface.http.dependencies import get_current_user

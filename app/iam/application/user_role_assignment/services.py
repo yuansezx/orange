@@ -16,7 +16,6 @@ from app.iam.application.user_role_assignment.dto import (
 )
 from app.iam.domain.current_user.entities import CurrentUser
 from app.iam.domain.role.repositories import RoleRepository
-from app.iam.domain.role.services import RoleAccessService
 from app.iam.domain.shared.value_objects import RoleId, UserId
 from app.iam.domain.user.repositories import SearchUser, UserRepository
 from app.iam.domain.user.services import UserAccessService
@@ -37,7 +36,6 @@ class UserRoleApplicationService:
                  user_repo: UserRepository,
                  role_repo: RoleRepository,
                  user_role_repo: UserRoleRepository,
-                 role_access_service: RoleAccessService,
                  user_access_service: UserAccessService,
                  user_role_assignment_service: UserRoleAssignmentService,
                  audit_log_writer: AuditLogWriterPort,
@@ -46,13 +44,12 @@ class UserRoleApplicationService:
         self.user_repo = user_repo
         self.role_repo = role_repo
         self.user_role_repo = user_role_repo
-        self.role_access_service = role_access_service
         self.user_access_service = user_access_service
         self.user_role_assignment_service = user_role_assignment_service
         self.audit_log_writer = audit_log_writer
         self.event_bus = event_bus
 
-    @requires_permission('iam:user_role:assign')
+    @requires_permission('iam:user_role:admin_assign')
     async def patch_user_roles(self, user_id: UserId, add_role_ids: list[RoleId],
                                remove_role_ids: list[RoleId], current_user: CurrentUser,
                                request_meta: RequestMeta | None = None) -> None:
@@ -68,8 +65,6 @@ class UserRoleApplicationService:
                 roles = await self.role_repo.get_by_ids(list(changed_roles))
                 if len(roles) != len(changed_roles):
                     raise RoleNotFoundException('存在不存在的角色')
-                if not await self.role_access_service.can_access(changed_roles, current_user):
-                    raise PermissionDeniedException('存在您无权访问的角色')
 
             added, removed = await self.user_role_assignment_service.apply_user_role_delta(
                 user_id, add_role_ids, remove_role_ids, current_user.user_id)
@@ -92,7 +87,7 @@ class UserRoleApplicationService:
         if added or removed:
             await self.event_bus.publish(UserRolesChanged(id=EventId.new(), user_id=user_id))
 
-    @requires_permission('iam:user_role:assign')
+    @requires_permission('iam:user_role:admin_assign')
     async def patch_role_users(self, role_id: RoleId, add_user_ids: list[UserId],
                                remove_user_ids: list[UserId], current_user: CurrentUser,
                                request_meta: RequestMeta | None = None) -> None:
@@ -100,8 +95,6 @@ class UserRoleApplicationService:
             role = await self.role_repo.get(role_id)
             if role is None:
                 raise RoleNotFoundException('角色不存在')
-            if not await self.role_access_service.can_access(role_id, current_user):
-                raise PermissionDeniedException('无权访问该角色')
 
             changed_users = set(add_user_ids) | set(remove_user_ids)
             if changed_users:
@@ -133,15 +126,13 @@ class UserRoleApplicationService:
             await self.event_bus.publish(
                 UserRolesChanged(id=EventId.new(), user_id=affected_user_id))
 
-    @requires_permission(('iam:user_role:read', 'iam:user:read'))
+    @requires_permission(('iam:user_role:admin_read', 'iam:user:admin_read'))
     async def get_role_members(self, role_id: RoleId, data: GetRoleMembersIn,
                                current_user: CurrentUser) -> PageResult[RoleMemberOut]:
         """角色成员（未删除分配，含自助停用）；数据范围/关键字交由用户检索。"""
         role = await self.role_repo.get(role_id)
         if role is None:
             raise RoleNotFoundException('角色不存在')
-        if not await self.role_access_service.can_access(role_id, current_user):
-            raise PermissionDeniedException('无权访问该角色')
 
         status_map = await self.user_role_repo.get_assignment_status_map(role_id)
         if not status_map:
@@ -171,15 +162,13 @@ class UserRoleApplicationService:
             ],
         )
 
-    @requires_permission(('iam:user_role:assign', 'iam:user:read'))
+    @requires_permission(('iam:user_role:admin_assign', 'iam:user:admin_read'))
     async def get_role_candidates(self, role_id: RoleId, data: GetRoleCandidatesIn,
                                   current_user: CurrentUser) -> PageResult[RoleCandidateUserOut]:
         """分页候选用户 + 每行 selected 标记（数据范围在用户检索侧过滤）。"""
         role = await self.role_repo.get(role_id)
         if role is None:
             raise RoleNotFoundException('角色不存在')
-        if not await self.role_access_service.can_access(role_id, current_user):
-            raise PermissionDeniedException('无权访问该角色')
 
         page = await self.user_repo.search(
             SearchUser(keyword=data.keyword, status=data.status, user_type=data.user_type),

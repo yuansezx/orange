@@ -7,7 +7,7 @@ from app.core.domain.repositories import BaseRepository
 from app.core.utils.schemas import PageResult
 from app.iam.domain.current_user.entities import CurrentUser
 from app.iam.domain.shared.enums import SortOrderEnum, StatusEnum
-from app.iam.domain.shared.value_objects import Phone, Email, UserId, DeptId, DataScopeSpec
+from app.iam.domain.shared.value_objects import DataScopeSpec, DeptId, Email, Phone, UserId
 from app.iam.domain.user.entities import User
 from app.iam.domain.user.enums import UserSortFieldEnum, UserTypeEnum
 
@@ -74,3 +74,8 @@ class UserRepository(BaseRepository[UserId, User]):
     @abstractmethod
     async def search(self, search_by: SearchUser, page_size: int, page: int, scope: DataScopeSpec) -> PageResult[
         User]: ...
+
+    @abstractmethod
+    async def search_directory(self, keyword: str | None, page_size: int, page: int) -> PageResult[User]:
+        """用户侧目录：未删 ACTIVE；keyword 只匹配 username / nickname；不接数据范围。"""
+        ...

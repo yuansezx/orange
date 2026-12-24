@@ -10,6 +10,23 @@ class ResourceRepository(BaseRepository[ResourceId, Resource]):
     """Resource 聚合仓储（整体装配/保存，连带聚合内权限）。"""
 
     @abstractmethod
+    async def get_by_ids(self, entity_ids: list[ResourceId], *,
+                         include_deleted: bool = False,
+                         include_deleted_permissions: bool = False) -> list[Resource]:
+        """按 id 批量取聚合（批量删除 / 恢复 / 彻底删除用）。"""
+        ...
+
+    @abstractmethod
+    async def get_by_permission_ids(self, permission_ids: list[PermissionId], *,
+                                    include_deleted: bool = False) -> list[Resource]:
+        """按**聚合内权限 id** 批量反查所属资源（权限批量恢复 / 彻底删除用）。
+
+        `include_deleted=True` 时权限与资源的删除过滤一并放开（回收站场景）；
+        聚合装配连带已删权限，保证能定位到目标权限。
+        """
+        ...
+
+    @abstractmethod
     async def get_by_module_and_code(self, module: str, code: str, *,
                                      include_deleted: bool = False,
                                      include_deleted_permissions: bool = False) -> Resource | None:

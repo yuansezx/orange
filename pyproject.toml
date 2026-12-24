@@ -1,6 +1,6 @@
 [project]
 name = "orange"
-version = "0.5.0"
+version = "0.6.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -8,6 +8,7 @@ dependencies = [
     "aerich>=0.10.1",
     "aiobotocore>=3.10.0",
     "asyncpg>=0.31.0",
+    "authzed>=1.25.0",
     "bcrypt>=5.0.0",
     "fastapi>=0.136.3",
     "future-uuid>=1.0.0",
@@ -28,3 +29,73 @@ dependencies = [
 
 [tool.uv.workspace]
 members = ["app/tools"]
+
+[dependency-groups]
+dev = [
+    "commitizen>=4.20.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+# requires-python 已能推断，写明更稳；只在 ruff format 用得到 line-length
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+# 显式选规则集，不依赖 ruff 版本默认（默认集会随版本演化）
+# E4/E7/E9：pycodestyle 语法类；F：pyflakes；I：isort；W：pycodestyle 警告
+# UP：pyupgrade；B：bugbear；SIM：simplify；RET：return；C4：comprehensions；N：pep8-naming
+select = [
+    "E4", "E7", "E9", "F", "I", "W",
+    "UP", "B", "SIM", "RET", "C4", "N",
+    "RUF",
+]
+ignore = [
+    # 项目约定枚举统一 str, Enum；UP042 会改成 StrEnum（str()/auto()/值校验语义不同）
+    "UP042",
+    # 项目约定异常根以 Exception 结尾（BusinessBaseException 等），不改成 Error
+    "N818",
+    # contextlib.suppress 是上下文管理器，比裸 try/except 慢（无异常路径约 10 倍）；
+    # 这类代码不在热路径也无收益，保留 try/except
+    "SIM105",
+    # 紧凑不等于可读；if/else 有时比三元更清楚，不强制
+    "SIM108",
+    # 中文注释/字符串会被当成 ambiguous unicode，整族噪音
+    "RUF001", "RUF002", "RUF003",
+]
+
+[tool.ruff.lint.isort]
+# 同一模块的 as 导入合并到一个括号块（默认会拆成多条 from ... import）
+combine-as-imports = true
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI 依赖注入的惯用法：Depends(...) 等作默认参数不是 bug
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.Path",
+    "fastapi.Body",
+    "fastapi.Header",
+    "fastapi.Cookie",
+    "fastapi.Form",
+    "fastapi.File",
+    "fastapi.Security",
+]
+
+[tool.commitizen]
+# 只用于 commit message 校验；版本与发布仍按 app/web 双产物手工管理
+name = "cz_conventional_commits"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "unit: 无 IO 的纯逻辑测试",
+    "db: 需要测试数据库",
+    "slow: 慢测试",
+]

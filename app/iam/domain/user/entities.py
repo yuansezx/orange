@@ -1,11 +1,12 @@
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from pydantic import field_validator, model_validator
 
 from app.core.domain.entities import AuditableEntity
-from app.iam.domain.user.enums import UserTypeEnum
+from app.core.utils.password_hash import hash_password, verify_password
 from app.iam.domain.shared.enums import StatusEnum
-from app.iam.domain.shared.value_objects import Email, Phone, DeptId, UserId
+from app.iam.domain.shared.value_objects import DeptId, Email, Phone, UserId
+from app.iam.domain.user.enums import UserTypeEnum
 from app.iam.domain.user.exceptions import (
     InvalidNicknameException,
     InvalidUsernameException,
@@ -14,8 +15,6 @@ from app.iam.domain.user.exceptions import (
     SuperAdminSelfDisableException,
     UserImmutableException,
 )
-from app.core.utils.password_hash import hash_password, verify_password
-
 
 # 保留用户名：仅供超管（逃生舱）使用，普通用户不得占用
 SUPER_ADMIN_USERNAME = 'admin'

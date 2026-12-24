@@ -20,6 +20,9 @@ class ApiKeyModel(AuditableModel):
     data_scope_dept_ids = postgres_fields.ArrayField('uuid', default=list)
     status = fields.CharEnumField(StatusEnum, max_length=50)
     expires_at = fields.DatetimeField(null=True)
+    # 吊销是独立终态，不再借用 deleted_at；deleted_at 在 API Key 上不使用
+    revoked_at = fields.DatetimeField(null=True)
+    revoked_by = fields.UUIDField(null=True)
     last_used_at = fields.DatetimeField(null=True)
 
     class Meta:

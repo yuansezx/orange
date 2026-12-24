@@ -1,7 +1,7 @@
 from app.core.utils.type_utils import to_set
 from app.core.utils.validators import check_unique
 from app.iam.domain.current_user.entities import CurrentUser
-from app.iam.domain.shared.value_objects import Phone, Email, UserId
+from app.iam.domain.shared.value_objects import Email, Phone, UserId
 from app.iam.domain.user.enums import UserTypeEnum
 from app.iam.domain.user.repositories import UserRepository
 

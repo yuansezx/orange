@@ -1,4 +1,4 @@
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from app.core.domain.entities import AuditableEntity
 from app.iam.domain.shared.enums import StatusEnum

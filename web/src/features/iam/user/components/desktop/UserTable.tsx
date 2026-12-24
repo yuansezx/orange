@@ -20,6 +20,8 @@ export function UserTable({
   total,
   page,
   pageSize,
+  selectedRowKeys,
+  onSelectionChange,
   recycleMode,
   selfId,
   canResetPassword,
@@ -185,10 +187,22 @@ export function UserTable({
   return (
     <Table
       rowKey="id"
+      rowSelection={onSelectionChange ? {
+        selectedRowKeys,
+        onChange: (keys) => onSelectionChange(keys.map(String)),
+        hideSelectAll: true,
+      } : undefined}
       loading={loading}
       columns={columns}
       dataSource={users}
-      onRow={(record) => ({ onClick: () => onView(record), style: { cursor: 'pointer' } })}
+      scroll={{ x: 'max-content' }}
+      onRow={(record) => ({
+        onClick: (event) => {
+          if ((event.target as HTMLElement).closest('.ant-table-selection-column')) return
+          onView(record)
+        },
+        style: { cursor: 'pointer' },
+      })}
       onChange={(_, __, sorter, extra) => {
         if (extra.action !== 'sort') return
         const current = Array.isArray(sorter) ? sorter[0] : sorter

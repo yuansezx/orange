@@ -19,7 +19,7 @@ interface Props {
 /**
  * 用户选择器（下拉）。
  * label = `昵称（username）`；支持按 label 客户端过滤。
- * 无 `iam:user:read` 权限时取数 403 → 选项为空（字段可选，不影响提交）。
+ * 无 `iam:user:admin_read` 权限时取数 403 → 选项为空（字段可选，不影响提交）。
  */
 export function UserSelect({
   value,

@@ -1,6 +1,5 @@
 from enum import Enum
 
-
 # ==================== 技术中立异常 ====================
 
 class InfrastructureBaseException(Exception):
@@ -13,6 +12,10 @@ class InfrastructureBaseException(Exception):
 
 class PersistenceException(InfrastructureBaseException):
     """数据存储（DB/ORM）失败——待真实需要时落实现。"""
+
+
+class UniqueConstraintException(PersistenceException):
+    """唯一约束冲突（技术中立；由应用层按业务语义翻译成业务异常）。"""
 
 
 class CacheException(InfrastructureBaseException):

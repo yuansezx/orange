@@ -6,13 +6,17 @@
  * · 尺寸/粗细：由调用方按需传 `size` / `stroke`（菜单项一般 16）。
  */
 export {
+  IconArchive,
+  IconArrowRight,
   IconBox,
+  IconBuilding,
   IconBuildingPlus,
   IconCalendar,
   IconCamera,
   IconChevronLeft,
   IconChevronRight,
   IconChevronsLeft,
+  IconCopy,
   IconDevices,
   IconDots,
   IconDownload,
@@ -28,6 +32,7 @@ export {
   IconPlus,
   IconRefresh,
   IconRestore,
+  IconSearch,
   IconShieldLock,
   IconSitemap,
   IconTerminal2,
@@ -37,5 +42,6 @@ export {
   IconUpload,
   IconUserX,
   IconUsers,
+  IconWorld,
   IconX,
 } from '@tabler/icons-react'

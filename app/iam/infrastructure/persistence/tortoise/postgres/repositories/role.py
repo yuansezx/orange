@@ -6,7 +6,6 @@ get/get_all 装配完整聚合；create/update/hard_delete 整体落库；关系
 from tortoise.expressions import Q
 
 from app.core.utils.schemas import PageResult
-from app.iam.domain.current_user.entities import CurrentUser
 from app.iam.domain.role.entities import Role
 from app.iam.domain.role.enums import RoleSortFieldEnum
 from app.iam.domain.role.repositories import RoleRepository, SearchRole
@@ -17,7 +16,6 @@ from app.iam.infrastructure.persistence.tortoise.postgres.models import (
     RoleModel,
     RolePermissionModel,
 )
-
 
 _ROLE_SORT_COLUMNS = {
     RoleSortFieldEnum.CODE: 'code',
@@ -46,20 +44,20 @@ def to_domain(m: RoleModel) -> Role:
 
 def to_model_fields(r: Role) -> dict:
     """领域实体 → 表模型字段字典（只覆盖 iam_role 的列；关系集合另行落库）。"""
-    return dict(
-        id=r.id.value,
-        code=r.code,
-        name=r.name,
-        data_scope=r.data_scope,
-        status=r.status,
-        description=r.description,
-        created_at=r.created_at,
-        created_by=r.created_by.value,
-        updated_at=r.updated_at,
-        updated_by=r.updated_by.value if r.updated_by else None,
-        deleted_at=r.deleted_at,
-        deleted_by=r.deleted_by.value if r.deleted_by else None,
-    )
+    return {
+        'id': r.id.value,
+        'code': r.code,
+        'name': r.name,
+        'data_scope': r.data_scope,
+        'status': r.status,
+        'description': r.description,
+        'created_at': r.created_at,
+        'created_by': r.created_by.value,
+        'updated_at': r.updated_at,
+        'updated_by': r.updated_by.value if r.updated_by else None,
+        'deleted_at': r.deleted_at,
+        'deleted_by': r.deleted_by.value if r.deleted_by else None,
+    }
 
 
 def _assemble(m: RoleModel, perms: dict, depts: dict) -> Role:
@@ -182,13 +180,6 @@ class RoleRepositoryTortoiseImpl(RoleRepository):
             permission_id__in=[p.value for p in permission_ids]).delete()
 
     # ---------------- 数据权限 ----------------
-    async def get_allowed_role_ids(self, current_user: CurrentUser) -> set[RoleId]:
-        # 角色不受数据范围约束：有功能权限即可管理任意未删角色。
-        # 状态只表可用性，不阻断编辑/启停/授权/成员管理；有效权限读路径自行过滤 ACTIVE。
-        ids = await RoleModel.filter(
-            deleted_at__isnull=True).values_list('id', flat=True)
-        return {RoleId(i) for i in ids}
-
     # ---------------- 内部 ----------------
     async def _load_relations(self, role_ids: list) -> tuple[dict, dict]:
         perms: dict = {}

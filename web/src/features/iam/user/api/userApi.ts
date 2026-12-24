@@ -13,7 +13,7 @@ import type {
   UserStatus,
 } from '../types'
 
-const BASE = '/api/iam/users'
+const BASE = '/api/iam/admin/users'
 
 export async function getUsers(query: GetUsersQuery): Promise<PageResult<UserListItem>> {
   const page = await get<PageResult<UserListItem>>(BASE, query)
@@ -52,7 +52,7 @@ export function setUserStatus(id: string, status: UserStatus): Promise<void> {
   return put<void>(`${BASE}/${id}/status`, { status })
 }
 
-/** 回收站：恢复（复用删除权限）。 */
+/** 回收站：恢复（独立 admin_restore 权限）。 */
 export function restoreUser(id: string): Promise<void> {
   return post<void>(`${BASE}/${id}/restore`)
 }
@@ -60,4 +60,19 @@ export function restoreUser(id: string): Promise<void> {
 /** 回收站：彻底删除（物理，不可恢复）。 */
 export function hardDeleteUser(id: string): Promise<void> {
   return del<void>(`${BASE}/${id}/hard-delete`)
+}
+
+/** 批量软删。 */
+export function deleteUsers(ids: string[]): Promise<void> {
+  return del<void>(BASE, { data: { user_ids: ids } })
+}
+
+/** 批量恢复。 */
+export function restoreUsers(ids: string[]): Promise<void> {
+  return post<void>(`${BASE}/restore`, { user_ids: ids })
+}
+
+/** 批量彻底删除（物理）。 */
+export function hardDeleteUsers(ids: string[]): Promise<void> {
+  return del<void>(`${BASE}/hard-delete`, { data: { user_ids: ids } })
 }

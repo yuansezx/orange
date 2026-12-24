@@ -17,7 +17,7 @@ import type {
   UpdateRoleReq,
 } from '../types'
 
-const BASE = '/api/iam/roles'
+const BASE = '/api/iam/admin/roles'
 
 export async function getRoles(query: GetRolesQuery): Promise<PageResult<RoleListItem>> {
   const page = await get<PageResult<RoleListItem>>(BASE, query)
@@ -71,17 +71,32 @@ export function setRoleStatus(id: string, status: Status): Promise<void> {
   return put<void>(`${BASE}/${id}/status`, { status })
 }
 
-/** 回收站：恢复（复用删除权限）。 */
+/** 回收站：恢复（独立 admin_restore 权限）。 */
 export function restoreRole(id: string): Promise<void> {
   return post<void>(`${BASE}/${id}/restore`)
 }
 
 /** 回收站：彻底删除（物理，不可恢复）。 */
+/** 批量软删。 */
+export function deleteRoles(ids: string[]): Promise<void> {
+  return del<void>(BASE, { data: { role_ids: ids } })
+}
+
+/** 批量恢复。 */
+export function restoreRoles(ids: string[]): Promise<void> {
+  return post<void>(`${BASE}/restore`, { role_ids: ids })
+}
+
+/** 批量彻底删除（物理）。 */
+export function hardDeleteRoles(ids: string[]): Promise<void> {
+  return del<void>(`${BASE}/hard-delete`, { data: { role_ids: ids } })
+}
+
 export function hardDeleteRole(id: string): Promise<void> {
   return del<void>(`${BASE}/${id}/hard-delete`)
 }
 
-/** 资源/权限目录（角色页权限树用）——`GET /api/iam/resources/catalog`。 */
+/** 资源/权限目录（角色页权限树用）——`GET /api/iam/admin/resources/catalog`。 */
 export function getPermissionCatalog(): Promise<Catalog> {
-  return get<Catalog>('/api/iam/resources/catalog')
+  return get<Catalog>('/api/iam/admin/resources/catalog')
 }

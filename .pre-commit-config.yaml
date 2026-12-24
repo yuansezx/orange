@@ -1,0 +1,12 @@
+# 平台仓钩子：只做 commit message 校验。
+# ruff / eslint 由开发者手动跑，CI 兜底；不接本文件。
+# 新 clone 执行一次：uv run pre-commit install
+default_install_hook_types: [commit-msg]
+repos:
+  - repo: local
+    hooks:
+      - id: commitizen
+        name: commitizen
+        entry: uv run cz check --commit-msg-file
+        language: system
+        stages: [commit-msg]

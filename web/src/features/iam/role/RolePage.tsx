@@ -1,9 +1,10 @@
-import { App } from 'antd'
+import { App, Button } from 'antd'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { usePermission } from '@features/auth'
 import { Platform } from '@shared/platform'
+import { BatchActionBar, TablePanel } from '@shared/ui'
 
 import type { SortOrder } from '../types'
 import { RoleDetailDrawer } from './components/RoleDetailDrawer'
@@ -29,14 +30,21 @@ interface DialogState {
  */
 export default function RolePage() {
   const [params, setParams] = useSearchParams()
-  const { create, update, remove, setStatus, restore, hardDelete } = useRoleMutations()
+  const {
+    create, update, remove, setStatus, restore, hardDelete,
+    batchRemove, batchRestore, batchHardDelete,
+  } = useRoleMutations()
   const { modal } = App.useApp()
   const { can } = usePermission()
-  const canReadMembers = can('iam:user_role:read') && can('iam:user:read')
-  const canManageMembers = can('iam:user_role:assign') && can('iam:user:read')
+  const canDelete = can('iam:role:admin_delete')
+  const canRestore = can('iam:role:admin_restore')
+  const canHardDelete = can('iam:role:admin_hard_delete')
+  const canReadMembers = can('iam:user_role:admin_read') && can('iam:user:admin_read')
+  const canManageMembers = can('iam:user_role:admin_assign') && can('iam:user:admin_read')
   const canViewMembers = canReadMembers
   const [dialog, setDialog] = useState<DialogState>({ open: false, mode: 'create' })
   const [membersTarget, setMembersTarget] = useState<RoleListItem | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
 
   const page = Number(params.get('page') ?? '1') || 1
   const pageSize = Number(params.get('page_size') ?? '10') || 10
@@ -53,11 +61,15 @@ export default function RolePage() {
     sort_by: sortBy,
     order,
   }
-  const { data, isLoading, error } = useRoles(query)
+  const { data, isLoading, error, refetch, isFetching } = useRoles(query)
   const roles = data?.data ?? []
+  // 数据刷新后剔除已不在当前页的选择（如单行删除后），避免批量操作带上过期 id。
+  const activeSelectedIds = selectedIds.filter((id) => roles.some((role) => role.id === id))
 
   /** 改筛选/分页：patch 的键即 URL query 参数名；不带 page 的改动回到第 1 页。 */
   const updateQuery = (patch: Record<string, string | undefined>) => {
+    // 筛选 / 分页 / 回收站切换后清空选择，避免批量操作作用在不可见的行上。
+    setSelectedIds([])
     const next = new URLSearchParams(params)
     for (const [key, value] of Object.entries(patch)) {
       if (value) next.set(key, value)
@@ -131,6 +143,46 @@ export default function RolePage() {
       onOk: () => hardDelete.mutateAsync(role.id),
     })
 
+  const confirmBatchDelete = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量删除 ${activeSelectedIds.length} 个角色？`,
+      content: '角色将进入回收站，可恢复。',
+      okText: '删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await batchRemove.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
+  const confirmBatchRestore = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量恢复 ${activeSelectedIds.length} 个角色？`,
+      content: '恢复后保留删除前的状态。',
+      onOk: async () => {
+        await batchRestore.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
+  const confirmBatchHardDelete = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量彻底删除 ${activeSelectedIds.length} 个角色？`,
+      content: '此操作不可恢复。',
+      okText: '彻底删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await batchHardDelete.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
   const pending = create.isPending || update.isPending
 
   return (
@@ -144,35 +196,78 @@ export default function RolePage() {
       />
       <Platform
         desktop={
-          <RoleTable
-            roles={roles}
-            loading={isLoading}
-            error={error}
-            total={data?.total ?? 0}
-            page={page}
-            pageSize={pageSize}
-            recycleMode={recycleMode}
-            canViewMembers={!recycleMode && canViewMembers}
-            onViewMembers={setMembersTarget}
-            onView={openView}
-            onEdit={openEdit}
-            onDelete={confirmDelete}
-            onRestore={confirmRestore}
-            onHardDelete={confirmHardDelete}
-            statusPendingId={setStatus.isPending ? setStatus.variables?.id : undefined}
-            onStatusChange={(role, status) => setStatus.mutate({ id: role.id, status })}
-            sortBy={sortBy}
-            order={order}
-            onSortChange={(nextSortBy, nextOrder) =>
-              updateQuery({
-                sort_by: nextSortBy ?? undefined,
-                order: nextOrder ?? undefined,
-              })
-            }
-            onPageChange={(nextPage, nextSize) =>
-              updateQuery({ page: String(nextPage), page_size: String(nextSize) })
-            }
-          />
+          <TablePanel>
+            <BatchActionBar
+              pageIds={roles.map((role) => role.id)}
+              selectedIds={activeSelectedIds}
+              onChange={setSelectedIds}
+              onRefresh={refetch}
+              refreshing={isFetching}
+            >
+              {recycleMode ? (
+                <>
+                  {canRestore && (
+                    <Button
+                      disabled={!activeSelectedIds.length}
+                      onClick={confirmBatchRestore}
+                    >
+                      批量恢复
+                    </Button>
+                  )}
+                  {canHardDelete && (
+                    <Button
+                      danger
+                      disabled={!activeSelectedIds.length}
+                      onClick={confirmBatchHardDelete}
+                    >
+                      批量彻底删除
+                    </Button>
+                  )}
+                </>
+              ) : (
+                canDelete && (
+                  <Button
+                    danger
+                    disabled={!activeSelectedIds.length}
+                    onClick={confirmBatchDelete}
+                  >
+                    批量删除
+                  </Button>
+                )
+              )}
+            </BatchActionBar>
+            <RoleTable
+              roles={roles}
+              loading={isLoading}
+              error={error}
+              total={data?.total ?? 0}
+              page={page}
+              pageSize={pageSize}
+              selectedRowKeys={activeSelectedIds}
+              onSelectionChange={setSelectedIds}
+              recycleMode={recycleMode}
+              canViewMembers={!recycleMode && canViewMembers}
+              onViewMembers={setMembersTarget}
+              onView={openView}
+              onEdit={openEdit}
+              onDelete={confirmDelete}
+              onRestore={confirmRestore}
+              onHardDelete={confirmHardDelete}
+              statusPendingId={setStatus.isPending ? setStatus.variables?.id : undefined}
+              onStatusChange={(role, status) => setStatus.mutate({ id: role.id, status })}
+              sortBy={sortBy}
+              order={order}
+              onSortChange={(nextSortBy, nextOrder) =>
+                updateQuery({
+                  sort_by: nextSortBy ?? undefined,
+                  order: nextOrder ?? undefined,
+                })
+              }
+              onPageChange={(nextPage, nextSize) =>
+                updateQuery({ page: String(nextPage), page_size: String(nextSize) })
+              }
+            />
+          </TablePanel>
         }
         mobile={
           <RoleCardList

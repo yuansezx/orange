@@ -1,6 +1,6 @@
-import { Empty, Spin, Tree } from 'antd'
+import { Empty, Spin, Tag, Tree } from 'antd'
 import { useMemo, useState } from 'react'
-import type { Key } from 'react'
+import type { Key, ReactNode } from 'react'
 
 import { usePermissionCatalog } from '../hooks/usePermissionCatalog'
 import type { Catalog } from '../types'
@@ -8,7 +8,7 @@ import styles from './PermissionTree.module.css'
 
 interface TreeNode {
   key: string
-  title: string
+  title: ReactNode
   isLeaf?: boolean
   children?: TreeNode[]
 }
@@ -24,7 +24,16 @@ function buildTree(catalog: Catalog): { treeData: TreeNode[]; permissionIds: Set
       title: resource.name,
       children: resource.permissions.map((permission) => {
         permissionIds.add(permission.id)
-        return { key: permission.id, title: permission.name, isLeaf: true }
+        return {
+          key: permission.id,
+          title: (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {permission.name}
+              {permission.surface === 'admin' && <Tag color="blue">管理</Tag>}
+            </span>
+          ),
+          isLeaf: true,
+        }
       }),
     })),
   }))

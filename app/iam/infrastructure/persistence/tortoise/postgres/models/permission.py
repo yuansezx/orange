@@ -2,7 +2,7 @@ from future_uuid import uuid7
 from tortoise import fields
 
 from app.core.infrastructure.persistence.tortoise.models import AuditableModel
-from app.iam.domain.resource.enums import SourceTypeEnum
+from app.iam.domain.resource.enums import PermissionSurfaceEnum, SourceTypeEnum
 from app.iam.domain.shared.enums import StatusEnum
 
 
@@ -20,6 +20,7 @@ class PermissionModel(AuditableModel):
     description = fields.TextField(null=True)
     status = fields.CharEnumField(StatusEnum, max_length=50)
     permission_type = fields.CharEnumField(SourceTypeEnum, max_length=50)
+    surface = fields.CharEnumField(PermissionSurfaceEnum, max_length=16, null=True)
 
     class Meta:
         table = 'iam_permission'

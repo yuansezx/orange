@@ -3,7 +3,7 @@ from app.iam.domain.current_user.entities import CurrentUser
 from app.iam.domain.dept.entities import Dept
 from app.iam.domain.dept.repositories import DeptRepository
 from app.iam.domain.shared.enums import DataScopeEnum, StatusEnum
-from app.iam.domain.shared.value_objects import Email, Phone, DeptId, UserId
+from app.iam.domain.shared.value_objects import DeptId, Email, Phone, UserId
 from app.iam.infrastructure.persistence.tortoise.postgres.models import DeptModel
 
 
@@ -29,23 +29,23 @@ def to_domain(m: DeptModel) -> Dept:
 
 def to_model_fields(d: Dept) -> dict:
     """领域实体 → 表模型字段字典（必须覆盖所有列）。"""
-    return dict(
-        id=d.id.value,
-        name=d.name,
-        parent_id=d.parent_id.value if d.parent_id else None,
-        ancestors=[a.value for a in d.ancestors],
-        leader_id=d.leader_id.value if d.leader_id else None,
-        email=d.email.value if d.email else None,
-        phone=d.phone.value if d.phone else None,
-        status=d.status,
-        description=d.description,
-        created_at=d.created_at,
-        created_by=d.created_by.value,
-        updated_at=d.updated_at,
-        updated_by=d.updated_by.value if d.updated_by else None,
-        deleted_at=d.deleted_at,
-        deleted_by=d.deleted_by.value if d.deleted_by else None,
-    )
+    return {
+        'id': d.id.value,
+        'name': d.name,
+        'parent_id': d.parent_id.value if d.parent_id else None,
+        'ancestors': [a.value for a in d.ancestors],
+        'leader_id': d.leader_id.value if d.leader_id else None,
+        'email': d.email.value if d.email else None,
+        'phone': d.phone.value if d.phone else None,
+        'status': d.status,
+        'description': d.description,
+        'created_at': d.created_at,
+        'created_by': d.created_by.value,
+        'updated_at': d.updated_at,
+        'updated_by': d.updated_by.value if d.updated_by else None,
+        'deleted_at': d.deleted_at,
+        'deleted_by': d.deleted_by.value if d.deleted_by else None,
+    }
 
 
 class DeptRepositoryTortoiseImpl(DeptRepository):

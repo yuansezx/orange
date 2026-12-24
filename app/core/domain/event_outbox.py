@@ -35,3 +35,15 @@ class EventOutboxStore(ABC):
     @abstractmethod
     async def mark_failed(self, message_id: UUID, *, error: str, attempts: int,
                           next_attempt_at: datetime, dead: bool) -> None: ...
+
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        """物理表名（日志 / 指标用）。"""
+
+    @abstractmethod
+    async def trim_done(self, keep_rows: int, limit: int) -> int:
+        """把 DONE 行裁到最新 `keep_rows` 条（最旧优先），单次最多删 `limit` 条。
+
+        DEAD 行不参与；返回实际删除数。
+        """

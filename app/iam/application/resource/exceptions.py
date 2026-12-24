@@ -34,6 +34,12 @@ class SystemPermissionReadOnlyException(IAMBusinessBaseException):
     kind = ErrorKindEnum.FORBIDDEN
 
 
+class PermissionResourceDeletedException(IAMBusinessBaseException):
+    """父资源已删除：其权限只能随资源恢复 / 彻底删除，不能单独操作。"""
+    code = 'IAM_PERMISSION_RESOURCE_DELETED'
+    kind = ErrorKindEnum.CONFLICT
+
+
 class ResourceNotDeletedException(IAMBusinessBaseException):
     """对象未处于已删状态：恢复 / 彻底删除的前提不成立。"""
     code = 'IAM_RESOURCE_NOT_DELETED'

@@ -1,7 +1,7 @@
 import { Button, ErrorBlock, List, Tag } from 'antd-mobile'
 import dayjs from 'dayjs'
 
-import { SOURCE_LABELS } from '../../constants'
+import { SOURCE_LABELS, surfaceLabel } from '../../constants'
 import type { PermissionListItem } from '../../types'
 
 interface Props {
@@ -33,6 +33,9 @@ export function DeletedPermissionCardList({
             <span style={{ color: '#999' }}>{permission.key}</span>
             <Tag color={permission.permission_type === 'system' ? 'primary' : 'success'}>
               {SOURCE_LABELS[permission.permission_type]}
+            </Tag>
+            <Tag color={permission.surface === 'admin' ? 'primary' : 'default'}>
+              {surfaceLabel(permission.surface)}
             </Tag>
           </div>
           <div style={{ color: '#999', fontSize: 12, marginTop: 4 }}>

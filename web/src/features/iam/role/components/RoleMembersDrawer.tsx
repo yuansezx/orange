@@ -19,7 +19,7 @@ type Mode = 'read' | 'manage'
 
 interface Props {
   role: RoleListItem
-  /** `iam:user_role:assign` && `iam:user:read`；入口本身已要求 `user_role:read`。 */
+  /** `iam:user_role:admin_assign` && `iam:user:admin_read`；入口本身已要求 `user_role:admin_read`。 */
   canManage: boolean
   onClose: () => void
 }

@@ -1,7 +1,8 @@
 import { Button, Input, Select, Space } from 'antd'
 
+import { RecycleModeSwitch } from '@shared/ui'
+
 import { DeptTreeSelect } from '../../components/DeptTreeSelect'
-import { RecycleModeSwitch } from '../../components/RecycleModeSwitch'
 import { NEED_CHANGE_PASSWORD_OPTIONS, STATUS_OPTIONS, USER_TYPE_OPTIONS } from '../constants'
 import type { UserToolbarProps } from '../types'
 

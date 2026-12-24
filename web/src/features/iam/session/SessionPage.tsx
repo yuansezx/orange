@@ -26,8 +26,8 @@ export default function SessionPage() {
   const groups = useMemo(() => groupSessions(data ?? []), [data])
   const selection = useMemo(() => resolveSelection(groups, selectedKeys), [groups, selectedKeys])
 
-  const canRevokeSessions = can('iam:current_user:revoke_sessions')
-  const canRevokeUsers = can('iam:current_user:revoke_users')
+  const canRevokeSessions = can('iam:current_user:admin_revoke_sessions')
+  const canRevokeUsers = can('iam:current_user:admin_revoke_users')
 
   const toggle = (key: string, checked: boolean) =>
     setSelectedKeys((prev) => {

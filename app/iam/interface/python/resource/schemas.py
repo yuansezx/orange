@@ -8,6 +8,9 @@ from app.iam.application.resource.dto import (
     RegisterResourceIn as _RegisterResourceIn,
 )
 
+# 公开契约再导出（冗余别名声明）
+from app.iam.domain.resource.enums import PermissionSurfaceEnum as PermissionSurfaceEnum
+
 
 class RegisterPermissionReq(_RegisterPermissionIn):
     """公开 API 的权限声明入参。"""

@@ -44,5 +44,5 @@ async def get_current_session_id(
     """取当前令牌对应的 `session_id`（仅自助会话接口用；业务层只见 session_id）。"""
     try:
         return (await session_manager.authenticate(token)).session_id
-    except SessionVerificationException:
-        raise InvalidTokenException('无效令牌')
+    except SessionVerificationException as exc:
+        raise InvalidTokenException('无效令牌') from exc

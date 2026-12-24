@@ -4,13 +4,15 @@ import dayjs from 'dayjs'
 
 import { IconRestore, IconTrashX } from '@shared/ui'
 
-import { SOURCE_COLORS, SOURCE_LABELS } from '../../constants'
+import { SOURCE_COLORS, SOURCE_LABELS, surfaceLabel } from '../../constants'
 import type { PermissionListItem } from '../../types'
 
 interface Props {
   permissions: PermissionListItem[]
   loading: boolean
   error: Error | null
+  selectedRowKeys?: string[]
+  onSelectionChange?: (ids: string[]) => void
   onRestore: (permission: PermissionListItem) => void
   onHardDelete: (permission: PermissionListItem) => void
 }
@@ -20,6 +22,8 @@ export function DeletedPermissionTable({
   permissions,
   loading,
   error,
+  selectedRowKeys,
+  onSelectionChange,
   onRestore,
   onHardDelete,
 }: Props) {
@@ -41,6 +45,14 @@ export function DeletedPermissionTable({
     },
     { title: '动作', dataIndex: 'action', width: 160 },
     { title: '名称', dataIndex: 'name', width: 180 },
+    {
+      title: '侧',
+      dataIndex: 'surface',
+      width: 90,
+      render: (value: PermissionListItem['surface']) => (
+        <Tag color={value === 'admin' ? 'blue' : 'default'}>{surfaceLabel(value)}</Tag>
+      ),
+    },
     { title: '完整标识', dataIndex: 'key', ellipsis: true },
     {
       title: '来源',
@@ -105,9 +117,15 @@ export function DeletedPermissionTable({
   return (
     <Table<PermissionListItem>
       rowKey="id"
+      rowSelection={onSelectionChange ? {
+        selectedRowKeys,
+        onChange: (keys) => onSelectionChange(keys.map(String)),
+        hideSelectAll: true,
+      } : undefined}
       loading={loading}
       columns={columns}
       dataSource={permissions}
+      scroll={{ x: 'max-content' }}
       pagination={false}
     />
   )

@@ -1,4 +1,4 @@
-import type { AuditFields, Status } from '../types'
+import type { AuditFields, PermissionSurface, Status } from '../types'
 
 /** 来源：SYSTEM = 代码声明（后台只读）；CUSTOM = 后台自建。 */
 export type SourceType = 'system' | 'custom'
@@ -16,6 +16,7 @@ export interface ResourcePermission extends AuditFields {
   description: string | null
   status: Status
   permission_type: SourceType
+  surface: PermissionSurface
 }
 
 /** 资源读模型——对齐后端 `ResourceOut`（数据 + 审计 + 权限集）。 */
@@ -75,19 +76,22 @@ export interface CreatePermissionReq {
   name: string
   description?: string | null
   status: Status
+  surface?: PermissionSurface
 }
 
-/** 更新权限（action 是身份，不可改）。 */
+/** 更新权限（action 是身份，不可改）；surface 传 null = 清为未标注。 */
 export interface UpdatePermissionReq {
   name: string
   description?: string | null
   status: Status
+  surface?: PermissionSurface
 }
 
-/** 权限表单值。 */
+/** 权限表单值；surface 缺省 = 未标注。 */
 export interface PermissionFormValues {
   action: string
   name: string
   description?: string
   status: Status
+  surface?: 'admin' | 'user'
 }

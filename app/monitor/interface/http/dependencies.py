@@ -1,7 +1,7 @@
 """monitor HTTP 边界的身份提取。"""
 from fastapi import Depends, Request
 
-from app.monitor.application.common.dto import CurrentUser
+from app.contracts.iam import CurrentUser
 from app.monitor.application.common.exceptions import MonitorUnauthenticatedException
 from app.monitor.application.common.ports import AuthenticationPort
 from app.monitor.interface.dependences import get_authentication

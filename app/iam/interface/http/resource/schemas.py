@@ -1,5 +1,5 @@
 """资源 / 权限 HTTP schema（Req / Resp）。"""
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.iam.application.resource.dto import (
     CatalogOut,
@@ -9,7 +9,9 @@ from app.iam.application.resource.dto import (
     PermissionOut,
     ResourceOut,
 )
+from app.iam.domain.resource.enums import PermissionSurfaceEnum
 from app.iam.domain.shared.enums import StatusEnum
+from app.iam.domain.shared.value_objects import PermissionId, ResourceId
 
 
 class CreateResourceReq(CreateResourceIn):
@@ -27,11 +29,22 @@ class CreatePermissionReq(CreatePermissionIn):
     """新建自定义权限请求——线格式同 DTO。"""
 
 
+class BatchResourceIdsReq(BaseModel):
+    """批量资源操作入参（软删 / 恢复 / 彻底删除共用）。"""
+    resource_ids: list[ResourceId] = Field(min_length=1)
+
+
+class BatchPermissionIdsReq(BaseModel):
+    """批量权限操作入参（恢复 / 彻底删除共用）。"""
+    permission_ids: list[PermissionId] = Field(min_length=1)
+
+
 class UpdatePermissionReq(BaseModel):
-    """更新权限请求——action 是身份、不可改。"""
+    """更新权限请求——action 是身份、不可改；surface 未提供 = 不变。"""
     name: str
     description: str | None = None
     status: StatusEnum
+    surface: PermissionSurfaceEnum | None = None
 
 
 class ResourceResp(ResourceOut):

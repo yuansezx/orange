@@ -1,16 +1,27 @@
 import { useQuery } from '@tanstack/react-query'
 
 import {
+  getRecyclePolicy,
   getScopeCandidates,
   listAdminApiKeys,
   listMyApiKeys,
 } from '../api/apiKeyApi'
 import type { GetAdminApiKeysQuery } from '../types'
 
-export function useMyApiKeys() {
+export function useMyApiKeys(deleted = false) {
   return useQuery({
-    queryKey: ['me', 'api-keys'],
-    queryFn: listMyApiKeys,
+    queryKey: ['me', 'api-keys', { deleted }],
+    queryFn: () => listMyApiKeys(deleted),
+  })
+}
+
+/** 用户侧回收站展示期限；进入回收站时展示「保留期 N 天」。 */
+export function useRecyclePolicy(enabled = true) {
+  return useQuery({
+    queryKey: ['me', 'api-key-recycle-policy'],
+    queryFn: getRecyclePolicy,
+    staleTime: 5 * 60_000,
+    enabled,
   })
 }
 

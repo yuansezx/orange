@@ -7,9 +7,12 @@ import type { Status } from '../../types'
 import {
   createRole,
   deleteRole,
+  deleteRoles,
   hardDeleteRole,
+  hardDeleteRoles,
   patchRoleUsers,
   restoreRole,
+  restoreRoles,
   setRoleStatus,
   updateRole,
 } from '../api/roleApi'
@@ -95,5 +98,35 @@ export function useRoleMutations() {
     onError,
   })
 
-  return { create, update, patchMembers, remove, setStatus, restore, hardDelete }
+  const batchRemove = useMutation({
+    mutationFn: (ids: string[]) => deleteRoles(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已删除 ${ids.length} 个角色`)
+      invalidate()
+    },
+    onError,
+  })
+
+  const batchRestore = useMutation({
+    mutationFn: (ids: string[]) => restoreRoles(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已恢复 ${ids.length} 个角色`)
+      invalidate()
+    },
+    onError,
+  })
+
+  const batchHardDelete = useMutation({
+    mutationFn: (ids: string[]) => hardDeleteRoles(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已彻底删除 ${ids.length} 个角色`)
+      invalidate()
+    },
+    onError,
+  })
+
+  return {
+    create, update, patchMembers, remove, setStatus, restore, hardDelete,
+    batchRemove, batchRestore, batchHardDelete,
+  }
 }

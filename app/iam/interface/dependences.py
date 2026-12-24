@@ -22,14 +22,18 @@ from app.iam.application.api_key.services import (
     ApiKeyAuthenticationService,
 )
 from app.iam.application.authentication.services import AuthenticationApplicationService
+from app.iam.application.common.ports import AuditLogWriterPort
 from app.iam.application.common.queries import (
     EffectivePermissionQuery,
     PermissionExistsQuery,
     UsersAffectedByDeptChangeQuery,
     UsersAffectedByPermissionChangeQuery,
 )
-from app.iam.application.common.ports import AuditLogWriterPort
-from app.iam.application.common.services import AuditService, CurrentUserSnapshotService, DeptRefService
+from app.iam.application.common.services import (
+    AuditService,
+    CurrentUserSnapshotService,
+    DeptRefService,
+)
 from app.iam.application.current_user.ports import SessionManagerPort
 from app.iam.application.current_user.services import CurrentUserApplicationService
 from app.iam.application.dept.services import DeptApplicationService
@@ -38,14 +42,13 @@ from app.iam.application.role.services import RoleApplicationService
 from app.iam.application.user.ports import AvatarStoragePort
 from app.iam.application.user.services import UserApplicationService
 from app.iam.application.user_role_assignment.services import UserRoleApplicationService
-from app.iam.domain.shared.services import DataScopeService
 from app.iam.domain.api_key.repositories import ApiKeyRepository
 from app.iam.domain.current_user.repositories import CurrentUserRepository
 from app.iam.domain.dept.repositories import DeptRepository
 from app.iam.domain.dept.services import DeptAccessService
 from app.iam.domain.resource.repositories import ResourceRepository
 from app.iam.domain.role.repositories import RoleRepository
-from app.iam.domain.role.services import RoleAccessService
+from app.iam.domain.shared.services import DataScopeService
 from app.iam.domain.user.repositories import UserRepository
 from app.iam.domain.user.services import UserAccessService
 from app.iam.domain.user_role_assignment.repositories import UserRoleRepository
@@ -140,7 +143,6 @@ def get_user_app_service() -> UserApplicationService:
         user_role_repo=get_user_role_repo(),
         api_key_repo=get_api_key_repo(),
         role_repo=get_role_repo(),
-        role_access_service=get_role_access_service(),
         user_role_assignment_service=get_user_role_assignment_service(),
         audit_service=get_audit_service(),
         audit_log_writer=get_audit_log_writer(),
@@ -168,17 +170,12 @@ def get_role_repo() -> RoleRepository:
     return _repos.RoleRepositoryTortoiseImpl()
 
 
-def get_role_access_service() -> RoleAccessService:
-    return RoleAccessService(get_role_repo())
-
-
 def get_role_app_service() -> RoleApplicationService:
     return RoleApplicationService(
         in_transaction=get_in_transaction(),
         role_repo=get_role_repo(),
         permission_exists_query=get_permission_exists_query(),
         dept_repo=get_dept_repo(),
-        role_access_service=get_role_access_service(),
         audit_service=get_audit_service(),
         audit_log_writer=get_audit_log_writer(),
         dept_ref_service=get_dept_ref_service(),
@@ -201,7 +198,6 @@ def get_user_role_app_service() -> UserRoleApplicationService:
         user_repo=get_user_repo(),
         role_repo=get_role_repo(),
         user_role_repo=get_user_role_repo(),
-        role_access_service=get_role_access_service(),
         user_access_service=get_user_access_service(),
         user_role_assignment_service=get_user_role_assignment_service(),
         audit_log_writer=get_audit_log_writer(),
@@ -283,6 +279,10 @@ def get_api_key_auth_service() -> ApiKeyAuthenticationService:
     )
 
 
+# 用户侧 API Key 回收站展示期限（天）；后续接在线配置，先由组合根注入常量
+API_KEY_SELF_RECYCLE_RETENTION_DAYS = 30
+
+
 def get_api_key_app_service() -> ApiKeyApplicationService:
     return ApiKeyApplicationService(
         api_key_repo=get_api_key_repo(),
@@ -290,6 +290,7 @@ def get_api_key_app_service() -> ApiKeyApplicationService:
         resource_repo=get_resource_repo(),
         audit_log_writer=get_audit_log_writer(),
         in_transaction=get_in_transaction(),
+        self_recycle_retention_days=API_KEY_SELF_RECYCLE_RETENTION_DAYS,
     )
 
 

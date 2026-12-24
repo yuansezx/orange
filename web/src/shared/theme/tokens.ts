@@ -153,6 +153,16 @@ export const semanticColors = {
 }
 
 /**
+ * 实体归属色：部门 / 协作组「来源 Tag」的浅底深字配色。
+ * 与语义色同样跨 workspace 一致（不进 workspace 调色板）；只做低强调区分，不用 solid。
+ * 公开 / 个人用 antd 默认中性 Tag，不在这里给色。
+ */
+export const entityColors = {
+  dept: { text: '#2f6b72', bg: '#eaf4f3' },
+  group: { text: '#6b4fa0', bg: '#f4eefb' },
+}
+
+/**
  * workspace 级配色：workspace 内部用到的颜色都从这里取（左栏、画布、容器、边框、文字、交互色）。
  * 各 workspace 可在 `workspace.theme` 覆盖任意项，未声明的回退到 `defaultWorkspacePalette`
  * （= 当前全局配色方案）。系统壳不读它，仍走全局品牌配色。

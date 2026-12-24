@@ -6,10 +6,13 @@ import { isApiError } from '@shared/api'
 import {
   createUser,
   deleteUser,
+  deleteUsers,
   hardDeleteUser,
+  hardDeleteUsers,
   patchUserRoles,
   resetUserPassword,
   restoreUser,
+  restoreUsers,
   setUserStatus,
   updateUser,
 } from '../api/userApi'
@@ -105,5 +108,35 @@ export function useUserMutations() {
     onError,
   })
 
-  return { create, update, patchRoles, remove, setStatus, restore, hardDelete, resetPassword }
+  const batchRemove = useMutation({
+    mutationFn: (ids: string[]) => deleteUsers(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已删除 ${ids.length} 个用户`)
+      invalidate()
+    },
+    onError,
+  })
+
+  const batchRestore = useMutation({
+    mutationFn: (ids: string[]) => restoreUsers(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已恢复 ${ids.length} 个用户`)
+      invalidate()
+    },
+    onError,
+  })
+
+  const batchHardDelete = useMutation({
+    mutationFn: (ids: string[]) => hardDeleteUsers(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已彻底删除 ${ids.length} 个用户`)
+      invalidate()
+    },
+    onError,
+  })
+
+  return {
+    create, update, patchRoles, remove, setStatus, restore, hardDelete, resetPassword,
+    batchRemove, batchRestore, batchHardDelete,
+  }
 }

@@ -11,6 +11,8 @@ const SystemInfoPage = lazy(() => import('./system/SystemInfoPage'))
 export const feature: FeatureModule = {
   name: 'monitor',
   label: '监控',
+  // 暂无用户侧 workspace；编号预留给以后可能的 workspace，同时用于后台管理分组排序。
+  order: 2,
   icon: createElement(IconFileText, { size: 20 }),
   // 后台技术管理页的标准写法：用 `admin` 通道贡献到平台统一的 ADMIN_WORKSPACE。
   admin: [

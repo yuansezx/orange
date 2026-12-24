@@ -7,6 +7,9 @@ export type SortOrder = 'asc' | 'desc'
 /** 数据范围（对齐后端 `DataScopeEnum`）。 */
 export type DataScope = 'all' | 'dept' | 'dept_and_child' | 'custom' | 'self'
 
+/** 权限所属的面（对齐后端 `PermissionSurfaceEnum`）；null = 未标注。 */
+export type PermissionSurface = 'admin' | 'user' | null
+
 /** 审计操作人（对齐后端 `OperatorOut`）；用户被硬删后名字为 null。 */
 export interface OperatorRef {
   id: string

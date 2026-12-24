@@ -50,8 +50,8 @@ class SessionManagerJWTRedisAdapter(SessionManagerPort):
         try:
             # jwt.decode 默认校验 signature + exp
             payload = jwt.decode(token, self.jwt_secret_key, [self.jwt_algorithm])
-        except jwt.exceptions.InvalidTokenError:
-            raise SessionVerificationException('无效 token')
+        except jwt.exceptions.InvalidTokenError as exc:
+            raise SessionVerificationException('无效 token') from exc
         user_id = UserId(payload['user_id'])
         session_id = payload.get('jti')
         if not session_id or not await self.redis_conn.hexists(self._key(user_id), session_id):

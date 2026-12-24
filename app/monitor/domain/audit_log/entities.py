@@ -13,7 +13,7 @@ from app.monitor.domain.shared.value_objects import AuditLogId, OperatorId
 class AuditLog(BaseModel):
     """审计日志（**只追加**，不更新、不软删）。
 
-    - 动作码由 `module:resource:action` 运行时派生（如 `iam:user:create`）。
+    - 动作码由 `module:resource:action` 运行时派生（如 `iam:user:admin_create`）。
     - `resource` 是被操作的**聚合根码**（user / role / dept / resource / user_role /
       current_user …），不是具体实例；`target_type/target_id` 才是具体对象。
     - 操作人与目标都存**事件发生时的快照**：后续改名/删除不影响历史可读性。

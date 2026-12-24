@@ -27,9 +27,15 @@ class OutboxStatusEnum(str, Enum):
 
 
 class EventOutboxModel(Model):
-    """事件 outbox 基类：生产模块继承后只改 `Meta.table`（表随该模块迁移）。
+    """事件 outbox 基类：生产模块继承后改 `Meta.table`（表随该模块迁移）。
 
-    事件与业务写同事务落库；relay 认领 / 重试 / 死信都写在表上。
+    继承 Meta 时**必须**显式 `abstract = False`，否则会跟着基类一起变成抽象模型；
+    继承后 indexes 一并下发（只写 `table = ...` 会丢掉索引）。
+
+    索引服务于两条查询：
+    - relay `claim_due`：`status IN (pending, processing) AND next_attempt_at <= now`
+      按 `next_attempt_at` 排序；
+    - DONE 行清理：`status = done` 按 `processed_at` 取最旧。
     """
     id = fields.UUIDField(primary_key=True)
     event_type = fields.CharField(max_length=255)
@@ -46,3 +52,7 @@ class EventOutboxModel(Model):
 
     class Meta:
         abstract = True
+        indexes = (
+            ('status', 'next_attempt_at'),
+            ('status', 'processed_at'),
+        )

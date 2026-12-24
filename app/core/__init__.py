@@ -4,18 +4,21 @@ from importlib import import_module
 from loguru import logger
 
 from app.core.infrastructure import background
+from app.core.infrastructure.authz import start_authz, stop_authz
+from app.core.infrastructure.cache import start_cache, stop_cache
 from app.core.infrastructure.event_bus_impl import EventBusImpl
+from app.core.infrastructure.event_outbox_cleanup import EventOutboxCleanupWorker
 from app.core.infrastructure.event_relay import EventRelay, LocalEventTransport
+
+# get_log_archive_controller / trigger_log_archive 是对其他模块的再导出（冗余别名声明）
 from app.core.infrastructure.log_archive import (
     build_log_archive,
-    get_log_archive_controller,
-    trigger_log_archive,
+    get_log_archive_controller as get_log_archive_controller,
+    trigger_log_archive as trigger_log_archive,
 )
-from app.core.infrastructure.cache import start_cache, stop_cache
 from app.core.infrastructure.object_storage import start_object_storage, stop_object_storage
 from app.core.infrastructure.persistence import start_persistence, stop_persistence
 from app.core.infrastructure.settings import CORE_SETTINGS
-
 
 # 活跃日志文件名：loguru 正在写、归档任务不能碰的文件
 APP_LOG = 'app.log'
@@ -62,26 +65,32 @@ def get_event_bus() -> EventBusImpl:
     return _event_bus
 
 async def start():
-    """应用启动：日志 → 持久化 → 缓存 → 对象存储 → 模块钩子 → 后台任务 → 事件 relay。"""
+    """应用启动：日志 → 持久化 → 缓存 → 对象存储 → 授权引擎 → 模块钩子 → 后台任务 → 事件 relay。"""
     init_logger()
     await start_persistence()
     await start_cache()
     await start_object_storage()
+    await start_authz()
     await _run_module_bootstraps()
     # 模块 bootstrap 阶段完成后台任务注册，此处统一启动
     # 日志冷归档是 core 自己的自主任务：在这里手动构建并注册（不走模块 bootstrap）
     archive_worker = build_log_archive(ACTIVE_LOG_FILES)
     if archive_worker is not None:
         background.register(archive_worker)
+    # DONE 行清理也是 core 自己的自主任务；行数上限为 0 时不启用
+    if CORE_SETTINGS.events.outbox_done_max_rows > 0:
+        background.register(
+            EventOutboxCleanupWorker(get_event_bus(), CORE_SETTINGS.events))
     await background.start_all()
     # relay 在模块 bootstrap 之后启动：此时 outbox store 与订阅者已登记
     await _start_event_relay()
 
 
 async def stop():
-    """应用关闭：先停 relay 与后台任务，再释放对象存储、缓存与持久化资源。"""
+    """应用关闭：先停 relay 与后台任务，再释放授权引擎、对象存储、缓存与持久化资源。"""
     await _stop_event_relay()
     await background.stop_all()
+    await stop_authz()
     await stop_object_storage()
     await stop_cache()
     await stop_persistence()

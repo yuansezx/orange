@@ -7,7 +7,7 @@ import { IconEdit, IconRestore, IconTrash, IconTrashX } from '@shared/ui'
 import { StatusSwitch } from '../../../components/StatusSwitch'
 import { STATUS_LABELS } from '../../../constants'
 import type { Status } from '../../../types'
-import { SOURCE_COLORS, SOURCE_LABELS } from '../../constants'
+import { SOURCE_COLORS, SOURCE_LABELS, surfaceLabel } from '../../constants'
 import type { Resource, ResourcePermission } from '../../types'
 
 interface PermissionTableProps {
@@ -33,6 +33,14 @@ function PermissionTable({
   const columns: TableProps<ResourcePermission>['columns'] = [
     { title: '动作', dataIndex: 'action', width: 160 },
     { title: '名称', dataIndex: 'name', width: 160 },
+    {
+      title: '侧',
+      dataIndex: 'surface',
+      width: 90,
+      render: (value: ResourcePermission['surface']) => (
+        <Tag color={value === 'admin' ? 'blue' : 'default'}>{surfaceLabel(value)}</Tag>
+      ),
+    },
     { title: '完整标识', dataIndex: 'key', ellipsis: true },
     {
       title: '来源',
@@ -117,6 +125,7 @@ function PermissionTable({
         pagination={false}
         columns={columns}
         dataSource={resource.permissions}
+        scroll={{ x: 'max-content' }}
         locale={{ emptyText: '暂无权限' }}
       />
     </div>
@@ -130,6 +139,8 @@ interface Props {
   recycleMode: boolean
   statusPendingId?: string
   permissionStatusPendingId?: string
+  selectedRowKeys?: string[]
+  onSelectionChange?: (ids: string[]) => void
   onEdit: (resource: Resource) => void
   onDelete: (resource: Resource) => void
   onRestore: (resource: Resource) => void
@@ -153,6 +164,8 @@ export function ResourceTable({
   recycleMode,
   statusPendingId,
   permissionStatusPendingId,
+  selectedRowKeys,
+  onSelectionChange,
   onEdit,
   onDelete,
   onRestore,
@@ -293,9 +306,19 @@ export function ResourceTable({
   return (
     <Table<Resource>
       rowKey="id"
+      rowSelection={onSelectionChange ? {
+        selectedRowKeys,
+        onChange: (keys) => onSelectionChange(keys.map(String)),
+        hideSelectAll: true,
+        // 资源列表里 SYSTEM 条目只读；回收站里 SYSTEM 墓碑仍可批量彻底删除
+        getCheckboxProps: (record) => ({
+          disabled: !recycleMode && record.resource_type === 'system',
+        }),
+      } : undefined}
       loading={loading}
       columns={columns}
       dataSource={resources}
+      scroll={{ x: 'max-content' }}
       pagination={false}
       expandable={{
         expandedRowRender: (record) => (

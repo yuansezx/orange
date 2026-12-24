@@ -10,7 +10,10 @@ from app.iam.domain.resource.entities import Permission, Resource
 from app.iam.domain.resource.repositories import ResourceRepository
 from app.iam.domain.shared.enums import StatusEnum
 from app.iam.domain.shared.value_objects import PermissionId, ResourceId, UserId
-from app.iam.infrastructure.persistence.tortoise.postgres.models import PermissionModel, ResourceModel
+from app.iam.infrastructure.persistence.tortoise.postgres.models import (
+    PermissionModel,
+    ResourceModel,
+)
 
 
 def _permission_to_domain(m: PermissionModel) -> Permission:
@@ -22,6 +25,7 @@ def _permission_to_domain(m: PermissionModel) -> Permission:
         description=m.description,
         status=m.status,
         permission_type=m.permission_type,
+        surface=m.surface,
         created_at=m.created_at,
         created_by=UserId(m.created_by),
         updated_at=m.updated_at,
@@ -32,21 +36,22 @@ def _permission_to_domain(m: PermissionModel) -> Permission:
 
 
 def _permission_fields(p: Permission) -> dict:
-    return dict(
-        id=p.id.value,
-        resource_id=p.resource_id.value,
-        action=p.action,
-        name=p.name,
-        description=p.description,
-        status=p.status,
-        permission_type=p.permission_type,
-        created_at=p.created_at,
-        created_by=p.created_by.value,
-        updated_at=p.updated_at,
-        updated_by=p.updated_by.value if p.updated_by else None,
-        deleted_at=p.deleted_at,
-        deleted_by=p.deleted_by.value if p.deleted_by else None,
-    )
+    return {
+        'id': p.id.value,
+        'resource_id': p.resource_id.value,
+        'action': p.action,
+        'name': p.name,
+        'description': p.description,
+        'status': p.status,
+        'permission_type': p.permission_type,
+        'surface': p.surface,
+        'created_at': p.created_at,
+        'created_by': p.created_by.value,
+        'updated_at': p.updated_at,
+        'updated_by': p.updated_by.value if p.updated_by else None,
+        'deleted_at': p.deleted_at,
+        'deleted_by': p.deleted_by.value if p.deleted_by else None,
+    }
 
 
 def to_domain(m: ResourceModel, permissions: list[Permission]) -> Resource:
@@ -70,21 +75,21 @@ def to_domain(m: ResourceModel, permissions: list[Permission]) -> Resource:
 
 def to_model_fields(r: Resource) -> dict:
     """领域实体 → 表模型字段字典（只覆盖 `iam_resource` 的列；权限集合另行落库）。"""
-    return dict(
-        id=r.id.value,
-        module=r.module,
-        code=r.code,
-        name=r.name,
-        description=r.description,
-        status=r.status,
-        resource_type=r.resource_type,
-        created_at=r.created_at,
-        created_by=r.created_by.value,
-        updated_at=r.updated_at,
-        updated_by=r.updated_by.value if r.updated_by else None,
-        deleted_at=r.deleted_at,
-        deleted_by=r.deleted_by.value if r.deleted_by else None,
-    )
+    return {
+        'id': r.id.value,
+        'module': r.module,
+        'code': r.code,
+        'name': r.name,
+        'description': r.description,
+        'status': r.status,
+        'resource_type': r.resource_type,
+        'created_at': r.created_at,
+        'created_by': r.created_by.value,
+        'updated_at': r.updated_at,
+        'updated_by': r.updated_by.value if r.updated_by else None,
+        'deleted_at': r.deleted_at,
+        'deleted_by': r.deleted_by.value if r.deleted_by else None,
+    }
 
 
 async def _load_permissions(resource_ids: list,
@@ -125,6 +130,40 @@ class ResourceRepositoryTortoiseImpl(ResourceRepository):
         permissions = (await _load_permissions(
             [m.id], include_deleted_permissions)).get(ResourceId(m.id), [])
         return to_domain(m, permissions)
+
+    async def get_by_ids(self, entity_ids: list[ResourceId], *,
+                         include_deleted: bool = False,
+                         include_deleted_permissions: bool = False) -> list[Resource]:
+        ids = [resource_id.value for resource_id in entity_ids]
+        if not ids:
+            return []
+        qs = ResourceModel.filter(id__in=ids)
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
+        models = await qs.order_by('module', 'code')
+        if not models:
+            return []
+        grouped = await _load_permissions(
+            [m.id for m in models], include_deleted_permissions)
+        return [to_domain(m, grouped.get(ResourceId(m.id), [])) for m in models]
+
+    async def get_by_permission_ids(self, permission_ids: list[PermissionId], *,
+                                    include_deleted: bool = False) -> list[Resource]:
+        ids = [permission_id.value for permission_id in permission_ids]
+        if not ids:
+            return []
+        qs = PermissionModel.filter(id__in=ids)
+        if not include_deleted:
+            qs = qs.filter(deleted_at__isnull=True)
+        permission_models = await qs
+        if not permission_models:
+            return []
+        # 一次查回涉及的资源；聚合装配含已删权限，供服务层按 id 定位目标
+        return await self.get_by_ids(
+            list({ResourceId(m.resource_id) for m in permission_models}),
+            include_deleted=include_deleted,
+            include_deleted_permissions=True,
+        )
 
     async def get_by_module_and_code(self, module: str, code: str, *,
                                      include_deleted: bool = False,

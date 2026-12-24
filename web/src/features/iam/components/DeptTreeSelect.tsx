@@ -17,7 +17,7 @@ interface Props {
 
 /**
  * 部门选择器（树）。
- * 取「当前用户可见部门」精简树（登录即可，不要求 `iam:dept:read`），
+ * 取「当前用户可见部门」精简树（登录即可，不要求 `iam:dept:admin_read`），
  * 与用户/角色/API Key 表单共用 `['dept-visible']` 缓存。
  * 出入为部门 id，可直接挂 antd `Form.Item`。
  */

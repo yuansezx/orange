@@ -1,9 +1,10 @@
-import { App } from 'antd'
+import { App, Button } from 'antd'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { usePermission } from '@features/auth'
 import { Platform } from '@shared/platform'
+import { BatchActionBar, TablePanel } from '@shared/ui'
 
 import { ResetPasswordModal } from './components/ResetPasswordModal'
 import { TemporaryPasswordModal } from './components/TemporaryPasswordModal'
@@ -51,12 +52,18 @@ export default function UserPage() {
     password: string
   } | null>(null)
   const [dialog, setDialog] = useState<DialogState>({ open: false, mode: 'create' })
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const { modal } = App.useApp()
   const { can, me } = usePermission()
-  const canAssignRoles = can('iam:user_role:assign')
-  const canManageRoles = canAssignRoles && can('iam:role:read')
-  const { create, update, remove, setStatus, restore, hardDelete, resetPassword } =
-    useUserMutations()
+  const canAssignRoles = can('iam:user_role:admin_assign')
+  const canManageRoles = canAssignRoles && can('iam:role:admin_read')
+  const canDelete = can('iam:user:admin_delete')
+  const canRestore = can('iam:user:admin_restore')
+  const canHardDelete = can('iam:user:admin_hard_delete')
+  const {
+    create, update, remove, setStatus, restore, hardDelete, resetPassword,
+    batchRemove, batchRestore, batchHardDelete,
+  } = useUserMutations()
 
   const page = Number(params.get('page') ?? '1') || 1
   const pageSize = Number(params.get('page_size') ?? '10') || 10
@@ -83,11 +90,15 @@ export default function UserPage() {
     sort_by: sortBy,
     order,
   }
-  const { data, isLoading, error } = useUsers(query)
+  const { data, isLoading, error, refetch, isFetching } = useUsers(query)
   const users = data?.data ?? []
+  // 数据刷新后剔除已不在当前页的选择（如单行删除后），避免批量操作带上过期 id。
+  const activeSelectedIds = selectedIds.filter((id) => users.some((user) => user.id === id))
 
   /** 改筛选/分页：patch 的键即 URL query 参数名；不带 page 的改动回到第 1 页。 */
   const updateQuery = (patch: Record<string, string | undefined>) => {
+    // 筛选 / 分页 / 回收站切换后清空选择，避免批量操作作用在不可见的行上。
+    setSelectedIds([])
     const next = new URLSearchParams(params)
     for (const [key, value] of Object.entries(patch)) {
       if (value) next.set(key, value)
@@ -174,7 +185,47 @@ export default function UserPage() {
       onOk: () => hardDelete.mutateAsync(user.id),
     })
 
-  const canResetPassword = can('iam:user:update')
+  const confirmBatchDelete = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量删除 ${activeSelectedIds.length} 个用户？`,
+      content: '用户将进入回收站，可恢复。',
+      okText: '删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await batchRemove.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
+  const confirmBatchRestore = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量恢复 ${activeSelectedIds.length} 个用户？`,
+      content: '恢复后保留删除前的状态。',
+      onOk: async () => {
+        await batchRestore.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
+  const confirmBatchHardDelete = () => {
+    if (!activeSelectedIds.length) return
+    modal.confirm({
+      title: `批量彻底删除 ${activeSelectedIds.length} 个用户？`,
+      content: '此操作不可恢复。',
+      okText: '彻底删除',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await batchHardDelete.mutateAsync(activeSelectedIds)
+        setSelectedIds([])
+      },
+    })
+  }
+
+  const canResetPassword = can('iam:user:admin_update')
 
   const submitResetPassword = async (password?: string) => {
     if (!resetTarget) return null
@@ -198,38 +249,81 @@ export default function UserPage() {
       />
       <Platform
         desktop={
-          <UserTable
-            users={users}
-            loading={isLoading}
-            error={error}
-            total={data?.total ?? 0}
-            page={page}
-            pageSize={pageSize}
-            recycleMode={recycleMode}
-            selfId={me?.user_id}
-            canResetPassword={!recycleMode && canResetPassword}
-            canManageRoles={!recycleMode && canManageRoles}
-            onResetPassword={setResetTarget}
-            onManageRoles={setRoleTarget}
-            onView={(user) => setViewingId(user.id)}
-            onEdit={openEdit}
-            onDelete={confirmDelete}
-            onRestore={confirmRestore}
-            onHardDelete={confirmHardDelete}
-            statusPendingId={setStatus.isPending ? setStatus.variables?.id : undefined}
-            onStatusChange={(user, status) => setStatus.mutate({ id: user.id, status })}
-            onPageChange={(nextPage, nextSize) =>
-              updateQuery({ page: String(nextPage), page_size: String(nextSize) })
-            }
-            sortBy={sortBy}
-            order={order}
-            onSortChange={(nextSortBy, nextOrder) =>
-              updateQuery({
-                sort_by: nextSortBy ? nextSortBy : undefined,
-                order: nextOrder ? nextOrder : undefined,
-              })
-            }
-          />
+          <TablePanel>
+            <BatchActionBar
+              pageIds={users.map((user) => user.id)}
+              selectedIds={activeSelectedIds}
+              onChange={setSelectedIds}
+              onRefresh={refetch}
+              refreshing={isFetching}
+            >
+              {recycleMode ? (
+                <>
+                  {canRestore && (
+                    <Button
+                      disabled={!activeSelectedIds.length}
+                      onClick={confirmBatchRestore}
+                    >
+                      批量恢复
+                    </Button>
+                  )}
+                  {canHardDelete && (
+                    <Button
+                      danger
+                      disabled={!activeSelectedIds.length}
+                      onClick={confirmBatchHardDelete}
+                    >
+                      批量彻底删除
+                    </Button>
+                  )}
+                </>
+              ) : (
+                canDelete && (
+                  <Button
+                    danger
+                    disabled={!activeSelectedIds.length}
+                    onClick={confirmBatchDelete}
+                  >
+                    批量删除
+                  </Button>
+                )
+              )}
+            </BatchActionBar>
+            <UserTable
+              users={users}
+              loading={isLoading}
+              error={error}
+              total={data?.total ?? 0}
+              page={page}
+              pageSize={pageSize}
+              selectedRowKeys={activeSelectedIds}
+              onSelectionChange={setSelectedIds}
+              recycleMode={recycleMode}
+              selfId={me?.user_id}
+              canResetPassword={!recycleMode && canResetPassword}
+              canManageRoles={!recycleMode && canManageRoles}
+              onResetPassword={setResetTarget}
+              onManageRoles={setRoleTarget}
+              onView={(user) => setViewingId(user.id)}
+              onEdit={openEdit}
+              onDelete={confirmDelete}
+              onRestore={confirmRestore}
+              onHardDelete={confirmHardDelete}
+              statusPendingId={setStatus.isPending ? setStatus.variables?.id : undefined}
+              onStatusChange={(user, status) => setStatus.mutate({ id: user.id, status })}
+              onPageChange={(nextPage, nextSize) =>
+                updateQuery({ page: String(nextPage), page_size: String(nextSize) })
+              }
+              sortBy={sortBy}
+              order={order}
+              onSortChange={(nextSortBy, nextOrder) =>
+                updateQuery({
+                  sort_by: nextSortBy ? nextSortBy : undefined,
+                  order: nextOrder ? nextOrder : undefined,
+                })
+              }
+            />
+          </TablePanel>
         }
         mobile={
           <UserCardList

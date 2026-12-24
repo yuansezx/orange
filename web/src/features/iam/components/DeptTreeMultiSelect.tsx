@@ -13,7 +13,7 @@ interface Props {
 
 /**
  * 部门多选（树勾选）——角色「自定义数据范围」与 API Key CUSTOM 范围共用。
- * 取「当前用户可见部门」精简树（登录即可，不要求 `iam:dept:read`）。
+ * 取「当前用户可见部门」精简树（登录即可，不要求 `iam:dept:admin_read`）。
  * `SHOW_CHILD`：勾父节点 → 值取其实叶子部门 id（「就是这些部门」的最字面语义）。
  */
 export function DeptTreeMultiSelect({

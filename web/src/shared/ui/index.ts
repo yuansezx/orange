@@ -1,16 +1,25 @@
 export { PageLoading } from './PageLoading'
 export { BrandLogo } from './BrandLogo'
 export { UserAvatar } from './UserAvatar'
+export { BatchActionBar } from './BatchActionBar'
+export { TablePanel } from './TablePanel'
+export { RecycleModeSwitch } from './RecycleModeSwitch'
 export { DetailDrawer } from './DetailDrawer'
+export { SourceTag } from './SourceTag'
+export type { SourceKind } from './SourceTag'
 export { userChoiceLabel, userRefLabel } from './userLabel'
 export {
+  IconArchive,
+  IconArrowRight,
   IconBox,
+  IconBuilding,
   IconBuildingPlus,
   IconCalendar,
   IconCamera,
   IconChevronLeft,
   IconChevronRight,
   IconChevronsLeft,
+  IconCopy,
   IconDevices,
   IconDots,
   IconDownload,
@@ -26,6 +35,7 @@ export {
   IconPlus,
   IconRefresh,
   IconRestore,
+  IconSearch,
   IconShieldLock,
   IconSitemap,
   IconTerminal2,
@@ -35,5 +45,6 @@ export {
   IconUpload,
   IconUserX,
   IconUsers,
+  IconWorld,
   IconX,
 } from './icons'

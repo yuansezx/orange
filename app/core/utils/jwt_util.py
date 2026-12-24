@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta,UTC
+from datetime import UTC, datetime, timedelta
+
 import jwt
 from pydantic import BaseModel
 
@@ -17,10 +18,9 @@ class JWTUtil:
             payload = data.model_dump()
         # payload.update({'exp': datetime.now(timezone('UTC')) + timedelta(minutes=self.__token_expire_minutes)})
         payload['exp'] = datetime.now(UTC) + timedelta(minutes=self.__token_expire_minutes)
-        token = jwt.encode(payload, self.__secret_key, self.__algorithm)
-        return token
+        return jwt.encode(payload, self.__secret_key, self.__algorithm)
 
-    def get_payload(self, token: str, Schema: type[BaseModel] | None = None) -> dict | BaseModel:
+    def get_payload(self, token: str, Schema: type[BaseModel] | None = None) -> dict | BaseModel:  # noqa: N803
         """
         获取payload
         :param token:

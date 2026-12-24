@@ -4,7 +4,8 @@ from pydantic import BaseModel, Field
 
 from app.iam.application.common.dto import AuditOut, DeptRefOut
 from app.iam.domain.shared.enums import SortOrderEnum, StatusEnum
-from app.iam.domain.shared.value_objects import Email, Phone, RoleId, DeptId, UserId
+from app.iam.domain.shared.value_objects import DeptId, Email, Phone, RoleId, UserId
+from app.iam.domain.user.entities import User
 from app.iam.domain.user.enums import UserSortFieldEnum, UserTypeEnum
 
 
@@ -23,6 +24,20 @@ class GetUsersIn(BaseModel):
     password_updated_at_end: datetime | None = None
     sort_by: UserSortFieldEnum = UserSortFieldEnum.CREATED_AT
     order: SortOrderEnum = SortOrderEnum.DESC
+
+class GetUserDirectoryIn(BaseModel):
+    """用户目录检索：用户侧最小字段；只返回未删 ACTIVE。"""
+    page_size: int
+    page: int
+    keyword: str | None = None                          # 只匹配 username / nickname
+
+
+class UserDirectoryItemOut(BaseModel):
+    """用户目录项——给选择器的最小展示引用，不含审计 / 部门 / 状态。"""
+    id: UserId
+    username: str
+    nickname: str
+
 
 class CreateUserIn(BaseModel):
     username: str
@@ -63,6 +78,35 @@ class UserOut(BaseModel):
 
 class UserListItemOut(UserOut, AuditOut):
     """用户列表项——数据字段 + 审计（平铺）。"""
+
+
+class UserHardDeleteSnapshot(BaseModel):
+    """用户物理删除前的完整快照——行被删后只能靠审计追溯。"""
+    id: UserId
+    username: str
+    nickname: str
+    email: Email | None = None
+    phone: Phone | None = None
+    user_type: UserTypeEnum
+    status: StatusEnum
+    dept_id: DeptId | None = None
+    description: str | None = None
+    role_ids: list[RoleId] = Field(default_factory=list)
+
+    @classmethod
+    def from_user(cls, user: User, *, role_ids: list[RoleId]) -> 'UserHardDeleteSnapshot':
+        return cls(
+            id=user.id,
+            username=user.username,
+            nickname=user.nickname,
+            email=user.email,
+            phone=user.phone,
+            user_type=user.user_type,
+            status=user.status,
+            dept_id=user.dept_id,
+            description=user.description,
+            role_ids=sorted(role_ids, key=lambda x: str(x.value)),
+        )
 
 
 class RoleRefOut(BaseModel):

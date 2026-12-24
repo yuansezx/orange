@@ -9,10 +9,15 @@ import {
   createResource,
   deletePermission,
   deleteResource,
+  deleteResources,
   hardDeletePermission,
+  hardDeletePermissions,
   hardDeleteResource,
+  hardDeleteResources,
   restorePermission,
+  restorePermissions,
   restoreResource,
+  restoreResources,
   setPermissionStatus,
   setResourceStatus,
   updatePermission,
@@ -24,6 +29,21 @@ import type {
   UpdatePermissionReq,
   UpdateResourceReq,
 } from '../types'
+
+/** 批量硬删单次上限（与后端入参一致）；系统残留清理按此分片。 */
+const HARD_DELETE_CHUNK_SIZE = 100
+
+async function hardDeleteResourcesInChunks(ids: string[]) {
+  for (let start = 0; start < ids.length; start += HARD_DELETE_CHUNK_SIZE) {
+    await hardDeleteResources(ids.slice(start, start + HARD_DELETE_CHUNK_SIZE))
+  }
+}
+
+async function hardDeletePermissionsInChunks(ids: string[]) {
+  for (let start = 0; start < ids.length; start += HARD_DELETE_CHUNK_SIZE) {
+    await hardDeletePermissions(ids.slice(start, start + HARD_DELETE_CHUNK_SIZE))
+  }
+}
 
 /** 资源 / 权限写操作用例：成功失效列表与权限树目录缓存，失败提示后端 `message`。 */
 export function useResourceMutations() {
@@ -94,6 +114,33 @@ export function useResourceMutations() {
     onError,
   })
 
+  const batchRemove = useMutation({
+    mutationFn: (ids: string[]) => deleteResources(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已删除 ${ids.length} 个资源`)
+      invalidate()
+    },
+    onError,
+  })
+
+  const batchRestore = useMutation({
+    mutationFn: (ids: string[]) => restoreResources(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已恢复 ${ids.length} 个资源`)
+      invalidate()
+    },
+    onError,
+  })
+
+  const batchHardDelete = useMutation({
+    mutationFn: (ids: string[]) => hardDeleteResources(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已彻底删除 ${ids.length} 个资源`)
+      invalidate()
+    },
+    onError,
+  })
+
   const createPerm = useMutation({
     mutationFn: (body: CreatePermissionReq) => createPermission(body),
     onSuccess: () => {
@@ -150,6 +197,50 @@ export function useResourceMutations() {
     onError,
   })
 
+  const batchRestorePerm = useMutation({
+    mutationFn: (ids: string[]) => restorePermissions(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已恢复 ${ids.length} 个权限`)
+      invalidate()
+    },
+    onError,
+  })
+
+  const batchHardDeletePerm = useMutation({
+    mutationFn: (ids: string[]) => hardDeletePermissions(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已彻底删除 ${ids.length} 个权限`)
+      invalidate()
+    },
+    onError,
+  })
+
+  // 对账留下的 SYSTEM 墓碑：一次清理全部（按 100 分片），只成功提示一次
+  // 分片清理：中途失败时前面的分片已提交，失败也要刷新，便于重试剩余部分
+  const cleanupSystemResources = useMutation({
+    mutationFn: (ids: string[]) => hardDeleteResourcesInChunks(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已清理 ${ids.length} 个系统残留资源`)
+      invalidate()
+    },
+    onError: (error) => {
+      invalidate()
+      onError(error)
+    },
+  })
+
+  const cleanupSystemPermissions = useMutation({
+    mutationFn: (ids: string[]) => hardDeletePermissionsInChunks(ids),
+    onSuccess: (_, ids) => {
+      message.success(`已清理 ${ids.length} 个系统残留权限`)
+      invalidate()
+    },
+    onError: (error) => {
+      invalidate()
+      onError(error)
+    },
+  })
+
   return {
     create,
     update,
@@ -157,11 +248,18 @@ export function useResourceMutations() {
     remove,
     restore,
     hardDelete,
+    batchRemove,
+    batchRestore,
+    batchHardDelete,
     createPerm,
     updatePerm,
     setPermStatus,
     removePerm,
     restorePerm,
     hardDeletePerm,
+    batchRestorePerm,
+    batchHardDeletePerm,
+    cleanupSystemResources,
+    cleanupSystemPermissions,
   }
 }

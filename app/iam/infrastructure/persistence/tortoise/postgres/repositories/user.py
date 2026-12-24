@@ -6,14 +6,13 @@ from tortoise.expressions import Q
 
 from app.core.utils.schemas import PageResult
 from app.iam.domain.current_user.entities import CurrentUser
-from app.iam.domain.shared.enums import DataScopeEnum, SortOrderEnum
-from app.iam.domain.shared.value_objects import Email, Phone, UserId, DeptId, DataScopeSpec
+from app.iam.domain.shared.enums import DataScopeEnum, SortOrderEnum, StatusEnum
+from app.iam.domain.shared.value_objects import DataScopeSpec, DeptId, Email, Phone, UserId
 from app.iam.domain.user.entities import User
 from app.iam.domain.user.enums import UserSortFieldEnum, UserTypeEnum
 from app.iam.domain.user.repositories import SearchUser, UserRepository
 from app.iam.infrastructure.persistence.tortoise.postgres.models import UserModel
 from app.iam.infrastructure.persistence.tortoise.postgres.repositories._scope import scope_filter
-
 
 _USER_SORT_COLUMNS = {
     UserSortFieldEnum.USERNAME: 'username',
@@ -49,27 +48,27 @@ def to_domain(m: UserModel) -> User:
 
 def to_model_fields(u: User) -> dict:
     """领域实体 → 表模型字段字典（必须覆盖所有列）。"""
-    return dict(
-        id=u.id.value,
-        username=u.username,
-        nickname=u.nickname,
-        password_hash=u.password_hash,
-        email=u.email.value if u.email else None,
-        phone=u.phone.value if u.phone else None,
-        user_type=u.user_type,
-        status=u.status,
-        need_change_password=u.need_change_password,
-        password_updated_at=u.password_updated_at,
-        description=u.description,
-        avatar_key=u.avatar_key,
-        dept_id=u.dept_id.value if u.dept_id else None,
-        created_at=u.created_at,
-        created_by=u.created_by.value,
-        updated_at=u.updated_at,
-        updated_by=u.updated_by.value if u.updated_by else None,
-        deleted_at=u.deleted_at,
-        deleted_by=u.deleted_by.value if u.deleted_by else None,
-    )
+    return {
+        'id': u.id.value,
+        'username': u.username,
+        'nickname': u.nickname,
+        'password_hash': u.password_hash,
+        'email': u.email.value if u.email else None,
+        'phone': u.phone.value if u.phone else None,
+        'user_type': u.user_type,
+        'status': u.status,
+        'need_change_password': u.need_change_password,
+        'password_updated_at': u.password_updated_at,
+        'description': u.description,
+        'avatar_key': u.avatar_key,
+        'dept_id': u.dept_id.value if u.dept_id else None,
+        'created_at': u.created_at,
+        'created_by': u.created_by.value,
+        'updated_at': u.updated_at,
+        'updated_by': u.updated_by.value if u.updated_by else None,
+        'deleted_at': u.deleted_at,
+        'deleted_by': u.deleted_by.value if u.deleted_by else None,
+    }
 
 
 class UserRepositoryTortoiseImpl(UserRepository):
@@ -221,3 +220,17 @@ class UserRepositoryTortoiseImpl(UserRepository):
             f'{prefix}{column}', f'{prefix}id',
         ).offset((page - 1) * page_size).limit(page_size)
         return PageResult(page=page, page_size=page_size, total=total, data=[to_domain(m) for m in rows])
+
+    async def search_directory(self, keyword: str | None, page_size: int,
+                               page: int) -> PageResult[User]:
+        """用户侧目录：未删 ACTIVE；keyword 只匹配 username / nickname；不接数据范围。"""
+        qs = UserModel.filter(
+            deleted_at__isnull=True, status=StatusEnum.ACTIVE)
+        if keyword:
+            qs = qs.filter(
+                Q(username__icontains=keyword) | Q(nickname__icontains=keyword))
+        total = await qs.count()
+        rows = await qs.order_by('username', 'id').offset(
+            (page - 1) * page_size).limit(page_size)
+        return PageResult(page=page, page_size=page_size, total=total,
+                          data=[to_domain(m) for m in rows])

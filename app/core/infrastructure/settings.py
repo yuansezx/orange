@@ -5,7 +5,12 @@ import tomllib
 from pathlib import Path
 
 from pydantic import BaseModel, Field
-from pydantic_settings import BaseSettings, SettingsConfigDict, PydanticBaseSettingsSource, YamlConfigSettingsSource
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    YamlConfigSettingsSource,
+)
 
 _PYPROJECT = Path(__file__).resolve().parents[3] / 'pyproject.toml'
 
@@ -77,6 +82,7 @@ class EventsConfig(BaseModel):
     """事件 relay 配置（core 段内的嵌套 schema）。
 
     relay_*：轮询间隔、批量、最大尝试次数、processing 锁超时、重试退避。
+    outbox_cleanup_* / outbox_done_max_rows：DONE 行按行数上限清理（0 = 关闭）。
     缺省值即可用；未配置 `core.events` 时也按这些默认值运行。
     """
     relay_poll_interval_seconds: float = 0.5
@@ -85,6 +91,22 @@ class EventsConfig(BaseModel):
     relay_lock_timeout_seconds: int = 60
     relay_retry_base_seconds: float = 5.0
     relay_retry_max_seconds: float = 300.0
+    # 每张 outbox 表保留的最新 DONE 行数；只删 DONE，DEAD 不动
+    outbox_done_max_rows: int = 100_000
+    outbox_cleanup_interval_seconds: float = 3600.0
+    outbox_cleanup_batch_size: int = 1000
+
+
+class AuthzConfig(BaseModel):
+    """授权引擎配置（core 段内的嵌套 schema）。
+
+    connections：**命名连接映射** {连接名: {backend, ...}}。每个连接自带 backend
+                 （对应 authz/{backend}/{backend}_backend.py），参数原样透传；
+                 可选 provider 供业务侧选择 adapter（缺省等于 backend）。
+    core 启动时按 backend 分组、每组一次性初始化并持有各连接的 client。
+    未配置则 core 不启动授权引擎。
+    """
+    connections: dict = {}
 
 
 class ObjectStorageConfig(BaseModel):
@@ -177,6 +199,9 @@ class CoreSettings(AppBaseSettings):
 
     # 对象存储配置（可选；未配置则 core 不启动对象存储，用到时才报错）
     object_storage: ObjectStorageConfig | None = None
+
+    # 授权引擎配置（可选；未配置则 core 不启动引擎，用到时才报错）
+    authz: AuthzConfig | None = None
 
     # 事件 relay 配置（可选；缺省用 EventsConfig 的默认值）
     events: EventsConfig = Field(default_factory=EventsConfig)
