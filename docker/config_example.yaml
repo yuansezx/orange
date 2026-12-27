@@ -34,6 +34,7 @@ core:
   # iam 是平台底座，monitor 依赖它，顺序保持在 iam 之后
   modules:
     - iam
+    - collaboration
     - monitor
   # 持久化（数据库）配置
   persistence:
