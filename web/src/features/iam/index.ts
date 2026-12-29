@@ -22,6 +22,15 @@ const SecuritySettingsPage = lazy(() => import('./settings/SecurityPage'))
 const SessionsSettingsPage = lazy(() => import('./settings/SessionsPage'))
 const MyApiKeysPage = lazy(() => import('./apiKey/MyApiKeysPage'))
 
+// 用户偏好（纯呈现覆盖值）hook：经门面导出供其他 feature 消费
+export { PREFERENCE_CLIENT_SHARED, PREFERENCE_CLIENT_WEB } from './preference/constants'
+export { useUserPreference } from './preference/hooks/useUserPreference'
+export type {
+  UseUserPreferenceOptions,
+  UseUserPreferenceResult,
+} from './preference/hooks/useUserPreference'
+export type { JsonValue, UserPreference } from './preference/types'
+
 /**
  * iam 模块门面：管理侧走平台统一的 `admin` 通道（`/admin/iam/...`）；
  * 菜单项同时承载路由，`permission` 为管理侧 `admin_*` 功能码。
