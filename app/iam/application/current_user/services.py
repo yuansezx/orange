@@ -6,7 +6,7 @@ from app.core.application.dto import RequestMeta
 from app.core.domain.units_of_work import InTransactionType
 from app.core.exceptions import PersistenceException
 from app.core.utils.user_agent import parse_user_agent
-from app.iam.application.common.decorators import requires_permission
+from app.iam.application.common.decorators import requires_permission, requires_session
 from app.iam.application.common.exceptions import AuthenticationException, InvalidTokenException
 from app.iam.application.common.ports import AuditLogWriterPort
 from app.iam.application.common.services import CurrentUserSnapshotService
@@ -178,6 +178,7 @@ class CurrentUserApplicationService:
                 current_user=current_user, request_meta=request_meta)
         return removed
 
+    @requires_session
     @requires_permission('iam:current_user:admin_read_sessions')
     async def list_sessions(self, current_user: CurrentUser) -> list[SessionOut]:
         sessions = await self.session_manager.get_all()
@@ -186,6 +187,7 @@ class CurrentUserApplicationService:
         result.sort(key=lambda s: s.login_at, reverse=True)
         return result
 
+    @requires_session
     @requires_permission('iam:current_user:admin_revoke_sessions')
     async def revoke_sessions(self, user_id: UserId, session_ids: list[str] | set[str],
                               current_user: CurrentUser,
@@ -203,6 +205,7 @@ class CurrentUserApplicationService:
                 current_user=current_user, request_meta=request_meta)
         return removed
 
+    @requires_session
     @requires_permission('iam:current_user:admin_revoke_users')
     async def revoke_users(self, user_ids: list[UserId] | set[UserId],
                            current_user: CurrentUser,
