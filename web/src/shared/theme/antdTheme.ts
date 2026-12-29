@@ -57,6 +57,12 @@ export function buildAntdTheme(palette: WorkspacePalette): ThemeConfig {
               nodeSelectedBg: palette.selectionBg,
               nodeSelectedColor: palette.selectionText,
             },
+            // Table 没有选中文字色 token：反色方案下 antd 会把 rowSelectedBg 派生成深底，
+            // 而单元格文字仍是深色导致看不清；表格改用中性浅底保留文字/按钮可读性。
+            Table: {
+              rowSelectedBg: palette.mutedBg,
+              rowSelectedHoverBg: palette.borderSecondary,
+            },
           }
         : {}),
       Segmented: {
