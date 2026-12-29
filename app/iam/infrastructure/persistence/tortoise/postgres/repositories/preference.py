@@ -39,11 +39,22 @@ class UserPreferenceRepositoryTortoiseImpl(UserPreferenceRepository):
         return to_domain(m) if m else None
 
     async def create(self, entity: UserPreference) -> UserPreference:
-        m = await UserPreferenceModel.create(**to_model_fields(entity))
+        fields = to_model_fields(entity)
+        value = fields.pop('value')
+        # value 不能在构造时作为 kwarg 传入（Model.__init__ 会把 Python 值当 JSON 文本解码）
+        m = UserPreferenceModel(**fields)
+        m.value = value
+        await m.save()
         return to_domain(m)
 
     async def bulk_create(self, entities: list[UserPreference]) -> list[UserPreference]:
-        models = [UserPreferenceModel(**to_model_fields(e)) for e in entities]
+        models: list[UserPreferenceModel] = []
+        for e in entities:
+            fields = to_model_fields(e)
+            value = fields.pop('value')
+            m = UserPreferenceModel(**fields)
+            m.value = value
+            models.append(m)
         await UserPreferenceModel.bulk_create(models)
         return [to_domain(m) for m in models]
 
