@@ -1,4 +1,5 @@
 import { Button, Tooltip, theme } from 'antd'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { UserMenu } from '@features/auth'
@@ -47,6 +48,8 @@ export function SystemSidebar({
 }: Props) {
   const { token } = theme.useToken()
   const expanded = state === 'expanded'
+  // 收起/展开时按钮随布局位移，鼠标不一定触发 leave，受控关闭避免提示残留
+  const [toggleTipOpen, setToggleTipOpen] = useState(false)
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -83,13 +86,21 @@ export function SystemSidebar({
             </span>
           )}
         </Link>
-        <Tooltip title={expanded ? '收起为图标栏' : '展开系统栏'}>
+        <Tooltip
+          title={expanded ? '收起为图标栏' : '展开系统栏'}
+          open={toggleTipOpen}
+          onOpenChange={setToggleTipOpen}
+        >
           <Button
             type="text"
             size="small"
             aria-label={expanded ? '收起为图标栏' : '展开系统栏'}
             icon={expanded ? <IconChevronLeft size={16} /> : <IconChevronRight size={14} />}
-            onClick={expanded ? onCollapse : onExpand}
+            onClick={() => {
+              setToggleTipOpen(false)
+              if (expanded) onCollapse()
+              else onExpand()
+            }}
             style={
               expanded
                 ? undefined
