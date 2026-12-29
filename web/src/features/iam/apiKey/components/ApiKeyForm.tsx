@@ -85,7 +85,7 @@ export function ApiKeyForm({ formId, mode, initial, onSubmit }: Props) {
         name="scopes"
         label="权限范围"
         rules={[{ required: true, type: 'array', min: 1, message: '至少选择一个权限' }]}
-        extra="只能选择你当前拥有的权限；已失权的旧授权在保存时会被移除。"
+        extra="只能选择你当前拥有的权限；已失权的旧授权在保存时会被移除。部分操作仅接受交互式会话（如 API Key / 会话管理及部分管理操作），API Key 持有对应权限也无法调用。"
       >
         <ScopeCandidateTree />
       </Form.Item>
