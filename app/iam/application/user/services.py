@@ -46,6 +46,7 @@ from app.iam.domain.current_user.entities import CurrentUser
 from app.iam.domain.current_user.repositories import CurrentUserRepository
 from app.iam.domain.dept.repositories import DeptRepository
 from app.iam.domain.dept.services import DeptAccessService
+from app.iam.domain.preference.repositories import UserPreferenceRepository
 from app.iam.domain.role.repositories import RoleRepository
 from app.iam.domain.shared.enums import StatusEnum
 from app.iam.domain.shared.value_objects import DeptId, RoleId, UserId
@@ -79,6 +80,7 @@ class UserApplicationService:
                  dept_repo: DeptRepository,
                  user_role_repo: UserRoleRepository,
                  api_key_repo: ApiKeyRepository,
+                 preference_repo: UserPreferenceRepository,
                  role_repo: RoleRepository,
                  user_role_assignment_service: UserRoleAssignmentService,
                  audit_service: AuditService,
@@ -97,6 +99,7 @@ class UserApplicationService:
         self.dept_repo = dept_repo
         self.user_role_repo = user_role_repo
         self.api_key_repo = api_key_repo
+        self.preference_repo = preference_repo
         self.role_repo = role_repo
         self.user_role_assignment_service = user_role_assignment_service
         self.audit_service = audit_service
@@ -609,6 +612,7 @@ class UserApplicationService:
     async def _apply_hard_delete_user(self, user: User, current_user: CurrentUser) -> None:
         await self.user_role_repo.hard_delete_by_user(user.id)
         await self.api_key_repo.hard_delete_by_user(user.id)
+        await self.preference_repo.hard_delete_by_user(user.id)
         await self.dept_repo.clear_leader(user.id)
         await self.user_repo.hard_delete(user.id)
         # 不可丢事件：与业务写同事务落 iam outbox，由 core relay 投递

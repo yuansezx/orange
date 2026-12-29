@@ -8,6 +8,7 @@ from .api_key import ApiKeyModel
 from .dept import DeptModel
 from .event_outbox import IamEventOutboxModel
 from .permission import PermissionModel
+from .preference import UserPreferenceModel
 from .resource import ResourceModel
 from .role import RoleModel
 from .role_dept import RoleDeptModel
@@ -25,5 +26,6 @@ __all__ = [
     'RoleModel',
     'RolePermissionModel',
     'UserModel',
+    'UserPreferenceModel',
     'UserRoleAssignmentModel',
 ]

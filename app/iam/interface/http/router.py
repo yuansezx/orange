@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from app.iam.interface.http.api_key.api import admin_api_key_router, self_api_key_router
 from app.iam.interface.http.auth.api import auth_router
 from app.iam.interface.http.dept.api import admin_dept_router, dept_router
+from app.iam.interface.http.preference.api import self_preference_router
 from app.iam.interface.http.resource.api import admin_permission_router, admin_resource_router
 from app.iam.interface.http.role.api import admin_role_router
 from app.iam.interface.http.session.api import admin_session_router
@@ -21,6 +22,7 @@ router.include_router(auth_router)
 router.include_router(user_router)
 router.include_router(dept_router)
 router.include_router(self_api_key_router)
+router.include_router(self_preference_router)
 
 # 管理侧
 admin_router = APIRouter(prefix='/admin')

@@ -37,6 +37,7 @@ from app.iam.application.common.services import (
 from app.iam.application.current_user.ports import SessionManagerPort
 from app.iam.application.current_user.services import CurrentUserApplicationService
 from app.iam.application.dept.services import DeptApplicationService
+from app.iam.application.preference.services import UserPreferenceApplicationService
 from app.iam.application.resource.services import ResourceApplicationService
 from app.iam.application.role.services import RoleApplicationService
 from app.iam.application.user.ports import AvatarStoragePort
@@ -46,6 +47,7 @@ from app.iam.domain.api_key.repositories import ApiKeyRepository
 from app.iam.domain.current_user.repositories import CurrentUserRepository
 from app.iam.domain.dept.repositories import DeptRepository
 from app.iam.domain.dept.services import DeptAccessService
+from app.iam.domain.preference.repositories import UserPreferenceRepository
 from app.iam.domain.resource.repositories import ResourceRepository
 from app.iam.domain.role.repositories import RoleRepository
 from app.iam.domain.shared.services import DataScopeService
@@ -85,6 +87,17 @@ def get_api_key_repo() -> ApiKeyRepository:
 
 def get_dept_repo() -> DeptRepository:
     return _repos.DeptRepositoryTortoiseImpl()
+
+
+def get_preference_repo() -> UserPreferenceRepository:
+    return _repos.UserPreferenceRepositoryTortoiseImpl()
+
+
+def get_preference_app_service() -> UserPreferenceApplicationService:
+    return UserPreferenceApplicationService(
+        preference_repo=get_preference_repo(),
+        in_transaction=get_in_transaction(),
+    )
 
 
 def get_resource_repo() -> ResourceRepository:
@@ -142,6 +155,7 @@ def get_user_app_service() -> UserApplicationService:
         dept_repo=get_dept_repo(),
         user_role_repo=get_user_role_repo(),
         api_key_repo=get_api_key_repo(),
+        preference_repo=get_preference_repo(),
         role_repo=get_role_repo(),
         user_role_assignment_service=get_user_role_assignment_service(),
         audit_service=get_audit_service(),

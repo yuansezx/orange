@@ -2,7 +2,8 @@
 from contextlib import asynccontextmanager
 
 from app.iam.domain.dept.entities import Dept
-from app.iam.domain.shared.value_objects import DeptId
+from app.iam.domain.preference.entities import UserPreference
+from app.iam.domain.shared.value_objects import DeptId, PreferenceId, UserId
 
 
 @asynccontextmanager
@@ -109,3 +110,89 @@ class FakeRoleRepository:
     async def remove_custom_depts(self, dept_ids: list[DeptId]) -> int:
         self.removed_custom_depts.extend(dept_ids)
         return len(dept_ids)
+
+
+class FakeUserPreferenceRepository:
+    """内存偏好仓储（按唯一键 (user_id, client, namespace, key) 存）。"""
+
+    def __init__(self, preferences: list[UserPreference] | None = None) -> None:
+        self.rows: dict[tuple[UserId, str, str, str], UserPreference] = {
+            (p.user_id, p.client, p.namespace, p.key): p
+            for p in (preferences or [])}
+
+    @staticmethod
+    def _key(user_id: UserId, client: str, namespace: str, key: str):
+        return (user_id, client, namespace, key)
+
+    async def get(self, entity_id: PreferenceId, *,
+                  include_deleted: bool = False) -> UserPreference | None:
+        return next((p for p in self.rows.values() if p.id == entity_id), None)
+
+    async def create(self, entity: UserPreference) -> UserPreference:
+        self.rows[self._key(entity.user_id, entity.client,
+                            entity.namespace, entity.key)] = entity
+        return entity
+
+    async def bulk_create(self, entities: list[UserPreference]) -> list[UserPreference]:
+        for entity in entities:
+            await self.create(entity)
+        return entities
+
+    async def update(self, entity: UserPreference) -> UserPreference:
+        self.rows[self._key(entity.user_id, entity.client,
+                            entity.namespace, entity.key)] = entity
+        return entity
+
+    async def hard_delete(self, entity_ids: PreferenceId | list[PreferenceId]) -> int:
+        ids = entity_ids if isinstance(entity_ids, list) else [entity_ids]
+        keys = [k for k, p in self.rows.items() if p.id in ids]
+        for k in keys:
+            del self.rows[k]
+        return len(keys)
+
+    async def get_by_key(self, user_id: UserId, client: str,
+                         namespace: str, key: str) -> UserPreference | None:
+        return self.rows.get(self._key(user_id, client, namespace, key))
+
+    async def get_all(self, user_id: UserId, *, client: str | None = None,
+                      namespace: str | None = None) -> list[UserPreference]:
+        matched = [
+            p for p in self.rows.values()
+            if p.user_id == user_id
+            and (client is None or p.client == client)
+            and (namespace is None or p.namespace == namespace)
+        ]
+        return sorted(matched, key=lambda p: (p.client, p.namespace, p.key))
+
+    async def count_by_user(self, user_id: UserId) -> int:
+        return sum(1 for p in self.rows.values() if p.user_id == user_id)
+
+    async def delete_oldest_by_user(self, user_id: UserId, limit: int) -> int:
+        if limit <= 0:
+            return 0
+        mine = [p for p in self.rows.values() if p.user_id == user_id]
+        mine.sort(key=lambda p: (p.updated_at, str(p.id.value)))
+        victims = mine[:limit]
+        for pref in victims:
+            del self.rows[self._key(pref.user_id, pref.client, pref.namespace, pref.key)]
+        return len(victims)
+
+    async def delete_by_key(self, user_id: UserId, client: str,
+                            namespace: str, key: str) -> int:
+        return int(self.rows.pop(self._key(user_id, client, namespace, key), None) is not None)
+
+    async def delete_all(self, user_id: UserId, *, client: str | None = None,
+                         namespace: str | None = None, key: str | None = None) -> int:
+        keys = [
+            k for k, p in self.rows.items()
+            if p.user_id == user_id
+            and (client is None or p.client == client)
+            and (namespace is None or p.namespace == namespace)
+            and (key is None or p.key == key)
+        ]
+        for k in keys:
+            del self.rows[k]
+        return len(keys)
+
+    async def hard_delete_by_user(self, user_id: UserId) -> int:
+        return await self.delete_all(user_id)

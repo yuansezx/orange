@@ -6,8 +6,9 @@ from app.collaboration.domain.group.entities import Group
 from app.collaboration.domain.shared.enums import GroupOwnerKindEnum, GroupStatusEnum
 from app.collaboration.domain.shared.value_objects import GroupId
 from app.iam.domain.dept.entities import Dept
+from app.iam.domain.preference.entities import UserPreference
 from app.iam.domain.shared.enums import StatusEnum
-from app.iam.domain.shared.value_objects import DeptId, UserId
+from app.iam.domain.shared.value_objects import DeptId, PreferenceId, UserId
 from app.iam.domain.user.entities import User
 from app.iam.domain.user.enums import UserTypeEnum
 
@@ -47,6 +48,23 @@ def make_dept(*, name: str = 'dept', parent_id: DeptId | None = None,
     }
     fields.update(overrides)
     return Dept(**fields)
+
+
+def make_preference(*, client: str = 'web', namespace: str = 'ns',
+                    key: str = 'k', value='v', user_id: UserId | None = None,
+                    **overrides) -> UserPreference:
+    fields = {
+        'id': PreferenceId.new(),
+        'user_id': user_id or UserId.new(),
+        'client': client,
+        'namespace': namespace,
+        'key': key,
+        'value': value,
+        'created_at': NOW,
+        'updated_at': NOW,
+    }
+    fields.update(overrides)
+    return UserPreference(**fields)
 
 
 def make_group(*, name: str = 'group',
